@@ -14,6 +14,11 @@
  * n'entre jamais dans l'administration. Sans connexion, la page renvoie à
  * la connexion ; sans droit, elle ne montre rien.
  *
+ * Un coordinateur n'a pas même à se connecter : la direction lui envoie un
+ * lien personnel, qui ouvre sa session sans mot de passe. Le lien ne vaut
+ * que pour un compte qui ne fait que relire et tient une rubrique ; il se
+ * révoque d'un clic, et la révocation ferme les sessions qu'il a ouvertes.
+ *
  * Elle s'ouvre quand la campagne est close, et les liens de correction des
  * auteurs se ferment au même instant. Un coordinateur ne voit que les
  * notices de ses rubriques, dans l'ordre du fascicule ; la direction les
@@ -90,6 +95,24 @@ class Notice_Archeomed_Relecture {
 	 */
 	const DUREE_DE_LA_VUE = 2 * HOUR_IN_SECONDS;
 
+	/**
+	 * Le jeton du lien personnel d'un coordinateur, dans ses métadonnées :
+	 * qui le présente entre sous son compte, sans mot de passe.
+	 */
+	const META_LIEN = '_na_lien_relecture';
+
+	/** Quand ce lien a été créé. */
+	const META_LIEN_CREE = '_na_lien_relecture_cree';
+
+	/** Quand ce lien a ouvert une session pour la dernière fois. */
+	const META_LIEN_SUIVI = '_na_lien_relecture_suivi';
+
+	/** Le paramètre de l'adresse qui porte le jeton. */
+	const PARAM_LIEN = 'na_lien';
+
+	/** La forme d'un jeton : 32 octets tirés au hasard, en base 64 pour les adresses. */
+	const FORME_DU_JETON = '/^[A-Za-z0-9_-]{43}$/';
+
 	/** Pourquoi une figure se retire : le motif est obligatoire. */
 	const MOTIFS = array(
 		'redondante'   => 'Redondante',
@@ -134,6 +157,8 @@ class Notice_Archeomed_Relecture {
 		add_action( 'admin_post_na_relecture_rouvrir', array( $this, 'recevoir_la_reouverture' ) );
 		add_action( 'admin_post_na_relecture_vue', array( $this, 'choisir_la_vue' ) );
 		add_action( 'admin_post_na_relecture_vue_quitter', array( $this, 'quitter_la_vue' ) );
+		add_action( 'admin_post_na_relecture_lien', array( $this, 'recevoir_le_lien' ) );
+		add_action( 'admin_post_na_relecture_coordinateur', array( $this, 'recevoir_le_coordinateur' ) );
 		add_action( 'wp_ajax_na_relecture_verrou', array( $this, 'tenir_le_verrou' ) );
 		add_action( 'wp_ajax_na_relecture_liberer', array( $this, 'rendre_le_verrou' ) );
 		add_action( self::HOOK, array( __CLASS__, 'en_tache' ), 10, 0 );
@@ -966,7 +991,9 @@ class Notice_Archeomed_Relecture {
 
 	/**
 	 * La page de relecture ne se met pas en cache, et ne se montre pas sans
-	 * connexion : on est renvoyé à la connexion, qui ramène ici.
+	 * connexion : on est renvoyé à la connexion, qui ramène ici — sauf à
+	 * suivre un lien personnel, qui ouvre la session ou dit pourquoi il ne
+	 * l'ouvre pas.
 	 */
 	public function garder_la_page() {
 		if ( ! self::porte_l_ecran() ) {
@@ -976,16 +1003,26 @@ class Notice_Archeomed_Relecture {
 			define( 'DONOTCACHEPAGE', true );
 		}
 		nocache_headers();
-		if ( ! is_user_logged_in() ) {
-			$args = array();
-			foreach ( array( 'na_rubrique', 'na_notice' ) as $cle ) {
-				if ( isset( $_GET[ $cle ] ) && is_scalar( $_GET[ $cle ] ) && absint( $_GET[ $cle ] ) ) {
-					$args[ $cle ] = absint( $_GET[ $cle ] );
-				}
-			}
-			wp_safe_redirect( wp_login_url( add_query_arg( $args, (string) get_permalink() ) ) );
+		if ( isset( $_GET[ self::PARAM_LIEN ] ) ) {
+			// L'adresse porte le jeton : qu'elle ne parte vers aucun autre site.
+			header( 'Referrer-Policy: no-referrer' );
+			self::suivre_le_lien( is_scalar( $_GET[ self::PARAM_LIEN ] ) ? (string) wp_unslash( $_GET[ self::PARAM_LIEN ] ) : '' );
+		}
+		if ( ! is_user_logged_in() && '' === self::$refus_du_lien ) {
+			wp_safe_redirect( wp_login_url( self::adresse_sans_le_lien() ) );
 			exit;
 		}
+	}
+
+	/** L'adresse de la page, avec la rubrique et la notice demandées, sans jeton. */
+	private static function adresse_sans_le_lien() {
+		$args = array();
+		foreach ( array( 'na_rubrique', 'na_notice' ) as $cle ) {
+			if ( isset( $_GET[ $cle ] ) && is_scalar( $_GET[ $cle ] ) && absint( $_GET[ $cle ] ) ) {
+				$args[ $cle ] = absint( $_GET[ $cle ] );
+			}
+		}
+		return add_query_arg( $args, (string) get_permalink() );
 	}
 
 	/** L'éditeur du dépôt, servi par le site, sur la seule page de relecture. */
@@ -1560,6 +1597,14 @@ class Notice_Archeomed_Relecture {
 	private function ecran() {
 		echo '<div class="na-rel">';
 		self::poser_les_styles( true );
+		if ( '' !== self::$refus_du_lien ) {
+			echo '<div class="na-rel-message na-rel-message--warning" role="status"><p>' . esc_html( self::$refus_du_lien ) . '</p>';
+			if ( '' !== self::$sortie_du_lien ) {
+				echo '<p><a href="' . esc_url( self::$sortie_du_lien ) . '">' . esc_html__( 'Me déconnecter, puis suivre ce lien', 'notice-archeomed' ) . '</a></p>';
+			}
+			echo '</div></div>';
+			return;
+		}
 		if ( ! is_user_logged_in() ) {
 			echo '<p><a href="' . esc_url( wp_login_url( (string) get_permalink() ) ) . '">' . esc_html__( 'Connectez-vous pour relire.', 'notice-archeomed' ) . '</a></p></div>';
 			return;
@@ -3014,6 +3059,344 @@ class Notice_Archeomed_Relecture {
 		exit;
 	}
 
+	// ── Le lien personnel ──────────────────────────────────────────────────
+
+	/** Pourquoi le lien suivi n'a pas ouvert de session, à dire sur la page. */
+	private static $refus_du_lien = '';
+
+	/** De quoi se déconnecter pour suivre le lien, quand on est déjà connecté sous un autre compte. */
+	private static $sortie_du_lien = '';
+
+	/**
+	 * Ce compte peut-il relire par un lien ? Seulement s'il ne fait que
+	 * relire — le rôle de coordinateur, et rien d'autre que celui d'abonné —
+	 * et tient au moins une rubrique. Un lien ouvre une session sans mot de
+	 * passe : il ne doit jamais ouvrir celle d'un compte qui peut davantage.
+	 */
+	public static function lien_permis( $compte ) {
+		if ( ! ( $compte instanceof WP_User ) || ! $compte->exists() || ( $compte instanceof Notice_Archeomed_Regard ) ) {
+			return false;
+		}
+		$roles = array_values( (array) $compte->roles );
+		return in_array( self::ROLE, $roles, true ) && array() === array_diff( $roles, array( self::ROLE, 'subscriber' ) )
+			&& ! is_super_admin( $compte->ID ) && self::est_coordinateur_seul( $compte )
+			&& ! empty( self::rubriques_de( $compte ) );
+	}
+
+	/** Le lien personnel d'un compte, ou une chaîne vide s'il n'en a pas. */
+	public static function lien_de( $compte ) {
+		$page  = self::page();
+		$jeton = get_user_meta( (int) $compte, self::META_LIEN, true );
+		if ( '' === $page || ! is_string( $jeton ) || ! preg_match( self::FORME_DU_JETON, $jeton ) ) {
+			return '';
+		}
+		return add_query_arg( self::PARAM_LIEN, $jeton, $page );
+	}
+
+	/**
+	 * Donne à un compte un lien neuf, et rend son adresse ; une chaîne vide
+	 * si le compte ne peut pas relire par un lien, ou si aucune page ne
+	 * porte l'écran. L'ancien lien cesse de valoir, et les sessions qu'il
+	 * avait ouvertes se ferment.
+	 */
+	public static function creer_le_lien( $compte ) {
+		$compte = get_userdata( (int) $compte );
+		if ( ! ( $compte instanceof WP_User ) || ! self::lien_permis( $compte ) || '' === self::page() ) {
+			return '';
+		}
+		self::revoquer_le_lien( $compte->ID );
+		$jeton = rtrim( strtr( base64_encode( random_bytes( 32 ) ), '+/', '-_' ), '=' );
+		update_user_meta( $compte->ID, self::META_LIEN, $jeton );
+		update_user_meta( $compte->ID, self::META_LIEN_CREE, time() );
+		return self::lien_de( $compte->ID );
+	}
+
+	/**
+	 * Retire le lien d'un compte. S'il en avait un, ses sessions se ferment
+	 * toutes : qui avait reçu le lien, même transféré, n'a plus la main.
+	 * Rend vrai si un lien a été retiré.
+	 */
+	public static function revoquer_le_lien( $compte ) {
+		$compte = (int) $compte;
+		$avait  = '' !== (string) get_user_meta( $compte, self::META_LIEN, true );
+		delete_user_meta( $compte, self::META_LIEN );
+		delete_user_meta( $compte, self::META_LIEN_CREE );
+		delete_user_meta( $compte, self::META_LIEN_SUIVI );
+		if ( $avait && $compte > 0 && class_exists( 'WP_Session_Tokens' ) ) {
+			WP_Session_Tokens::get_instance( $compte )->destroy_all();
+		}
+		return $avait;
+	}
+
+	/** Les comptes qui ont un lien. */
+	public static function comptes_avec_lien() {
+		return get_users( array( 'meta_key' => self::META_LIEN, 'fields' => 'ID', 'count_total' => false ) );
+	}
+
+	/**
+	 * Le compte qu'un jeton désigne, s'il peut encore relire par un lien,
+	 * ou null. La base compare sans tenir compte de la casse : le jeton
+	 * gardé est donc revérifié signe à signe.
+	 */
+	public static function compte_du_jeton( $jeton ) {
+		if ( ! is_string( $jeton ) || ! preg_match( self::FORME_DU_JETON, $jeton ) ) {
+			return null;
+		}
+		$trouves = get_users( array( 'meta_key' => self::META_LIEN, 'meta_value' => $jeton, 'number' => 2, 'count_total' => false ) );
+		if ( 1 !== count( $trouves ) || ! ( $trouves[0] instanceof WP_User ) ) {
+			return null;
+		}
+		$compte = $trouves[0];
+		if ( ! hash_equals( (string) get_user_meta( $compte->ID, self::META_LIEN, true ), $jeton ) ) {
+			return null;
+		}
+		return self::lien_permis( $compte ) ? $compte : null;
+	}
+
+	/**
+	 * Suit un lien personnel : ouvre la session du coordinateur et renvoie
+	 * à la page sans le jeton, ou garde ce qu'il faut dire. Déjà connecté
+	 * sous un autre compte, on n'en change pas sans le vouloir : la page
+	 * propose de se déconnecter d'abord.
+	 */
+	private static function suivre_le_lien( $jeton ) {
+		$compte = self::compte_du_jeton( $jeton );
+		$propre = self::adresse_sans_le_lien();
+		if ( null === $compte ) {
+			self::$refus_du_lien = __( 'Ce lien de relecture n’est plus valable. Demandez-en un nouveau à la direction de la revue.', 'notice-archeomed' );
+			return;
+		}
+		if ( is_user_logged_in() ) {
+			if ( get_current_user_id() === (int) $compte->ID ) {
+				wp_safe_redirect( $propre );
+				exit;
+			}
+			self::$refus_du_lien  = sprintf(
+				/* translators: %s: le nom du coordinateur */
+				__( 'Ce lien de relecture est celui de %s, et vous êtes connecté sous un autre compte.', 'notice-archeomed' ),
+				$compte->display_name );
+			self::$sortie_du_lien = wp_logout_url( add_query_arg( self::PARAM_LIEN, $jeton, $propre ) );
+			return;
+		}
+		wp_set_auth_cookie( $compte->ID, true );
+		update_user_meta( $compte->ID, self::META_LIEN_SUIVI, time() );
+		wp_safe_redirect( $propre );
+		exit;
+	}
+
+	/**
+	 * Crée le compte d'un coordinateur et le confie à une rubrique, ou
+	 * confie la rubrique au coordinateur qui a déjà cette adresse. Rend le
+	 * numéro du compte, ou une erreur. Le compte a un mot de passe tiré au
+	 * hasard, que personne ne connaît, et aucun courriel ne part : le
+	 * coordinateur relit par son lien. Une adresse qui est celle d'un compte
+	 * d'un autre rôle n'est pas touchée.
+	 */
+	public static function ajouter_un_coordinateur( $prenom, $nom, $courriel, $rubrique ) {
+		$plugin   = self::plugin();
+		$prenom   = trim( sanitize_text_field( (string) $prenom ) );
+		$nom      = trim( sanitize_text_field( (string) $nom ) );
+		$courriel = sanitize_email( (string) $courriel );
+		if ( '' === $prenom || '' === $nom || ! is_email( $courriel ) ) {
+			return new WP_Error( 'na_coordinateur', __( 'Il faut un prénom, un nom et une adresse électronique valable.', 'notice-archeomed' ) );
+		}
+		if ( null === $plugin || ! in_array( (string) $rubrique, $plugin->rubriques(), true ) ) {
+			return new WP_Error( 'na_coordinateur', __( 'Choisissez la rubrique qu’il relira.', 'notice-archeomed' ) );
+		}
+		$existant = get_user_by( 'email', $courriel );
+		if ( $existant instanceof WP_User ) {
+			if ( ! in_array( self::ROLE, (array) $existant->roles, true ) ) {
+				return new WP_Error( 'na_coordinateur', __( 'Cette adresse est celle d’un compte du site qui n’est pas coordinateur : il n’a pas été touché. Un administrateur du site peut lui donner le rôle.', 'notice-archeomed' ) );
+			}
+			$id = (int) $existant->ID;
+		} else {
+			$base  = sanitize_user( (string) strstr( $courriel, '@', true ), true );
+			$base  = '' !== $base ? $base : 'coordinateur';
+			$login = $base;
+			for ( $n = 2; username_exists( $login ); $n++ ) {
+				$login = $base . $n;
+			}
+			$id = wp_insert_user( array(
+				'user_login'   => $login,
+				'user_email'   => $courriel,
+				'user_pass'    => wp_generate_password( 32, true, true ),
+				'first_name'   => $prenom,
+				'last_name'    => $nom,
+				'display_name' => $prenom . ' ' . $nom,
+				'role'         => self::ROLE,
+			) );
+			if ( is_wp_error( $id ) ) {
+				return $id;
+			}
+			$id = (int) $id;
+		}
+		$reglages = self::reglages();
+		$confiee  = isset( $reglages['coordinateurs'][ $rubrique ] ) ? array_map( 'intval', (array) $reglages['coordinateurs'][ $rubrique ] ) : array();
+		if ( ! in_array( $id, $confiee, true ) ) {
+			$confiee[] = $id;
+		}
+		$reglages['coordinateurs'][ $rubrique ] = $confiee;
+		update_option( self::OPTION, array( 'close' => $reglages['close'] ? 1 : 0, 'coordinateurs' => $reglages['coordinateurs'] ), false );
+		return $id;
+	}
+
+	/** Crée, renouvelle ou révoque un lien, depuis l'onglet « Relecture ». */
+	public function recevoir_le_lien() {
+		if ( ! Notice_Archeomed_Settings::peut_regler() ) {
+			wp_die( esc_html__( 'Droits insuffisants.', 'notice-archeomed' ) );
+		}
+		check_admin_referer( 'na_relecture_lien' );
+		$quoi   = isset( $_POST['quoi'] ) && is_scalar( $_POST['quoi'] ) ? sanitize_key( (string) $_POST['quoi'] ) : '';
+		$compte = isset( $_POST['compte'] ) && is_scalar( $_POST['compte'] ) ? get_userdata( absint( $_POST['compte'] ) ) : false;
+		$nom    = $compte instanceof WP_User ? $compte->display_name : '';
+		if ( 'tout' === $quoi ) {
+			$n = 0;
+			foreach ( self::comptes_avec_lien() as $id ) {
+				$n += self::revoquer_le_lien( (int) $id ) ? 1 : 0;
+			}
+			$phrase = 0 === $n ? __( 'Aucun lien n’était actif.', 'notice-archeomed' )
+				: sprintf( _n( '%d lien révoqué : il ne vaut plus, et sa session est fermée.', '%d liens révoqués : ils ne valent plus, et leurs sessions sont fermées.', $n, 'notice-archeomed' ), $n );
+			$type   = 'success';
+		} elseif ( 'creer' === $quoi && $compte instanceof WP_User && '' !== self::creer_le_lien( $compte->ID ) ) {
+			/* translators: %s: le nom du coordinateur */
+			$phrase = sprintf( __( 'Le lien de %s est prêt : copiez-le, ou écrivez-lui. Un lien qu’il avait déjà ne vaut plus.', 'notice-archeomed' ), $nom );
+			$type   = 'success';
+		} elseif ( 'revoquer' === $quoi && $compte instanceof WP_User ) {
+			self::revoquer_le_lien( $compte->ID );
+			/* translators: %s: le nom du coordinateur */
+			$phrase = sprintf( __( 'Le lien de %s ne vaut plus, et sa session est fermée.', 'notice-archeomed' ), $nom );
+			$type   = 'success';
+		} else {
+			$phrase = __( 'Aucun lien n’a été créé : ce compte doit ne faire que relire, et tenir une rubrique.', 'notice-archeomed' );
+			$type   = 'error';
+		}
+		self::revenir_a_l_onglet( $phrase, $type );
+	}
+
+	/** Ajoute un coordinateur depuis l'onglet « Relecture », et lui donne son lien. */
+	public function recevoir_le_coordinateur() {
+		if ( ! Notice_Archeomed_Settings::peut_regler() ) {
+			wp_die( esc_html__( 'Droits insuffisants.', 'notice-archeomed' ) );
+		}
+		check_admin_referer( 'na_relecture_coordinateur' );
+		$plugin   = self::plugin();
+		$toutes   = null !== $plugin ? $plugin->rubriques() : array();
+		$rang     = isset( $_POST['rubrique'] ) && is_scalar( $_POST['rubrique'] ) ? absint( $_POST['rubrique'] ) : 0;
+		$champ    = function ( $cle ) {
+			return isset( $_POST[ $cle ] ) && is_scalar( $_POST[ $cle ] ) ? (string) wp_unslash( $_POST[ $cle ] ) : '';
+		};
+		$id = self::ajouter_un_coordinateur( $champ( 'prenom' ), $champ( 'nom' ), $champ( 'courriel' ),
+			( $rang >= 1 && isset( $toutes[ $rang - 1 ] ) ) ? $toutes[ $rang - 1 ] : '' );
+		if ( is_wp_error( $id ) ) {
+			self::revenir_a_l_onglet( $id->get_error_message(), 'error' );
+		}
+		$compte = get_userdata( $id );
+		if ( '' === self::lien_de( $id ) ) {
+			self::creer_le_lien( $id );
+		}
+		/* translators: %s: le nom du coordinateur */
+		self::revenir_a_l_onglet( sprintf( __( '%s relit la rubrique choisie. Son lien est prêt, ci-dessous.', 'notice-archeomed' ),
+			$compte instanceof WP_User ? $compte->display_name : '' ), 'success' );
+	}
+
+	/** Retourne à l'onglet « Relecture » avec un message. */
+	private static function revenir_a_l_onglet( $phrase, $type ) {
+		add_settings_error( Notice_Archeomed_Settings::OPTION_NAME, 'relecture', $phrase, $type );
+		set_transient( 'settings_errors', get_settings_errors(), 30 );
+		wp_safe_redirect( add_query_arg( 'settings-updated', 'true', Notice_Archeomed_Settings::url( 'relecture' ) ) . '#na-liens' );
+		exit;
+	}
+
+	/**
+	 * Dans l'onglet « Relecture » : le lien personnel de chaque coordinateur,
+	 * de quoi le copier, l'envoyer, le renouveler ou le révoquer, et de quoi
+	 * ajouter un coordinateur.
+	 */
+	private static function afficher_les_liens( $comptes ) {
+		$plugin = self::plugin();
+		echo '<h2 id="na-liens">' . esc_html__( 'Liens personnels de relecture', 'notice-archeomed' ) . '</h2>'
+			. '<p class="description" style="max-width:46em">' . esc_html__( 'Un coordinateur peut relire sans compte à retenir ni mot de passe : son lien personnel l’ouvre directement sur ses rubriques. Le lien vaut jusqu’à ce que vous le révoquiez ; à la fin de la relecture, révoquez-les tous. Qui a le lien a la main sur ces rubriques : envoyez-le à la personne seule, et créez-en un nouveau s’il a circulé — l’ancien cesse aussitôt de valoir.', 'notice-archeomed' ) . '</p>';
+		if ( '' === self::page() ) {
+			echo '<p>' . esc_html__( 'Il faut d’abord une page de relecture publiée (ci-dessus).', 'notice-archeomed' ) . '</p>';
+			return;
+		}
+		$action = esc_url( admin_url( 'admin-post.php' ) );
+		$bouton = function ( $quoi, $compte, $libelle, $classe = 'button' ) use ( $action ) {
+			return '<form method="post" action="' . $action . '" style="display:inline-block;margin:0 .4em .3em 0">'
+				. '<input type="hidden" name="action" value="na_relecture_lien"><input type="hidden" name="quoi" value="' . esc_attr( $quoi ) . '">'
+				. '<input type="hidden" name="compte" value="' . (int) $compte . '">' . wp_nonce_field( 'na_relecture_lien', '_wpnonce', true, false )
+				. '<button type="submit" class="' . esc_attr( $classe ) . '">' . esc_html( $libelle ) . '</button></form>';
+		};
+		if ( ! empty( $comptes ) ) {
+			echo '<table class="widefat striped" style="max-width:60em"><thead><tr><th scope="col">' . esc_html__( 'Coordinateur', 'notice-archeomed' ) . '</th><th scope="col">' . esc_html__( 'Lien personnel', 'notice-archeomed' ) . '</th></tr></thead><tbody>';
+			foreach ( $comptes as $resume ) {
+				$compte = get_userdata( (int) $resume->ID );
+				if ( ! ( $compte instanceof WP_User ) ) {
+					continue;
+				}
+				$rubriques = self::rubriques_de( $compte );
+				echo '<tr><th scope="row">' . esc_html( $compte->display_name ) . '<br><span style="font-weight:normal">' . esc_html( $compte->user_email ) . '</span></th><td>';
+				$lien = self::lien_de( $compte->ID );
+				if ( empty( $rubriques ) ) {
+					echo esc_html__( 'Confiez-lui d’abord une rubrique, dans le tableau ci-dessus.', 'notice-archeomed' );
+				} elseif ( ! self::lien_permis( $compte ) ) {
+					echo esc_html__( 'Ce compte a d’autres droits sur le site : pas de lien, il se connecte avec son mot de passe.', 'notice-archeomed' );
+				} elseif ( '' === $lien ) {
+					echo $bouton( 'creer', $compte->ID, __( 'Créer son lien', 'notice-archeomed' ), 'button button-primary' );   // échappé par la fonction
+				} else {
+					$courtes = self::rubriques_courtes( $rubriques );
+					$quoi    = ( 0 === strpos( $courtes, 'rubriques ' ) ? 'des ' : 'de la ' ) . $courtes;
+					$prenom  = self::prenom_de( $compte );
+					$corps   = 'Bonjour ' . $prenom . ",
+
+Voici votre lien personnel pour relire les notices " . $quoi
+						. " de la Chronique :
+" . $lien . "
+
+Il vous ouvre la relecture sans mot de passe : merci de ne pas le transmettre.
+";
+					$ecrire  = 'mailto:' . rawurlencode( $compte->user_email ) . '?subject=' . rawurlencode( 'Votre lien de relecture de la Chronique' ) . '&body=' . rawurlencode( $corps );
+					$champ   = 'na-lien-' . (int) $compte->ID;
+					echo '<input type="text" readonly id="' . esc_attr( $champ ) . '" value="' . esc_attr( $lien ) . '" style="width:100%;max-width:40em;font-family:monospace" onfocus="this.select()"><br>'
+						. '<button type="button" class="button na-copier" data-cible="' . esc_attr( $champ ) . '" style="margin:.4em .4em .3em 0">' . esc_html__( 'Copier', 'notice-archeomed' ) . '</button>'
+						. '<a class="button" style="margin:.4em .4em .3em 0" href="' . esc_attr( $ecrire ) . '">' . esc_html( sprintf( __( 'Écrire à %s', 'notice-archeomed' ), '' !== $prenom ? $prenom : $compte->display_name ) ) . '</a>'
+						. $bouton( 'creer', $compte->ID, __( 'Nouveau lien', 'notice-archeomed' ) )
+						. $bouton( 'revoquer', $compte->ID, __( 'Révoquer', 'notice-archeomed' ) );
+					$cree  = (int) get_user_meta( $compte->ID, self::META_LIEN_CREE, true );
+					$suivi = (int) get_user_meta( $compte->ID, self::META_LIEN_SUIVI, true );
+					echo '<br><span class="description">' . esc_html( ( $cree ? sprintf( __( 'Créé le %s', 'notice-archeomed' ), wp_date( 'j F Y', $cree ) ) : '' )
+						. ( $suivi ? ( $cree ? ' ; ' : '' ) . sprintf( __( 'ouvert pour la dernière fois le %s', 'notice-archeomed' ), wp_date( 'j F Y à H \h i', $suivi ) ) : ( $cree ? ' ; ' . __( 'pas encore ouvert', 'notice-archeomed' ) : '' ) ) . '.' ) . '</span>';
+				}
+				echo '</td></tr>';
+			}
+			echo '</tbody></table>';
+			echo '<script>document.addEventListener("click", function (e) {'
+				. 'var b = e.target && e.target.closest ? e.target.closest(".na-copier") : null; if (!b) { return; }'
+				. 'var c = document.getElementById(b.getAttribute("data-cible")); if (!c) { return; }'
+				. 'var dit = function () { var avant = b.textContent; b.textContent = "Copié"; window.setTimeout(function () { b.textContent = avant; }, 2000); };'
+				. 'var vieux = function () { c.select(); try { document.execCommand("copy"); dit(); } catch (x) {} };'
+				. 'if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(c.value).then(dit, vieux); } else { vieux(); }'
+				. '});</script>';
+			if ( ! empty( self::comptes_avec_lien() ) ) {
+				echo '<p>' . $bouton( 'tout', 0, __( 'Révoquer tous les liens', 'notice-archeomed' ) ) . '</p>';   // échappé par la fonction
+			}
+		}
+		echo '<h3>' . esc_html__( 'Ajouter un coordinateur', 'notice-archeomed' ) . '</h3>'
+			. '<p class="description" style="max-width:46em">' . esc_html__( 'Son compte se crée sans mot de passe à retenir et sans courriel : vous lui envoyez ensuite son lien. Une adresse déjà connue d’un coordinateur lui confie simplement une rubrique de plus.', 'notice-archeomed' ) . '</p>'
+			. '<form method="post" action="' . $action . '"><input type="hidden" name="action" value="na_relecture_coordinateur">'
+			. wp_nonce_field( 'na_relecture_coordinateur', '_wpnonce', true, false )
+			. '<p><label style="display:inline-block;margin:0 1em .5em 0">' . esc_html__( 'Prénom', 'notice-archeomed' ) . '<br><input type="text" name="prenom" required autocomplete="off"></label>'
+			. '<label style="display:inline-block;margin:0 1em .5em 0">' . esc_html__( 'Nom', 'notice-archeomed' ) . '<br><input type="text" name="nom" required autocomplete="off"></label>'
+			. '<label style="display:inline-block;margin:0 1em .5em 0">' . esc_html__( 'Adresse électronique', 'notice-archeomed' ) . '<br><input type="email" name="courriel" required autocomplete="off"></label>'
+			. '<label style="display:inline-block;margin:0 1em .5em 0">' . esc_html__( 'Rubrique', 'notice-archeomed' ) . '<br><select name="rubrique" required><option value="">—</option>';
+		foreach ( null !== $plugin ? $plugin->rubriques() : array() as $rang => $rubrique ) {
+			echo '<option value="' . (int) ( $rang + 1 ) . '">' . esc_html( $rubrique ) . '</option>';
+		}
+		echo '</select></label></p>';
+		submit_button( __( 'Ajouter et créer son lien', 'notice-archeomed' ), 'secondary', 'submit', false );
+		echo '</form>';
+	}
+
 	// ── Les réglages ───────────────────────────────────────────────────────
 
 	/** L'onglet « Relecture » des réglages : la clôture, et qui relit quelle rubrique. */
@@ -3035,7 +3418,7 @@ class Notice_Archeomed_Relecture {
 			. '<p class="description" style="max-width:46em">' . esc_html__( 'Cochée, la relecture s’ouvre aux coordinateurs et à la direction, et les liens de correction envoyés aux auteurs ne corrigent plus : qui les suit lit que la campagne est close. Le dépôt de nouvelles notices, lui, reste ouvert tant que la page du formulaire est publiée.', 'notice-archeomed' ) . '</p>';
 		echo '<h2>' . esc_html__( 'Coordinateurs de rubrique', 'notice-archeomed' ) . '</h2>';
 		if ( empty( $comptes ) ) {
-			echo '<p>' . esc_html__( 'Aucun compte n’a le rôle « Coordinateur de rubrique (Chronique) ». Créez les comptes des coordinateurs avec ce rôle, puis revenez les associer à leur rubrique.', 'notice-archeomed' ) . '</p>';
+			echo '<p>' . esc_html__( 'Aucun coordinateur pour l’instant : ajoutez-les plus bas, dans « Ajouter un coordinateur ».', 'notice-archeomed' ) . '</p>';
 		} elseif ( null !== $plugin ) {
 			echo '<table class="widefat striped" style="max-width:60em"><thead><tr><th scope="col">' . esc_html__( 'Rubrique', 'notice-archeomed' ) . '</th><th scope="col">' . esc_html__( 'Coordinateurs', 'notice-archeomed' ) . '</th></tr></thead><tbody>';
 			foreach ( $plugin->rubriques() as $rang => $rubrique ) {
@@ -3052,6 +3435,7 @@ class Notice_Archeomed_Relecture {
 		echo '<p class="description" style="max-width:46em">' . esc_html__( 'La direction de la revue relit toutes les rubriques et valide chaque notice : les comptes du rôle « Direction de la revue », et les administrateurs du site.', 'notice-archeomed' ) . '</p>';
 		submit_button( __( 'Enregistrer', 'notice-archeomed' ) );
 		echo '</form>';
+		self::afficher_les_liens( $comptes );
 	}
 
 	/** Enregistre l'onglet « Relecture ». */

@@ -874,10 +874,117 @@ jobs:
           grep -q 'id="na-rel-styles"' /tmp/relecture.html \
             || rate "Les styles de l'écran manquent à la page." /tmp/relecture-page.txt
 
+          # Le lien personnel : il ouvre la session du coordinateur, sans mot de passe.
+          COORD=$(wp user get coordinatrice --field=ID)
+          LIEN=$(wp eval "echo Notice_Archeomed_Relecture::creer_le_lien( $COORD );")
+          case "$LIEN" in "$PAGE&na_lien="*) ;; *) rate "Le lien personnel n'est pas l'adresse de la page avec son jeton : « $LIEN »." /dev/null ;; esac
+          JETON=${LIEN##*na_lien=}
+          printf '%s' "$JETON" | grep -qE '^[A-Za-z0-9_-]{43}$' || rate "Le jeton du lien n'a pas la forme attendue." /dev/null
+          curl -sS -o /tmp/lien.html -D /tmp/lien.txt -c /tmp/lien.cookies "$LIEN"
+          grep -iE '^location: ' /tmp/lien.txt | grep -qE "page_id=$ID" \
+            || rate "Le lien ne renvoie pas à la page de relecture." /tmp/lien.txt
+          if grep -iE '^location: ' /tmp/lien.txt | grep -q 'na_lien'; then
+            rate "Après l'ouverture de la session, le jeton reste dans l'adresse." /tmp/lien.txt
+          fi
+          grep -qiE '^set-cookie: wordpress_logged_in_' /tmp/lien.txt \
+            || rate "Le lien n'ouvre pas de session." /tmp/lien.txt
+          grep -qiE '^referrer-policy: no-referrer' /tmp/lien.txt \
+            || rate "La page qui reçoit le lien laisse partir son adresse vers d'autres sites." /tmp/lien.txt
+          curl -sS -o /tmp/lien-page.html -b /tmp/lien.cookies "$PAGE"
+          grep -q 'na-rel-sommaire' /tmp/lien-page.html \
+            || rate "La session ouverte par le lien ne montre pas l'écran de relecture." /tmp/lien-page.html
+          [ -n "$(wp eval "echo get_user_meta( $COORD, '_na_lien_relecture_suivi', true );")" ] \
+            || rate "L'ouverture par le lien n'est pas notée." /dev/null
+
+          # Un jeton forgé, ou le bon aux majuscules inversées (la base compare sans casse) : refusés.
+          FAUX=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+          INVERSE=$(printf '%s' "$JETON" | tr 'a-zA-Z' 'A-Za-z')
+          for J in "$FAUX" "$INVERSE" "court"; do
+            curl -sS -o /tmp/lien-faux.html -D /tmp/lien-faux.txt "$PAGE&na_lien=$J"
+            if grep -qiE '^(set-cookie: wordpress_logged_in_|location: )' /tmp/lien-faux.txt; then
+              rate "Un jeton qui n'est pas le bon ($J) ouvre une session ou renvoie ailleurs." /tmp/lien-faux.txt
+            fi
+            grep -q 'plus valable' /tmp/lien-faux.html || rate "Un jeton qui n'est pas le bon ne dit pas que le lien ne vaut rien." /tmp/lien-faux.html
+          done
+
+          # Jamais de lien pour un compte qui peut davantage, même forgé dans la base.
+          ADMIN=$(wp user get essai --field=ID)
+          [ -z "$(wp eval "echo Notice_Archeomed_Relecture::creer_le_lien( $ADMIN );")" ] \
+            || rate "Un lien a été créé pour un administrateur." /dev/null
+          wp user meta update essai _na_lien_relecture BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB > /dev/null
+          curl -sS -o /tmp/lien-admin.html -D /tmp/lien-admin.txt "$PAGE&na_lien=BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+          if grep -qiE '^set-cookie: wordpress_logged_in_' /tmp/lien-admin.txt; then
+            rate "Un jeton posé sur un administrateur ouvre sa session." /tmp/lien-admin.txt
+          fi
+          wp user meta delete essai _na_lien_relecture > /dev/null
+
+          # Déjà connecté sous un autre compte : on n'en change pas sans le vouloir.
+          curl -sS -o /dev/null -c /tmp/admin.cookies -b 'wordpress_test_cookie=WP%20Cookie%20check' \
+            --data-urlencode log=essai --data-urlencode pwd=essai-jetable \
+            --data-urlencode wp-submit=1 --data-urlencode testcookie=1 http://127.0.0.1:8080/wp-login.php
+          curl -sS -o /tmp/lien-autre.html -D /tmp/lien-autre.txt -b /tmp/admin.cookies "$LIEN"
+          if grep -qiE '^(set-cookie: wordpress_logged_in_|location: )' /tmp/lien-autre.txt; then
+            rate "Le lien change de compte qui est déjà connecté." /tmp/lien-autre.txt
+          fi
+          grep -q 'celui de Jeanne Martin' /tmp/lien-autre.html && grep -q 'Me déconnecter' /tmp/lien-autre.html \
+            || rate "Connecté sous un autre compte, le lien ne dit pas de qui il est ni comment le suivre." /tmp/lien-autre.html
+
+          # Sans rubrique, le lien ne vaut plus ; il revient avec elle.
+          wp eval 'Notice_Archeomed_Relecture::regler( true, array() );'
+          curl -sS -o /tmp/lien-sans.html -D /tmp/lien-sans.txt "$LIEN"
+          grep -q 'plus valable' /tmp/lien-sans.html || rate "Le lien d'un coordinateur sans rubrique vaut encore." /tmp/lien-sans.html
+          wp eval "Notice_Archeomed_Relecture::regler( true, array( 0 => array( $COORD ) ) );"
+
+          # L'onglet des réglages : le lien du coordinateur, et la révocation de tous.
+          REGLAGES=$(wp eval 'echo Notice_Archeomed_Settings::url( "relecture" );')
+          curl -sS -o /tmp/onglet.html -b /tmp/admin.cookies "$REGLAGES"
+          grep -q 'Liens personnels de relecture' /tmp/onglet.html && grep -q "id=\"na-lien-$COORD\"" /tmp/onglet.html \
+            && grep -qF "$JETON" /tmp/onglet.html \
+            || rate "L'onglet « Relecture » ne montre pas le lien du coordinateur." /tmp/onglet.html
+          JETON_TOUT=$(python3 -c 'import re,sys; h=open(sys.argv[1],encoding="utf-8").read(); f=[x for x in re.findall(r"<form.*?</form>",h,re.S) if "value=\"tout\"" in x]; print(re.search(r"name=\"_wpnonce\" value=\"([^\"]+)\"",f[0]).group(1) if f else "")' /tmp/onglet.html)
+          [ -n "$JETON_TOUT" ] || rate "L'onglet n'offre pas de révoquer tous les liens." /tmp/onglet.html
+          curl -sS -o /dev/null -D /tmp/tout.txt -b /tmp/admin.cookies --data action=na_relecture_lien --data quoi=tout \
+            --data compte=0 --data-urlencode "_wpnonce=$JETON_TOUT" http://127.0.0.1:8080/wp-admin/admin-post.php
+          grep -iE '^location: ' /tmp/tout.txt | grep -q 'settings-updated' || rate "« Révoquer tous les liens » ne revient pas à l'onglet." /tmp/tout.txt
+          [ -z "$(wp eval "echo get_user_meta( $COORD, '_na_lien_relecture', true );")" ] \
+            || rate "« Révoquer tous les liens » a laissé le lien du coordinateur." /dev/null
+
+          # Révoqué : le lien ne vaut plus, et les sessions du coordinateur sont fermées.
+          curl -sS -o /tmp/lien-revoque.html -D /tmp/lien-revoque.txt "$LIEN"
+          grep -q 'plus valable' /tmp/lien-revoque.html || rate "Un lien révoqué vaut encore." /tmp/lien-revoque.html
+          for BOCAL in /tmp/lien.cookies /tmp/relecture.cookies; do
+            curl -sS -o /dev/null -D /tmp/lien-ferme.txt -b "$BOCAL" "$PAGE"
+            grep -qiE '^location: .*wp-login\.php' /tmp/lien-ferme.txt \
+              || rate "Après la révocation, une session du coordinateur ($BOCAL) reste ouverte." /tmp/lien-ferme.txt
+          done
+          NOUVEAU=$(wp eval "echo Notice_Archeomed_Relecture::creer_le_lien( $COORD );")
+          [ -n "$NOUVEAU" ] && [ "$NOUVEAU" != "$LIEN" ] || rate "Un nouveau lien n'a pas été créé, ou c'est l'ancien." /dev/null
+
+          # Ajouter un coordinateur : par l'onglet, puis la même adresse pour une autre rubrique.
+          curl -sS -o /tmp/onglet.html -b /tmp/admin.cookies "$REGLAGES"
+          JETON_AJOUT=$(python3 -c 'import re,sys; h=open(sys.argv[1],encoding="utf-8").read(); f=[x for x in re.findall(r"<form.*?</form>",h,re.S) if "na_relecture_coordinateur" in x]; print(re.search(r"name=\"_wpnonce\" value=\"([^\"]+)\"",f[0]).group(1) if f else "")' /tmp/onglet.html)
+          [ -n "$JETON_AJOUT" ] || rate "L'onglet n'offre pas d'ajouter un coordinateur." /tmp/onglet.html
+          curl -sS -o /dev/null -D /tmp/ajout.txt -b /tmp/admin.cookies --data action=na_relecture_coordinateur \
+            --data-urlencode prenom=Paul --data-urlencode nom=Durand --data-urlencode courriel=paul.durand@example.org \
+            --data rubrique=2 --data-urlencode "_wpnonce=$JETON_AJOUT" http://127.0.0.1:8080/wp-admin/admin-post.php
+          grep -iE '^location: ' /tmp/ajout.txt | grep -q 'settings-updated' || rate "L'ajout d'un coordinateur ne revient pas à l'onglet." /tmp/ajout.txt
+          PAUL=$(wp user get paul.durand@example.org --field=ID) || rate "Le coordinateur ajouté n'a pas de compte." /dev/null
+          [ "$(wp user get "$PAUL" --field=roles)" = "na_coordinateur" ] || rate "Le coordinateur ajouté n'a pas le seul rôle de coordinateur." /dev/null
+          [ "$(wp user get "$PAUL" --field=display_name)" = "Paul Durand" ] || rate "Le coordinateur ajouté ne porte pas son nom." /dev/null
+          [ -n "$(wp eval "echo Notice_Archeomed_Relecture::lien_de( $PAUL );")" ] || rate "Le coordinateur ajouté n'a pas reçu de lien." /dev/null
+          wp eval "\$r = Notice_Archeomed_Relecture::ajouter_un_coordinateur( 'Paul', 'Durand', 'paul.durand@example.org', \$GLOBALS['notice_archeomed_plugin']->rubriques()[2] );
+            \$t = Notice_Archeomed_Relecture::rubriques_de( $PAUL ); \$p = \$GLOBALS['notice_archeomed_plugin']->rubriques();
+            echo ( $PAUL === \$r && \$t === array( \$p[1], \$p[2] ) ) ? 'ok' : 'non';" | grep -qx ok \
+            || rate "La même adresse, pour une autre rubrique, ne revient pas au même coordinateur avec ses deux rubriques." /dev/null
+          wp eval "\$r = Notice_Archeomed_Relecture::ajouter_un_coordinateur( 'X', 'Y', get_userdata( $ADMIN )->user_email, \$GLOBALS['notice_archeomed_plugin']->rubriques()[0] );
+            echo is_wp_error( \$r ) && ! in_array( 'na_coordinateur', get_userdata( $ADMIN )->roles, true ) ? 'ok' : 'non';" | grep -qx ok \
+            || rate "L'adresse d'un administrateur a servi à ajouter un coordinateur." /dev/null
+          wp user delete "$PAUL" --yes > /dev/null
+
           wp user delete coordinatrice --yes > /dev/null
           wp option delete notice_archeomed_relecture > /dev/null
           wp post delete "$ID" --force > /dev/null
-          echo "Page de relecture : connexion exigée, coordinateur tenu hors de l'administration."
+          echo "Page de relecture : connexion exigée ou lien personnel, coordinateur tenu hors de l'administration."
 
       - name: La file des termes et le reste, éprouvés par PHP
         working-directory: /tmp/wp

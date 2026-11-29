@@ -48,6 +48,12 @@ foreach ( array(
 	delete_option( $option );
 }
 
+// Les liens personnels des coordinateurs : sans l'extension, ils
+// n'ouvriraient plus rien, mais le jeton resterait dans la base.
+foreach ( array( '_na_lien_relecture', '_na_lien_relecture_cree', '_na_lien_relecture_suivi' ) as $cle ) {
+	delete_metadata( 'user', 0, $cle, '', true );
+}
+
 // Les rôles de la relecture — l'ancien de la rédaction aussi, s'il restait —
 // et la capacité donnée à l'administrateur : un rôle sans extension
 // resterait proposé à la création d'un compte. Qui le portait garde son

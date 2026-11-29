@@ -1,4 +1,4 @@
-# Formulaire des notices d’archéologie médiévale — version 3.122
+# Formulaire des notices d’archéologie médiévale — version 3.123
 
 Formulaire de soumission des notices d'opération pour la Chronique
 d'*Archéologie médiévale*. La rédaction reçoit le courriel habituel,
@@ -1539,8 +1539,9 @@ le fascicule et le dossier Métopes.
 dépôt, il se pose par un shortcode, `[relecture_archeomed]`, sur une page
 qu'on publie ; l'onglet « Relecture » des réglages donne l'adresse de cette
 page, ou dit qu'aucune ne porte le shortcode. La page ne se met pas en cache.
-Sans connexion, elle renvoie à la connexion, qui ramène à elle ; un compte
-sans droit n'y lit qu'une phrase.
+Sans connexion, elle renvoie à la connexion, qui ramène à elle — sauf à
+suivre un lien personnel (ci-dessous) ; un compte sans droit n'y lit qu'une
+phrase.
 
 **Un coordinateur n'entre pas dans l'administration.** Il se connecte, puis
 tout se passe sur cette page : pas de barre d'administration, la connexion
@@ -1579,9 +1580,41 @@ l'est en dépubliant la page du formulaire.
 Le rôle « Rédaction de la Chronique (relecture) » des versions antérieures à
 la 3.85 disparaît à la mise à jour : ses comptes passent à la direction.
 
-Il n'y a pas de lien anonyme. Le droit se
-juge à chaque requête sur la notice elle-même — sa rubrique en base —, jamais
-sur ce que l'adresse ou le formulaire prétendent.
+**Un lien personnel, sans mot de passe.** Demander à chaque coordinateur de
+créer un compte et de retenir un mot de passe arrêtait la relecture avant
+qu'elle commence. L'onglet « Relecture » des réglages donne donc, sous le
+tableau des rubriques, un lien personnel pour chaque coordinateur : qui le
+suit arrive sur la page, connecté sous le compte du coordinateur, sans rien
+taper. Le journal, les remarques et le Word à suivi restent à son nom, comme
+s'il s'était connecté.
+
+- « Ajouter un coordinateur » crée le compte d'un prénom, d'un nom, d'une
+  adresse et d'une rubrique : le mot de passe est tiré au hasard et personne
+  ne le connaît, aucun courriel ne part. Une adresse qui est déjà celle d'un
+  coordinateur lui confie une rubrique de plus ; celle d'un compte d'un autre
+  rôle n'est pas touchée.
+- Pour chaque coordinateur : « Copier » le lien, « Écrire à… » (un courriel
+  prêt dans la messagerie, qui contient le lien et demande de ne pas le
+  transmettre), « Nouveau lien », « Révoquer ». La date de création et celle
+  de la dernière ouverture s'y lisent.
+- « Révoquer tous les liens », à la fin de la relecture.
+
+Le lien n'expire pas de lui-même : la fin d'une relecture n'a pas de date.
+Il cesse de valoir quand on le révoque ou qu'on en crée un nouveau — les
+sessions qu'il avait ouvertes se ferment alors, même sur l'ordinateur de qui
+l'aurait reçu par transfert —, quand le coordinateur n'a plus de rubrique, et
+quand son compte prend un autre rôle. Il ne vaut que pour un compte qui ne
+fait que relire : le rôle de coordinateur, au plus celui d'abonné, aucun
+droit d'écrire ni d'administrer. Un compte qui a davantage se connecte avec
+son mot de passe. Qui détient le lien a la main sur les rubriques du
+coordinateur : il s'envoie à la personne seule. La page qui le reçoit ne
+transmet pas son adresse aux sites qu'elle appelle, et retire le jeton de la
+barre d'adresse aussitôt la session ouverte. Déjà connecté sous un autre
+compte, on n'en change pas sans le vouloir : la page propose de se
+déconnecter d'abord.
+
+Le droit se juge à chaque requête sur la notice elle-même — sa rubrique en
+base —, jamais sur ce que l'adresse ou le formulaire prétendent.
 
 **Voir la relecture comme un coordinateur.** La direction et les
 administrateurs peuvent voir la page telle qu'un coordinateur la verra, pour
