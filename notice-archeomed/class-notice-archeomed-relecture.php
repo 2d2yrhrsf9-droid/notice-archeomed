@@ -135,6 +135,13 @@ class Notice_Archeomed_Relecture {
 	/** Les états où le coordinateur de la rubrique corrige encore. */
 	const ETATS_DU_COORDINATEUR = array( 'a_relire', 'relue', 'a_soumettre' );
 
+	/**
+	 * La marque « relue par la direction », dans les métadonnées de la
+	 * notice : { par, par_id, le }. Elle ne dit rien de l'état et ne fige
+	 * rien ; seule sa présence compte.
+	 */
+	const META_DIRECTION = '_na_relecture_direction';
+
 	public function __construct() {
 		add_action( 'init', array( __CLASS__, 'assurer_les_roles' ) );
 		add_shortcode( self::SHORTCODE, array( $this, 'afficher' ) );
@@ -161,6 +168,7 @@ class Notice_Archeomed_Relecture {
 		add_action( 'admin_post_na_relecture_coordinateur', array( $this, 'recevoir_le_coordinateur' ) );
 		add_action( 'wp_ajax_na_relecture_verrou', array( $this, 'tenir_le_verrou' ) );
 		add_action( 'wp_ajax_na_relecture_liberer', array( $this, 'rendre_le_verrou' ) );
+		add_action( 'wp_ajax_na_relecture_coche', array( $this, 'recevoir_la_coche' ) );
 		add_action( self::HOOK, array( __CLASS__, 'en_tache' ), 10, 0 );
 		// Au passage de la relance, après la file et le rangement.
 		add_action( Notice_Archeomed_File::HOOK_RELANCE, array( __CLASS__, 'reveiller' ), 22, 0 );
@@ -345,6 +353,232 @@ class Notice_Archeomed_Relecture {
 			|| ( 'principale' === $droit['sorte'] && in_array( $etat, self::ETATS_DU_COORDINATEUR, true ) );
 	}
 
+	// ── Les coches ─────────────────────────────────────────────────────────
+
+	/**
+	 * Coche ou décoche « relue par le coordinateur », d'un clic, sans
+	 * enregistrer le formulaire. Rend { issue, refus, etat } : l'issue est
+	 * « faite », « inchangee » ou « refus », et l'état celui que la notice
+	 * a vraiment après le geste.
+	 *
+	 * La coche est l'état lui-même : cochée dès que la notice n'est plus
+	 * « à relire ». Seul le coordinateur de la rubrique la pose ; celui d'un
+	 * renvoi lit sans cocher, et la direction pose l'état par son menu et
+	 * sa propre marque. Décocher ne ramène qu'une notice « relue » à « à
+	 * relire » : signalée pour un changement de fond, soumise à l'auteur ou
+	 * validée, elle a quitté les mains du coordinateur.
+	 *
+	 * L'écriture est conditionnelle, comme la prise du verrou : la base ne
+	 * change la ligne que si l'état est encore celui d'avant le clic. Deux
+	 * coordinateurs de la même rubrique qui cochent au même instant ne
+	 * notent qu'une ligne au journal ; le second trouve la notice relue.
+	 */
+	public static function cocher_la_relecture( $id, $relue, $utilisateur = null ) {
+		global $wpdb;
+		$id     = (int) $id;
+		$compte = self::compte( $utilisateur );
+		$etat   = self::etat_de( $id );
+		$rendu  = array( 'issue' => 'refus', 'refus' => '', 'etat' => $etat );
+		if ( $compte instanceof Notice_Archeomed_Regard ) {
+			$rendu['refus'] = 'vue comme un coordinateur, la relecture n’enregistre rien';
+			return $rendu;
+		}
+		$droit = self::droit_sur( $id, $compte );
+		if ( null === $droit ) {
+			$rendu['refus'] = 'cette notice n’est pas de vos rubriques';
+			return $rendu;
+		}
+		if ( 'principale' !== $droit['sorte'] ) {
+			$rendu['refus'] = 'renvoi' === $droit['sorte']
+				? 'une notice en renvoi se lit sans se cocher : seul le coordinateur de sa rubrique la coche'
+				: 'cette coche est celle du coordinateur de la rubrique';
+			return $rendu;
+		}
+		$avant = $relue ? 'a_relire' : 'relue';
+		$apres = $relue ? 'relue' : 'a_relire';
+		// Déjà où l'on voulait : relue ou au-delà pour une coche, à relire
+		// pour une décoche. Rien à écrire, rien au journal.
+		if ( ( $relue && 'a_relire' !== $etat ) || ( ! $relue && 'a_relire' === $etat ) ) {
+			$rendu['issue'] = 'inchangee';
+			return $rendu;
+		}
+		if ( $etat !== $avant ) {
+			$rendu['refus'] = self::pourquoi_la_coche_reste( $etat );
+			return $rendu;
+		}
+		// La ligne d'abord, si la notice n'a jamais eu d'état : la mise à
+		// jour conditionnelle n'en crée pas.
+		add_post_meta( $id, '_na_relecture_etat', 'a_relire', true );
+		$change = (int) $wpdb->query( $wpdb->prepare(
+			"UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE post_id = %d AND meta_key = '_na_relecture_etat' AND meta_value = %s",
+			$apres, $id, $avant ) );
+		wp_cache_delete( $id, 'post_meta' );
+		$rendu['etat'] = self::etat_de( $id );
+		if ( $change < 1 ) {
+			// Un autre a changé l'état entre la lecture et l'écriture : on
+			// dit ce qu'il est devenu, sans rien noter.
+			$rendu['issue'] = $rendu['etat'] === $apres ? 'inchangee' : 'refus';
+			$rendu['refus'] = $rendu['etat'] === $apres ? '' : self::pourquoi_la_coche_reste( $rendu['etat'] );
+			return $rendu;
+		}
+		self::noter_au_journal( $id, $compte, array( 'état : ' . self::ETATS[ $avant ] . ' → ' . self::ETATS[ $apres ] ), $avant, $apres, '', 0,
+			$relue ? 'coche_coordinateur' : 'decoche_coordinateur' );
+		$rendu['issue'] = 'faite';
+		return $rendu;
+	}
+
+	/**
+	 * Pourquoi la coche du coordinateur ne se retire plus, dans l'état où
+	 * est la notice. « À soumettre » ne dit pas que la notice est partie :
+	 * rien n'est envoyé tant que la direction ne l'a pas décidé, et c'est
+	 * elle seule qui écrit à l'auteur.
+	 */
+	public static function pourquoi_la_coche_reste( $etat ) {
+		switch ( $etat ) {
+			case 'a_soumettre':
+				return 'signalée pour une modification de fond : la direction décide de la suite';
+			case 'soumise':
+				return 'soumise à l’auteur par la direction : la coche ne se retire plus';
+			case 'accord':
+				return 'l’accord de l’auteur est reçu : la coche ne se retire plus';
+			case 'validee':
+				return 'validée par la direction : la coche ne se retire plus';
+		}
+		return '';
+	}
+
+	/** La marque « relue par la direction » d'une notice : { par, par_id, le }, ou null. */
+	public static function marque_de_la_direction( $id ) {
+		$marque = get_post_meta( (int) $id, self::META_DIRECTION, true );
+		if ( ! is_array( $marque ) || empty( $marque['le'] ) ) {
+			return null;
+		}
+		return array(
+			'par'    => isset( $marque['par'] ) ? (string) $marque['par'] : '',
+			'par_id' => isset( $marque['par_id'] ) ? (int) $marque['par_id'] : 0,
+			'le'     => (string) $marque['le'],
+		);
+	}
+
+	/**
+	 * Pose ou ôte la marque « relue par la direction ». Rend { issue, refus,
+	 * marque } : la marque telle qu'elle est après le geste, ou null.
+	 *
+	 * Tout compte de la direction la pose et l'ôte, sur toute notice qu'il
+	 * voit, dans tout état : elle dit que la direction a lu, non que la
+	 * notice est validée — valider reste un geste à part. Le coordinateur
+	 * n'y touche pas. Deux comptes de la direction qui cochent ensemble : la
+	 * seconde pose trouve la marque et n'écrit rien.
+	 */
+	public static function marquer_par_la_direction( $id, $relue, $utilisateur = null ) {
+		$id     = (int) $id;
+		$compte = self::compte( $utilisateur );
+		$rendu  = array( 'issue' => 'refus', 'refus' => '', 'marque' => self::marque_de_la_direction( $id ) );
+		if ( $compte instanceof Notice_Archeomed_Regard ) {
+			$rendu['refus'] = 'vue comme un coordinateur, la relecture n’enregistre rien';
+			return $rendu;
+		}
+		if ( ! self::peut_tout( $compte ) ) {
+			$rendu['refus'] = 'cette marque est celle de la direction';
+			return $rendu;
+		}
+		if ( null === self::droit_sur( $id, $compte ) ) {
+			$rendu['refus'] = 'notice inconnue';
+			return $rendu;
+		}
+		$rendu['issue'] = 'inchangee';
+		if ( $relue ) {
+			if ( null !== $rendu['marque'] ) {
+				return $rendu;
+			}
+			$marque = array( 'par' => (string) $compte->display_name, 'par_id' => (int) $compte->ID, 'le' => current_time( 'mysql' ) );
+			// Unique : si une autre l'a posée entre-temps, rien ne s'ajoute.
+			$pose = add_post_meta( $id, self::META_DIRECTION, wp_slash( $marque ), true );
+			wp_cache_delete( $id, 'post_meta' );
+			$rendu['marque'] = self::marque_de_la_direction( $id );
+			if ( ! $pose ) {
+				return $rendu;
+			}
+		} else {
+			if ( null === $rendu['marque'] ) {
+				return $rendu;
+			}
+			$otee = delete_post_meta( $id, self::META_DIRECTION );
+			wp_cache_delete( $id, 'post_meta' );
+			$rendu['marque'] = self::marque_de_la_direction( $id );
+			if ( ! $otee ) {
+				return $rendu;
+			}
+		}
+		$etat = self::etat_de( $id );
+		self::noter_au_journal( $id, $compte, array( $relue ? 'relue par la direction' : 'marque « relue par la direction » ôtée' ), $etat, $etat, '', 0,
+			$relue ? 'marque_direction' : 'marque_direction_otee' );
+		$rendu['issue'] = 'faite';
+		return $rendu;
+	}
+
+	/**
+	 * Le clic sur une coche, du sommaire ou du formulaire. La réponse dit
+	 * toujours l'état réel de la notice et de la marque, refus compris :
+	 * la page s'aligne dessus, et non sur ce qu'elle croyait avoir demandé.
+	 */
+	public function recevoir_la_coche() {
+		$id = isset( $_POST['notice'] ) ? absint( $_POST['notice'] ) : 0;
+		if ( ! check_ajax_referer( 'na_relecture_coche', false, false ) ) {
+			wp_send_json_error( self::etat_des_coches( $id, 'la page a expiré : rechargez-la' ), 403 );
+		}
+		// Vu comme un coordinateur, rien ne s'enregistre.
+		if ( null !== self::vue() ) {
+			wp_send_json_error( self::etat_des_coches( $id, 'vue comme un coordinateur, la relecture n’enregistre rien' ), 403 );
+		}
+		$quoi   = isset( $_POST['quoi'] ) && is_string( $_POST['quoi'] ) ? sanitize_key( wp_unslash( $_POST['quoi'] ) ) : '';
+		$valeur = ! empty( $_POST['valeur'] ) && '0' !== $_POST['valeur'];
+		if ( 'direction' === $quoi ) {
+			$rendu = self::marquer_par_la_direction( $id, $valeur );
+		} elseif ( 'coordinateur' === $quoi ) {
+			$rendu = self::cocher_la_relecture( $id, $valeur );
+		} else {
+			$rendu = array( 'issue' => 'refus', 'refus' => 'coche inconnue' );
+		}
+		$reponse = self::etat_des_coches( $id, 'refus' === $rendu['issue'] ? $rendu['refus'] : '' );
+		if ( 'refus' === $rendu['issue'] ) {
+			wp_send_json_error( $reponse, 403 );
+		}
+		wp_send_json_success( $reponse );
+	}
+
+	/**
+	 * Ce que la page doit montrer des deux coches d'une notice après un
+	 * clic. La marque de la direction ne se dit qu'à la direction : la
+	 * réponse au coordinateur n'en porte rien. D'une notice qui n'est pas
+	 * de ses rubriques, on n'apprend pas même l'état : la page revient
+	 * alors à ce qu'elle montrait avant le clic.
+	 */
+	public static function etat_des_coches( $id, $message = '' ) {
+		$id     = (int) $id;
+		$droit  = $id ? self::droit_sur( $id ) : null;
+		if ( null === $droit ) {
+			return array( 'notice' => $id, 'message' => (string) $message );
+		}
+		$etat   = self::etat_de( $id );
+		$rendu  = array(
+			'notice'       => $id,
+			'etat'         => $etat,
+			'libelle_etat' => self::ETATS[ $etat ],
+			'coordinateur' => 'a_relire' !== $etat,
+			'verrouillee'  => '' !== self::pourquoi_la_coche_reste( $etat ),
+			'pourquoi'     => self::pourquoi_la_coche_reste( $etat ),
+			'message'      => (string) $message,
+		);
+		if ( 'tout' === $droit['sorte'] ) {
+			$marque              = self::marque_de_la_direction( $id );
+			$rendu['direction']  = null !== $marque;
+			$rendu['par']        = null !== $marque ? $marque['par'] : '';
+			$rendu['le']         = null !== $marque ? Notice_Archeomed_File::date_lisible( $marque['le'], true ) : '';
+		}
+		return $rendu;
+	}
+
 	// ── Le verrou ──────────────────────────────────────────────────────────
 
 	/** Qui tient une notice, et depuis quand : { par, depuis }, zéro si personne. */
@@ -491,14 +725,22 @@ class Notice_Archeomed_Relecture {
 	 *
 	 * Le journal ne se récrit pas : chaque ligne est une métadonnée de plus,
 	 * et rien dans l'écran de relecture n'en modifie ni n'en retire.
+	 *
+	 * Chaque ligne garde aussi le rôle de qui l'écrit, pris au moment même :
+	 * un coordinateur promu à la direction ne fait pas de ses anciennes
+	 * remarques des remarques de la direction. Le geste, pour les coches,
+	 * dit ce qu'a été le clic sans relire la phrase.
 	 */
-	public static function noter_au_journal( $id, $compte, $quoi, $etat_avant, $etat_apres, $remarque = '', $version = 0 ) {
+	public static function noter_au_journal( $id, $compte, $quoi, $etat_avant, $etat_apres, $remarque = '', $version = 0, $geste = '' ) {
 		$compte = self::compte( $compte );
 		// Le regard d'un coordinateur ne laisse pas de trace.
 		if ( $compte instanceof Notice_Archeomed_Regard ) {
 			return;
 		}
+		$existe = ( $compte instanceof WP_User ) && $compte->exists();
 		add_post_meta( (int) $id, '_na_relecture_journal', wp_slash( array(
+			'role'       => ! $existe ? '' : ( self::peut_tout( $compte ) ? 'direction' : 'coordinateur' ),
+			'geste'      => (string) $geste,
 			'le'         => current_time( 'mysql' ),
 			'par'        => ( $compte instanceof WP_User ) && $compte->exists() ? (string) $compte->display_name : '',
 			'par_id'     => ( $compte instanceof WP_User ) && $compte->exists() ? (int) $compte->ID : 0,
@@ -515,10 +757,55 @@ class Notice_Archeomed_Relecture {
 		$journal = array();
 		foreach ( (array) get_post_meta( (int) $id, '_na_relecture_journal', false ) as $ligne ) {
 			if ( is_array( $ligne ) && isset( $ligne['le'] ) ) {
-				$journal[] = array_merge( array( 'par' => '', 'par_id' => 0, 'quoi' => array(), 'etat_avant' => '', 'etat_apres' => '', 'remarque' => '', 'version' => 0 ), $ligne );
+				$journal[] = array_merge( array( 'role' => '', 'geste' => '', 'par' => '', 'par_id' => 0, 'quoi' => array(), 'etat_avant' => '', 'etat_apres' => '', 'remarque' => '', 'version' => 0 ), $ligne );
 			}
 		}
 		return $journal;
+	}
+
+	/**
+	 * Une ligne du journal est-elle d'un coordinateur ? Le rôle noté à
+	 * l'écriture le dit ; les lignes d'avant n'en ont pas, et l'on regarde
+	 * alors ce qu'est leur auteur aujourd'hui.
+	 */
+	private static function ligne_d_un_coordinateur( $ligne ) {
+		if ( '' !== (string) $ligne['role'] ) {
+			return 'coordinateur' === $ligne['role'];
+		}
+		return (int) $ligne['par_id'] > 0 && ! self::peut_tout( (int) $ligne['par_id'] );
+	}
+
+	/**
+	 * Les commentaires des coordinateurs à la direction, les plus récents
+	 * d'abord : les lignes du journal qui portent une remarque et dont
+	 * l'auteur relit une rubrique, non le fascicule.
+	 */
+	public static function commentaires_des_coordinateurs( $id ) {
+		$commentaires = array();
+		foreach ( self::journal_de( $id ) as $ligne ) {
+			if ( '' !== trim( (string) $ligne['remarque'] ) && self::ligne_d_un_coordinateur( $ligne ) ) {
+				$commentaires[] = $ligne;
+			}
+		}
+		return array_reverse( $commentaires );
+	}
+
+	/**
+	 * Un coordinateur a-t-il écrit à la direction depuis qu'elle a marqué
+	 * la notice relue — ou depuis toujours, si elle ne l'a jamais fait ?
+	 * L'ordre est celui du journal, non l'heure : un commentaire laissé
+	 * dans la même seconde que la marque vient bien après elle.
+	 */
+	public static function commentaire_en_attente( $id ) {
+		$attend = false;
+		foreach ( self::journal_de( $id ) as $ligne ) {
+			if ( 'marque_direction' === $ligne['geste'] ) {
+				$attend = false;
+			} elseif ( '' !== trim( (string) $ligne['remarque'] ) && self::ligne_d_un_coordinateur( $ligne ) ) {
+				$attend = true;
+			}
+		}
+		return $attend;
 	}
 
 	// ── L'enregistrement ───────────────────────────────────────────────────
@@ -531,7 +818,11 @@ class Notice_Archeomed_Relecture {
 	 * Le droit se relit ici, sur la notice : un identifiant forgé ne donne
 	 * rien. Le coordinateur d'un renvoi ne peut que retirer le renvoi vers
 	 * sa rubrique et laisser une remarque ; celui de la rubrique ne peut
-	 * faire avancer l'état que vers « relue » ou « à soumettre à l'auteur ».
+	 * faire passer l'état qu'à « à soumettre à l'auteur » — « relue » est sa
+	 * coche, qui s'enregistre seule, d'un clic, et qu'un enregistrement du
+	 * formulaire ne touche pas. La direction ne change l'état que si elle a
+	 * changé son menu : posté tel qu'il s'était ouvert, il ne défait pas la
+	 * coche qu'un coordinateur a posée entre-temps.
 	 * La direction valide par « suite = valider » : la notice est alors
 	 * figée, et ce qui voudrait encore la changer est refusé (« figee ») —
 	 * un formulaire resté ouvert pendant qu'une autre la validait, par
@@ -588,17 +879,17 @@ class Notice_Archeomed_Relecture {
 		$nouvel = $etat;
 		if ( 'tout' === $droit['sorte'] && ! $fige ) {
 			$demande = isset( $_POST['etat'] ) && is_string( $_POST['etat'] ) ? sanitize_key( wp_unslash( $_POST['etat'] ) ) : '';
+			$vu      = isset( $_POST['etat_vu'] ) && is_string( $_POST['etat_vu'] ) ? sanitize_key( wp_unslash( $_POST['etat_vu'] ) ) : null;
 			if ( $valider ) {
 				$nouvel = 'validee';
-			} elseif ( array_key_exists( $demande, self::ETATS ) && 'validee' !== $demande ) {
+			} elseif ( array_key_exists( $demande, self::ETATS ) && 'validee' !== $demande && $demande !== $vu ) {
 				$nouvel = $demande;
 			}
-		} elseif ( 'principale' === $droit['sorte'] && $corrige ) {
-			if ( ! empty( $_POST['fond'] ) ) {
-				$nouvel = 'a_soumettre';
-			} elseif ( ! empty( $_POST['relue'] ) && 'a_relire' === $etat ) {
-				$nouvel = 'relue';
-			}
+		} elseif ( 'principale' === $droit['sorte'] && $corrige && ! empty( $_POST['fond'] ) ) {
+			// « Relue » n'est plus un champ du formulaire : c'est la coche,
+			// enregistrée à part. Un formulaire ancien qui la posterait
+			// encore ne change rien.
+			$nouvel = 'a_soumettre';
 		}
 		if ( $nouvel !== $etat ) {
 			update_post_meta( $id, '_na_relecture_etat', $nouvel );
@@ -1681,6 +1972,7 @@ class Notice_Archeomed_Relecture {
 			$this->afficher_le_sommaire( $rubrique, self::sommaire( $rubrique ), $id );
 		}
 		self::poser_le_script_du_sommaire();
+		self::poser_le_script_des_coches( null !== $vue );
 		echo '<div class="na-rel-notice">';
 		if ( $id && null === $droit ) {
 			echo '<p>' . esc_html__( 'Cette notice n’est pas de vos rubriques.', 'notice-archeomed' ) . '</p>';
@@ -1696,6 +1988,11 @@ class Notice_Archeomed_Relecture {
 	private function afficher_le_sommaire( $rubrique, $sommaire, $ouverte ) {
 		echo '<nav class="na-rel-sommaire" aria-label="' . esc_attr__( 'Sommaire de la rubrique', 'notice-archeomed' ) . '">';
 		echo '<h2>' . esc_html( $rubrique ) . '</h2>';
+		$relues = 0;
+		foreach ( (array) $sommaire['notices'] as $entree ) {
+			$relues += 'a_relire' !== self::etat_de( $entree['id'] ) ? 1 : 0;
+		}
+		self::afficher_l_avancee( 'coordinateur', $relues, count( (array) $sommaire['notices'] ) );
 		// La sous-rubrique ne s'écrit que lorsqu'elle change, d'un bloc à
 		// l'autre aussi : sous les renvois, la redire quand c'est la même que
 		// celle de la dernière notice chargeait le sommaire sans rien apprendre.
@@ -1710,7 +2007,8 @@ class Notice_Archeomed_Relecture {
 			if ( '' !== $titre ) {
 				echo '<h2 class="na-rel-renvois">' . esc_html( $titre ) . '</h2>';
 			}
-			$this->lister_les_notices( $rubrique, $sommaire[ $bloc ], $ouverte, $famille );
+			// Les renvois se lisent sans se cocher : ils sont la rubrique d'un autre.
+			$this->lister_les_notices( $rubrique, $sommaire[ $bloc ], $ouverte, $famille, 'notices' === $bloc ? 'coordinateur' : '' );
 		}
 		echo '</nav>';
 	}
@@ -1754,43 +2052,330 @@ class Notice_Archeomed_Relecture {
 	}
 
 	/**
+	 * Les coches, d'un clic, sans enregistrer le formulaire. Elles vivent
+	 * du script, comme le reste de la relecture : le texte s'y corrige dans
+	 * l'éditeur, le verrou s'y tient par des appels réguliers ; une page
+	 * sans script n'y sert déjà à rien. Un formulaire à part pour chaque
+	 * coche aurait rechargé la page à chaque clic, et perdu ce qu'on était
+	 * en train de corriger.
+	 *
+	 * Le clic montre tout de suite la coche voulue, avec « Enregistrement… »,
+	 * puis la page s'aligne sur ce que dit le serveur — refus compris, où la
+	 * coche revient et la raison s'écrit. Le sommaire et le formulaire
+	 * portent la même coche deux fois : les deux bougent ensemble, et les
+	 * comptes de l'en-tête se refont sur les lignes du sommaire.
+	 *
+	 * « Ce qui reste seulement » se garde d'une page à l'autre dans le
+	 * navigateur ; il ne cache pas, sous les doigts, la ligne qu'on vient de
+	 * cocher : elle partira au prochain chargement.
+	 */
+	private static function poser_le_script_des_coches( $vue ) {
+		$reglages = array(
+			'ajax'  => admin_url( 'admin-ajax.php' ),
+			'jeton' => wp_create_nonce( 'na_relecture_coche' ),
+			'vue'   => (bool) $vue,
+		);
+		?>
+		<script>
+		(function () {
+			var R = <?php echo wp_json_encode( $reglages ); ?>;
+			// Vu comme un coordinateur, rien ne s'enregistre : les boutons sont
+			// déjà inactifs, le script n'a rien à faire.
+			if (R.vue) { return; }
+			var nav = document.querySelector('.na-rel-sommaire');
+			var avancee = document.querySelector('.na-rel-avancee');
+			var quoi = avancee ? avancee.getAttribute('data-quoi') : '';
+			var LIBELLES = { coordinateur: 'Relue par le coordinateur', direction: 'Relue par la direction' };
+
+			function chaque(selecteur, faire, dans) {
+				Array.prototype.forEach.call((dans || document).querySelectorAll(selecteur), faire);
+			}
+			function dire(region, texte, refus) {
+				if (!region) { return; }
+				region.textContent = texte;
+				region.classList.toggle('na-rel-coches-dit--refus', !!refus);
+			}
+			function regionDe(bouton) {
+				var bloc = bouton.closest('.na-rel-coches') || bouton.closest('.na-rel-sommaire');
+				return bloc ? bloc.querySelector('.na-rel-coches-dit') : null;
+			}
+			function majuscule(texte) {
+				return texte ? texte.charAt(0).toUpperCase() + texte.slice(1) + '.' : '';
+			}
+
+			// ── N'afficher que ce qui reste ──
+			var filtre = avancee ? avancee.querySelector('.na-rel-filtre') : null;
+			var clef = 'na-rel-reste:' + quoi;
+			function filtrer(seulement) {
+				if (!nav) { return; }
+				chaque('li[data-fait]', function (li) {
+					li.classList.toggle('na-rel-cachee', seulement && '1' === li.getAttribute('data-fait') && !li.classList.contains('na-rel-ouverte'));
+				}, nav);
+				chaque('ol', function (ol) {
+					var vide = seulement && 0 === ol.querySelectorAll('li:not(.na-rel-cachee)').length;
+					ol.classList.toggle('na-rel-cachee', vide);
+					var titre = ol.previousElementSibling;
+					if (titre && 'H3' === titre.tagName) { titre.classList.toggle('na-rel-cachee', vide); }
+				}, nav);
+			}
+			if (filtre) {
+				var garde = null;
+				try { garde = window.localStorage.getItem(clef); } catch (e) { garde = null; }
+				if ('1' === garde) {
+					filtre.setAttribute('aria-pressed', 'true');
+					filtrer(true);
+				}
+				filtre.addEventListener('click', function () {
+					var seulement = 'true' !== filtre.getAttribute('aria-pressed');
+					filtre.setAttribute('aria-pressed', seulement ? 'true' : 'false');
+					filtrer(seulement);
+					try {
+						if (seulement) { window.localStorage.setItem(clef, '1'); } else { window.localStorage.removeItem(clef); }
+					} catch (e) {}
+				});
+			}
+
+			// ── Les comptes de l'en-tête, refaits sur les lignes du sommaire ──
+			function recompter() {
+				if (!avancee || !nav) { return; }
+				var lignes = nav.querySelectorAll('li[data-fait]');
+				var total = lignes.length;
+				var faites = nav.querySelectorAll('li[data-fait="1"]').length;
+				if (total < 1) { return; }
+				var compte = avancee.querySelector('.na-rel-avancee-compte');
+				if (compte) {
+					compte.textContent = faites + ' ' + (faites > 1 ? 'relues' : 'relue') + ('direction' === quoi ? ' par la direction' : '')
+						+ ' sur ' + total + ' · reste ' + (total - faites);
+				}
+				var barre = avancee.querySelector('.na-rel-barre span');
+				if (barre) { barre.style.width = Math.round(100 * faites / total) + '%'; }
+				var coordinateurs = avancee.querySelector('.na-rel-avancee-coordinateurs');
+				if (coordinateurs) {
+					var relues = nav.querySelectorAll('li[data-coordinateur="1"]').length;
+					coordinateurs.textContent = 'Coordinateurs : ' + relues + ' ' + (relues > 1 ? 'relues' : 'relue') + ' sur ' + total;
+				}
+				chaque('details', function (volet) {
+					var dit = volet.querySelector('[data-compte="rubrique"]');
+					if (!dit) { return; }
+					var n = volet.querySelectorAll('li[data-fait="1"]').length;
+					dit.textContent = n + (n > 1 ? ' lues' : ' lue') + ' par la direction';
+				}, nav);
+			}
+
+			// ── Une coche dans l'état que dit le serveur ──
+			function poser(bouton, pressee, pourquoi) {
+				bouton.setAttribute('aria-pressed', pressee ? 'true' : 'false');
+				if (pourquoi) {
+					bouton.setAttribute('aria-disabled', 'true');
+					bouton.classList.add('na-rel-coche--verrouillee');
+				} else {
+					bouton.removeAttribute('aria-disabled');
+					bouton.classList.remove('na-rel-coche--verrouillee');
+				}
+				bouton.title = LIBELLES[bouton.getAttribute('data-quoi')] + ' — ' + (pourquoi || (pressee ? 'cliquer pour décocher' : 'cliquer pour cocher'));
+				var explication = document.getElementById(bouton.getAttribute('aria-describedby') || '');
+				if (explication) { explication.textContent = majuscule(pourquoi); }
+			}
+			function aligner(d) {
+				var n = String(d.notice);
+				chaque('.na-rel-coche[data-notice="' + n + '"]', function (bouton) {
+					var q = bouton.getAttribute('data-quoi');
+					if ('coordinateur' === q) {
+						poser(bouton, !!d.coordinateur, d.verrouillee ? d.pourquoi : '');
+					} else if ('direction' === q && 'boolean' === typeof d.direction) {
+						poser(bouton, d.direction, '');
+					}
+				});
+				chaque('[data-etat-de="' + n + '"]', function (badge) {
+					badge.textContent = d.libelle_etat;
+					badge.className = 'na-rel-etat na-rel-etat--' + d.etat;
+				});
+				chaque('li[data-notice="' + n + '"]', function (li) {
+					if (li.hasAttribute('data-coordinateur')) {
+						li.setAttribute('data-coordinateur', d.coordinateur ? '1' : '0');
+						if ('boolean' === typeof d.direction) { li.setAttribute('data-fait', d.direction ? '1' : '0'); }
+					} else {
+						li.setAttribute('data-fait', d.coordinateur ? '1' : '0');
+					}
+				});
+				chaque('[data-marque-de="' + n + '"]', function (par) {
+					par.textContent = d.direction ? 'par ' + d.par + ', le ' + d.le : '';
+				});
+				// La marque posée, les commentaires sont lus : la bulle s'efface.
+				if (true === d.direction) {
+					chaque('li[data-notice="' + n + '"] .na-rel-bulle', function (bulle) { bulle.parentNode.removeChild(bulle); });
+					var titre = document.getElementById('na-rel-commentaires-' + n);
+					var nouveau = titre ? titre.querySelector('.na-rel-nouveau') : null;
+					if (nouveau) { nouveau.parentNode.removeChild(nouveau); }
+				}
+			}
+
+			// ── Le clic ──
+			document.addEventListener('click', function (e) {
+				var bouton = e.target && e.target.closest ? e.target.closest('.na-rel-coche') : null;
+				if (!bouton || bouton.disabled) { return; }
+				e.preventDefault();
+				var region = regionDe(bouton);
+				if ('true' === bouton.getAttribute('aria-disabled')) {
+					var explication = document.getElementById(bouton.getAttribute('aria-describedby') || '');
+					dire(region, explication ? explication.textContent : '', false);
+					return;
+				}
+				if ('true' === bouton.getAttribute('aria-busy')) { return; }
+				var notice = bouton.getAttribute('data-notice');
+				var q = bouton.getAttribute('data-quoi');
+				var voulu = 'true' !== bouton.getAttribute('aria-pressed');
+				var freres = [];
+				chaque('.na-rel-coche[data-notice="' + notice + '"][data-quoi="' + q + '"]', function (b) {
+					freres.push({ bouton: b, pressee: b.getAttribute('aria-pressed'), titre: b.title });
+					b.setAttribute('aria-pressed', voulu ? 'true' : 'false');
+					b.setAttribute('aria-busy', 'true');
+				});
+				dire(region, 'Enregistrement…', false);
+				function revenir() {
+					freres.forEach(function (f) {
+						f.bouton.setAttribute('aria-pressed', f.pressee);
+						f.bouton.title = f.titre;
+					});
+				}
+				function liberer() {
+					freres.forEach(function (f) { f.bouton.removeAttribute('aria-busy'); });
+				}
+				var corps = new URLSearchParams();
+				corps.append('action', 'na_relecture_coche');
+				corps.append('notice', notice);
+				corps.append('quoi', q);
+				corps.append('valeur', voulu ? '1' : '0');
+				corps.append('_ajax_nonce', R.jeton);
+				fetch(R.ajax, { method: 'POST', credentials: 'same-origin', body: corps })
+					.then(function (r) { return r.json().catch(function () { return null; }); })
+					.then(function (reponse) {
+						liberer();
+						var d = reponse && reponse.data && 'object' === typeof reponse.data ? reponse.data : null;
+						if (d && 'string' === typeof d.etat) { aligner(d); } else { revenir(); }
+						if (!reponse || !reponse.success) {
+							dire(region, 'Non enregistré : ' + (d && d.message ? d.message : 'le serveur n’a pas répondu') + '.', true);
+						} else if ('direction' === q) {
+							dire(region, d.direction ? 'Relue par la direction : enregistré.' : 'Marque de la direction ôtée.', false);
+						} else {
+							dire(region, d.coordinateur ? 'Relue : enregistré.' : 'Décochée : la notice revient « À relire ».', false);
+						}
+						recompter();
+					})
+					.catch(function () {
+						liberer();
+						revenir();
+						dire(region, 'Non enregistré : la connexion a échoué. Réessayez.', true);
+					});
+			});
+		}());
+		</script>
+		<?php
+	}
+
+	/**
 	 * Le sommaire de la direction : tout le fascicule, une rubrique par
 	 * volet replié, qu'un clic sur son triangle déplie. Seule la rubrique de
 	 * la notice ouverte l'est d'emblée. Chaque volet dit combien de ses
-	 * notices sont validées. Pas de renvois : chaque notice y est déjà, sous
-	 * sa propre rubrique.
+	 * notices sont validées et combien la direction en a lues. Pas de
+	 * renvois : chaque notice y est déjà, sous sa propre rubrique.
+	 *
+	 * En tête, ce qui reste à la direction sur tout le fascicule — sa marque
+	 * à elle —, et où en sont les coordinateurs.
 	 */
 	private function afficher_le_sommaire_de_tout( $courante, $ouverte ) {
-		$plugin = self::plugin();
+		$plugin    = self::plugin();
+		$rubriques = array();
+		$total     = 0;
+		$marquees  = 0;
+		$relues    = 0;
+		foreach ( $plugin->rubriques() as $rubrique ) {
+			$entrees = $plugin->sommaire_de_la_rubrique( $rubrique );
+			$compte  = array( 'validees' => 0, 'marquees' => 0 );
+			foreach ( $entrees as $entree ) {
+				$etat                = self::etat_de( $entree['id'] );
+				$compte['validees'] += 'validee' === $etat ? 1 : 0;
+				$compte['marquees'] += null !== self::marque_de_la_direction( $entree['id'] ) ? 1 : 0;
+				$relues             += 'a_relire' !== $etat ? 1 : 0;
+			}
+			$total                 += count( $entrees );
+			$marquees              += $compte['marquees'];
+			$rubriques[ $rubrique ] = array( $entrees, $compte );
+		}
 		echo '<nav class="na-rel-sommaire na-rel-sommaire--tout" aria-label="' . esc_attr__( 'Sommaire du fascicule', 'notice-archeomed' ) . '">';
 		echo '<h2>' . esc_html__( 'Sommaire du fascicule', 'notice-archeomed' ) . '</h2>';
-		foreach ( $plugin->rubriques() as $rubrique ) {
-			$entrees  = $plugin->sommaire_de_la_rubrique( $rubrique );
-			$validees = 0;
-			foreach ( $entrees as $entree ) {
-				$validees += 'validee' === self::etat_de( $entree['id'] ) ? 1 : 0;
-			}
-			$faite = ! empty( $entrees ) && count( $entrees ) === $validees;
+		self::afficher_l_avancee( 'direction', $marquees, $total, $relues );
+		foreach ( $rubriques as $rubrique => $rangee ) {
+			list( $entrees, $compte ) = $rangee;
+			$faite = ! empty( $entrees ) && count( $entrees ) === $compte['validees'];
 			echo '<details class="na-rel-rubrique' . ( $faite ? ' na-rel-rubrique--faite' : '' ) . '"' . ( $rubrique === $courante ? ' open' : '' ) . '>'
 				. '<summary><span class="na-rel-rubrique-nom">' . esc_html( $rubrique ) . '</span> <span class="na-rel-compte">'
 				. esc_html( empty( $entrees ) ? 'aucune notice'
-					: sprintf( $validees > 1 ? '%1$d validées sur %2$d' : '%1$d validée sur %2$d', $validees, count( $entrees ) ) )
-				. '</span></summary>';
+					: sprintf( $compte['validees'] > 1 ? '%1$d validées sur %2$d' : '%1$d validée sur %2$d', $compte['validees'], count( $entrees ) ) );
+			if ( ! empty( $entrees ) ) {
+				echo ' · <span data-compte="rubrique">' . esc_html( self::dire_les_marquees( $compte['marquees'] ) ) . '</span>';
+			}
+			echo '</span></summary>';
 			if ( ! empty( $entrees ) ) {
 				$famille = null;
-				$this->lister_les_notices( $rubrique, $entrees, $ouverte, $famille );
+				$this->lister_les_notices( $rubrique, $entrees, $ouverte, $famille, 'direction' );
 			}
 			echo '</details>';
 		}
 		echo '</nav>';
 	}
 
+	/** « 3 lues par la direction », pour le volet d'une rubrique. */
+	private static function dire_les_marquees( $nombre ) {
+		return sprintf( (int) $nombre > 1 ? '%d lues par la direction' : '%d lue par la direction', (int) $nombre );
+	}
+
+	/**
+	 * L'en-tête du sommaire : combien sont faites, combien restent, une
+	 * barre qui le montre, et de quoi n'afficher que ce qui reste.
+	 *
+	 * Pour la direction, le compte est celui de sa marque ; la seconde ligne
+	 * dit où en sont les coordinateurs, et une légende distingue les deux
+	 * coches et le signe d'un commentaire. Le script récrit les nombres
+	 * après chaque clic, sur les mêmes phrases.
+	 */
+	private static function afficher_l_avancee( $quoi, $faites, $total, $des_coordinateurs = null ) {
+		$total = (int) $total;
+		if ( $total < 1 ) {
+			return;
+		}
+		$faites = (int) $faites;
+		$part   = (int) round( 100 * $faites / $total );
+		echo '<div class="na-rel-avancee" data-quoi="' . esc_attr( $quoi ) . '">'
+			. '<p class="na-rel-avancee-compte">' . esc_html( self::dire_l_avancee( $quoi, $faites, $total ) ) . '</p>'
+			. '<div class="na-rel-barre" aria-hidden="true"><span style="width:' . $part . '%"></span></div>';
+		if ( null !== $des_coordinateurs ) {
+			echo '<p class="na-rel-avancee-coordinateurs">' . esc_html( sprintf( 'Coordinateurs : %1$d %2$s sur %3$d', (int) $des_coordinateurs,
+				(int) $des_coordinateurs > 1 ? 'relues' : 'relue', $total ) ) . '</p>'
+				. '<p class="na-rel-legende"><span>' . self::temoin_du_coordinateur( 'relue', false ) . ' ' . esc_html__( 'coordinateur', 'notice-archeomed' ) . '</span>'
+				. '<span><span class="na-rel-coche-case na-rel-coche-case--direction na-rel-coche-case--faite" aria-hidden="true"></span> ' . esc_html__( 'direction', 'notice-archeomed' ) . '</span>'
+				. '<span>' . self::bulle( false ) . ' ' . esc_html__( 'commentaire', 'notice-archeomed' ) . '</span></p>';
+		}
+		echo '<button type="button" class="na-rel-filtre" aria-pressed="false">' . esc_html__( 'Ce qui reste seulement', 'notice-archeomed' ) . '</button>'
+			. '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p></div>';
+	}
+
+	/** « 12 relues sur 40 · reste 28 », ou « … par la direction … ». */
+	private static function dire_l_avancee( $quoi, $faites, $total ) {
+		return sprintf( '%1$d %2$s sur %3$d · reste %4$d', (int) $faites,
+			( (int) $faites > 1 ? 'relues' : 'relue' ) . ( 'direction' === $quoi ? ' par la direction' : '' ), (int) $total, (int) $total - (int) $faites );
+	}
+
 	/**
 	 * Les notices d'un bloc du sommaire, sous leurs sous-rubriques, avec
 	 * l'état de chacune et qui la tient ouverte. La sous-rubrique en cours
 	 * passe d'un bloc à l'autre, pour ne pas se redire.
+	 *
+	 * Les coches se rangent en colonne au bout de chaque ligne : celle du
+	 * coordinateur pour lui, et pour la direction le témoin du coordinateur
+	 * suivi de sa propre marque. Aucune sur les renvois.
 	 */
-	private function lister_les_notices( $rubrique, $entrees, $ouverte, &$famille ) {
+	private function lister_les_notices( $rubrique, $entrees, $ouverte, &$famille, $coches = '' ) {
 		$liste = false;
 		foreach ( $entrees as $entree ) {
 			if ( $entree['famille'] !== $famille ) {
@@ -1801,19 +2386,141 @@ class Notice_Archeomed_Relecture {
 				echo '<ol>';
 				$liste = true;
 			}
-			$etat   = self::etat_de( $entree['id'] );
-			$verrou = self::verrou_de( $entree['id'] );
+			$id     = (int) $entree['id'];
+			$etat   = self::etat_de( $id );
+			$verrou = self::verrou_de( $id );
 			$tenant = ( $verrou['par'] && $verrou['par'] !== (int) $this->vu_par()->ID ) ? get_userdata( $verrou['par'] ) : null;
-			echo '<li' . ( (int) $entree['id'] === (int) $ouverte ? ' class="na-rel-ouverte"' : '' ) . '>'
-				. '<a href="' . esc_url( self::url( $rubrique, $entree['id'] ) ) . '"' . ( (int) $entree['id'] === (int) $ouverte ? ' aria-current="true"' : '' ) . '>'
+			$classe = array();
+			$ligne  = '';
+			$bulle  = '';
+			$fait   = false;
+			if ( $id === (int) $ouverte ) {
+				$classe[] = 'na-rel-ouverte';
+			}
+			if ( 'coordinateur' === $coches ) {
+				$classe[] = 'na-rel-avec-coche';
+				$fait     = 'a_relire' !== $etat;
+				$ligne    = '<span class="na-rel-coches-ligne">' . self::bouton_de_coche( $id, 'coordinateur', $fait, self::pourquoi_la_coche_reste( $etat ), 'sommaire', $entree['titre'] ) . '</span>';
+			} elseif ( 'direction' === $coches ) {
+				$classe[] = 'na-rel-avec-coches';
+				$fait     = null !== self::marque_de_la_direction( $id );
+				$ligne    = '<span class="na-rel-coches-ligne">' . self::temoin_du_coordinateur( $etat )
+					. self::bouton_de_coche( $id, 'direction', $fait, '', 'sommaire', $entree['titre'] ) . '</span>';
+				$bulle    = self::commentaire_en_attente( $id ) ? ' ' . self::bulle( true ) : '';
+			}
+			echo '<li' . ( ! empty( $classe ) ? ' class="' . esc_attr( implode( ' ', $classe ) ) . '"' : '' )
+				. ( '' !== $coches ? ' data-notice="' . $id . '" data-fait="' . ( $fait ? '1' : '0' ) . '"' . ( 'direction' === $coches ? ' data-coordinateur="' . ( 'a_relire' !== $etat ? '1' : '0' ) . '"' : '' ) : '' ) . '>'
+				. '<a href="' . esc_url( self::url( $rubrique, $id ) ) . '"' . ( $id === (int) $ouverte ? ' aria-current="true"' : '' ) . '>'
 				. esc_html( $entree['titre'] ) . '</a>'
-				. ' <span class="na-rel-etat na-rel-etat--' . esc_attr( $etat ) . '">' . esc_html( self::ETATS[ $etat ] ) . '</span>'
+				. ' <span class="na-rel-etat na-rel-etat--' . esc_attr( $etat ) . '" data-etat-de="' . $id . '">' . esc_html( self::ETATS[ $etat ] ) . '</span>'
+				. $bulle
 				. ( $tenant ? ' <span class="na-rel-verrou">' . esc_html( sprintf( 'ouverte par %s', $tenant->display_name ) ) . '</span>' : '' )
+				. $ligne
 				. '</li>';
 		}
 		if ( $liste ) {
 			echo '</ol>';
 		}
+	}
+
+	/**
+	 * Une coche : un vrai bouton à bascule, que le script envoie au serveur
+	 * d'un clic. Au coordinateur, un carré vert ; à la direction, un rond
+	 * bleu — deux formes, pour qu'on ne les confonde pas sans la couleur.
+	 *
+	 * Une coche qui ne se retire plus reste cochée et se dit inactive par
+	 * « aria-disabled », non par « disabled » : elle garde le focus, et son
+	 * explication se lit au survol comme au lecteur d'écran. Dans le
+	 * sommaire, le libellé et le titre de la notice ne sont dits qu'aux
+	 * lecteurs d'écran ; dans le formulaire, le libellé se voit.
+	 */
+	private static function bouton_de_coche( $id, $quoi, $pressee, $pourquoi, $lieu, $titre = '' ) {
+		$id      = (int) $id;
+		$libelle = 'direction' === $quoi ? 'Relue par la direction' : 'Relue par le coordinateur';
+		$cible   = 'na-rel-pourquoi-' . $lieu . '-' . $quoi . '-' . $id;
+		$cache   = 'sommaire' === $lieu ? ' na-rel-sr' : '';
+		$survol  = '' !== $pourquoi ? $pourquoi : ( $pressee ? 'cliquer pour décocher' : 'cliquer pour cocher' );
+		return '<button type="button" class="na-rel-coche na-rel-coche--' . esc_attr( $quoi ) . ( '' !== $pourquoi ? ' na-rel-coche--verrouillee' : '' ) . '"'
+			. ' data-notice="' . $id . '" data-quoi="' . esc_attr( $quoi ) . '" aria-pressed="' . ( $pressee ? 'true' : 'false' ) . '"'
+			. ( '' !== $pourquoi ? ' aria-disabled="true"' : '' )
+			. ' aria-describedby="' . esc_attr( $cible ) . '" title="' . esc_attr( $libelle . ' — ' . $survol ) . '">'
+			. '<span class="na-rel-coche-case" aria-hidden="true"></span>'
+			. '<span class="na-rel-coche-texte' . $cache . '">' . esc_html( $libelle )
+			. ( '' !== $titre ? '<span class="na-rel-sr"> : ' . esc_html( $titre ) . '</span>' : '' ) . '</span></button>'
+			. '<span class="na-rel-coche-pourquoi' . $cache . '" id="' . esc_attr( $cible ) . '">' . esc_html( '' !== $pourquoi ? ucfirst( $pourquoi ) . '.' : '' ) . '</span>';
+	}
+
+	/**
+	 * La coche du coordinateur telle que la direction la voit : un témoin,
+	 * non un bouton — elle ne la pose pas, son menu d'état le fait. Plus
+	 * petit, et pointillé tant que la notice est à relire.
+	 */
+	private static function temoin_du_coordinateur( $etat, $dit = true ) {
+		$fait  = 'a_relire' !== $etat;
+		$texte = $fait ? 'Relue par le coordinateur' : 'Pas encore relue par le coordinateur';
+		return '<span class="na-rel-temoin' . ( $fait ? ' na-rel-temoin--fait' : '' ) . '"' . ( $dit ? ' title="' . esc_attr( $texte ) . '"' : ' aria-hidden="true"' ) . '>'
+			. ( $dit ? '<span class="na-rel-sr">' . esc_html( $texte ) . '</span>' : '' ) . '</span>';
+	}
+
+	/** Le signe d'un commentaire du coordinateur : une bulle dessinée, et ce qu'elle dit. */
+	private static function bulle( $dit = true ) {
+		$svg = '<svg width="18" height="16" viewBox="0 0 18 16" aria-hidden="true" focusable="false">'
+			. '<path d="M2.5 1.5h13a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8.5l-4 3.5v-3.5h-2a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z" fill="currentColor" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>'
+			. '<path d="M5 5.5h8M5 8h5" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/></svg>';
+		if ( ! $dit ) {
+			return '<span class="na-rel-bulle" aria-hidden="true">' . $svg . '</span>';
+		}
+		$texte = 'Commentaire du coordinateur';
+		return '<span class="na-rel-bulle" role="img" aria-label="' . esc_attr( $texte ) . '" title="' . esc_attr( $texte . ', depuis votre dernière marque' ) . '">' . $svg . '</span>';
+	}
+
+	/**
+	 * Les coches de la notice ouverte, dans le formulaire ou la lecture : la
+	 * sienne au coordinateur de la rubrique ; à la direction, le témoin du
+	 * coordinateur et sa marque, avec qui l'a posée et quand. Rien pour le
+	 * coordinateur d'un renvoi.
+	 */
+	private static function afficher_les_coches( $id, $droit ) {
+		$etat = self::etat_de( $id );
+		if ( 'principale' === $droit['sorte'] ) {
+			echo '<div class="na-rel-coches">'
+				. self::bouton_de_coche( $id, 'coordinateur', 'a_relire' !== $etat, self::pourquoi_la_coche_reste( $etat ), 'notice' )
+				. '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p></div>';
+		} elseif ( 'tout' === $droit['sorte'] ) {
+			$marque = self::marque_de_la_direction( $id );
+			echo '<div class="na-rel-coches">'
+				. '<p class="na-rel-coches-temoin">' . self::temoin_du_coordinateur( $etat, false ) . ' '
+				. esc_html( 'a_relire' !== $etat ? 'Relue par le coordinateur' : 'Pas encore relue par le coordinateur' ) . '</p>'
+				. self::bouton_de_coche( $id, 'direction', null !== $marque, '', 'notice' )
+				. '<span class="na-rel-coches-par" data-marque-de="' . (int) $id . '">'
+				. esc_html( null !== $marque ? sprintf( 'par %1$s, le %2$s', $marque['par'], Notice_Archeomed_File::date_lisible( $marque['le'], true ) ) : '' ) . '</span>'
+				. '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p></div>';
+		}
+	}
+
+	/**
+	 * Les commentaires des coordinateurs, en tête de la notice pour la
+	 * direction : qui, quand, quoi, les plus récents d'abord. Le journal
+	 * les garde aussi, au bas de la page ; ici, on les lit sans le chercher.
+	 * Ceux qui sont arrivés depuis la dernière marque de la direction se
+	 * disent nouveaux.
+	 */
+	private static function afficher_les_commentaires( $id ) {
+		$commentaires = self::commentaires_des_coordinateurs( $id );
+		if ( empty( $commentaires ) ) {
+			return;
+		}
+		$titre = 'na-rel-commentaires-' . (int) $id;
+		echo '<section class="na-rel-commentaires" aria-labelledby="' . esc_attr( $titre ) . '"><h3 id="' . esc_attr( $titre ) . '">'
+			. self::bulle( false ) . ' ' . esc_html__( 'Commentaires des coordinateurs', 'notice-archeomed' )
+			. ( self::commentaire_en_attente( $id ) ? ' <span class="na-rel-nouveau">' . esc_html__( 'nouveau depuis votre dernière marque', 'notice-archeomed' ) . '</span>' : '' )
+			. '</h3><ol>';
+		foreach ( $commentaires as $ligne ) {
+			echo '<li><p class="na-rel-commentaire-qui"><strong>' . esc_html( '' !== $ligne['par'] ? $ligne['par'] : '—' ) . '</strong>, '
+				. esc_html( Notice_Archeomed_File::date_lisible( $ligne['le'], true ) ) . '</p>'
+				. '<p class="na-rel-commentaire-texte">' . nl2br( esc_html( $ligne['remarque'] ) ) . '</p></li>';
+		}
+		echo '</ol></section>';
 	}
 
 	/** La notice ouverte : son en-tête, le formulaire ou la lecture seule, puis son histoire. */
@@ -1843,7 +2550,7 @@ class Notice_Archeomed_Relecture {
 			}
 		}
 		echo '<h2 class="na-rel-titre">' . esc_html( $plugin->titre_de_liste( $notice['d'] ) ) . '</h2>';
-		echo '<p class="na-rel-entete"><span class="na-rel-etat na-rel-etat--' . esc_attr( $etat ) . '">' . esc_html( self::ETATS[ $etat ] ) . '</span> '
+		echo '<p class="na-rel-entete"><span class="na-rel-etat na-rel-etat--' . esc_attr( $etat ) . '" data-etat-de="' . (int) $id . '">' . esc_html( self::ETATS[ $etat ] ) . '</span> '
 			. esc_html( sprintf( 'Version %d', $notice['version'] ) ) . '</p>';
 		if ( $tenant ) {
 			echo '<div class="na-rel-message na-rel-message--warning"><p>' . esc_html( sprintf(
@@ -1885,6 +2592,9 @@ class Notice_Archeomed_Relecture {
 				echo '</ul>';
 			}
 			echo '</div>';
+		}
+		if ( 'tout' === $droit['sorte'] ) {
+			self::afficher_les_commentaires( $id );
 		}
 		if ( $corrige ) {
 			$this->afficher_le_formulaire( $id, $notice, $droit, $rubrique, $etat );
@@ -2033,18 +2743,21 @@ class Notice_Archeomed_Relecture {
 		// natures : la notice se rouvre en cases, « Fouille préventive » en
 		// Fouille et Préventive. Une nature qu'on ne propose plus reste une
 		// case à elle, cochée.
-		$etat = $plugin->decomposer_les_natures( $notice['natures'] );
+		// Pas « $etat » : c'est l'état de relecture, que le bas du formulaire
+		// relit — écrasé ici, la case « relue » se croyait toujours cochée
+		// et le menu de la direction s'ouvrait sur « À relire ».
+		$cases = $plugin->decomposer_les_natures( $notice['natures'] );
 		foreach ( $plugin->cadres_proposes() as $cadre ) {
-			echo '<label><input type="checkbox" name="cadre[]" value="' . esc_attr( $cadre ) . '"' . checked( in_array( $cadre, $etat['cadres'], true ), true, false ) . '> ' . esc_html( $cadre ) . '</label>';
+			echo '<label><input type="checkbox" name="cadre[]" value="' . esc_attr( $cadre ) . '"' . checked( in_array( $cadre, $cases['cadres'], true ), true, false ) . '> ' . esc_html( $cadre ) . '</label>';
 		}
 		$natures = $plugin->natures_proposees();
-		foreach ( $etat['natures'] as $portee ) {
+		foreach ( $cases['natures'] as $portee ) {
 			if ( ! isset( $natures[ $portee ] ) ) {
 				$natures[ $portee ] = $portee;
 			}
 		}
 		foreach ( $natures as $nature => $libelle ) {
-			echo '<label><input type="checkbox" name="nature[]" value="' . esc_attr( $nature ) . '"' . checked( in_array( $nature, $etat['natures'], true ), true, false ) . '> ' . esc_html( $libelle ) . '</label>';
+			echo '<label><input type="checkbox" name="nature[]" value="' . esc_attr( $nature ) . '"' . checked( in_array( $nature, $cases['natures'], true ), true, false ) . '> ' . esc_html( $libelle ) . '</label>';
 		}
 		echo '</div></div></fieldset>';
 
@@ -2115,13 +2828,17 @@ class Notice_Archeomed_Relecture {
 				}
 				echo '<option value="' . esc_attr( $cle ) . '"' . selected( $cle, $etat, false ) . '>' . esc_html( $libelle ) . '</option>';
 			}
-			echo '</select></p>';
+			// L'état tel que le menu s'est ouvert : posté sans changement, il
+			// ne défait pas la coche qu'un coordinateur a posée entre-temps.
+			echo '</select><input type="hidden" name="etat_vu" value="' . esc_attr( $etat ) . '"></p>';
+			self::afficher_les_coches( $id, $droit );
 		} else {
-			echo '<p><label><input type="checkbox" name="relue" value="1"' . checked( 'a_relire' !== $etat, true, false ) . ( 'a_relire' !== $etat ? ' disabled' : '' ) . '> ' . esc_html__( 'Notice relue', 'notice-archeomed' ) . '</label></p>'
-				. '<p><label><input type="checkbox" name="fond" value="1"' . checked( 'a_soumettre' === $etat, true, false ) . ( 'a_soumettre' === $etat ? ' disabled' : '' ) . '> ' . esc_html__( 'Modification de fond (accord de l’auteur nécessaire)', 'notice-archeomed' ) . '</label></p>';
+			// « Relue » est la coche : elle s'enregistre d'un clic, à part.
+			self::afficher_les_coches( $id, $droit );
+			echo '<p><label><input type="checkbox" name="fond" value="1"' . checked( 'a_soumettre' === $etat, true, false ) . ( 'a_soumettre' === $etat ? ' disabled' : '' ) . '> ' . esc_html__( 'Modification de fond (accord de l’auteur nécessaire)', 'notice-archeomed' ) . '</label></p>';
 		}
-		echo '<p class="na-rel-champ"><label for="na-rel-remarque">' . esc_html( $tout ? __( 'Remarque', 'notice-archeomed' ) : __( 'Remarque à la direction', 'notice-archeomed' ) ) . '</label>'
-			. '<textarea id="na-rel-remarque" name="remarque" rows="3"></textarea></p></fieldset>';
+		echo self::champ_du_commentaire( $tout );
+		echo '</fieldset>';
 		// Valider enregistre ce qui est corrigé, fige la notice et passe à la
 		// suivante : c'est la version définitive.
 		echo '<p class="na-rel-boutons"><button type="submit" name="suite" value="rester" class="na-rel-bouton na-rel-bouton--principal">' . esc_html__( 'Enregistrer', 'notice-archeomed' ) . '</button> '
@@ -2224,10 +2941,25 @@ class Notice_Archeomed_Relecture {
 				}
 			}
 		}
-		echo '<p class="na-rel-champ"><label for="na-rel-remarque">' . esc_html( 'tout' === $droit['sorte'] ? __( 'Remarque', 'notice-archeomed' ) : __( 'Remarque à la direction', 'notice-archeomed' ) ) . '</label>'
-			. '<textarea id="na-rel-remarque" name="remarque" rows="3"></textarea></p>'
+		self::afficher_les_coches( $id, $droit );
+		echo self::champ_du_commentaire( 'tout' === $droit['sorte'] )
 			. '<p class="na-rel-boutons"><button type="submit" name="suite" value="rester" class="na-rel-bouton na-rel-bouton--principal">' . esc_html__( 'Enregistrer', 'notice-archeomed' ) . '</button> '
 			. '<button type="submit" name="suite" value="suivante" class="na-rel-bouton">' . esc_html__( 'Suivante', 'notice-archeomed' ) . '</button></p></form>';
+	}
+
+	/**
+	 * Le commentaire du coordinateur à la direction — pour elle, une simple
+	 * remarque. Il va au journal, daté et signé, et ne sort jamais vers
+	 * l'auteur : on le dit sous le champ, pour qu'on y écrive librement.
+	 */
+	private static function champ_du_commentaire( $tout ) {
+		if ( $tout ) {
+			return '<p class="na-rel-champ"><label for="na-rel-remarque">' . esc_html__( 'Remarque', 'notice-archeomed' ) . '</label>'
+				. '<textarea id="na-rel-remarque" name="remarque" rows="3"></textarea></p>';
+		}
+		return '<p class="na-rel-champ"><label for="na-rel-remarque">' . esc_html__( 'Commentaire à la direction', 'notice-archeomed' ) . '</label>'
+			. '<span class="na-rel-aide" id="na-rel-remarque-aide">' . esc_html__( 'Lu par la direction seule ; l’auteur ne le voit jamais.', 'notice-archeomed' ) . '</span>'
+			. '<textarea id="na-rel-remarque" name="remarque" rows="3" aria-describedby="na-rel-remarque-aide"></textarea></p>';
 	}
 
 	/** Le journal de la notice et ses versions, avec le Word de chacune. */
@@ -2366,11 +3098,64 @@ class Notice_Archeomed_Relecture {
 			. '.na-rel-lecture{display:block;width:100%;height:70vh;border:1px solid #c3c4c7;background:#fff}'
 			. '.na-rel-histoire{background:#fff;border:1px solid #c3c4c7;padding:8px 16px;margin:16px 0}.na-rel-histoire summary{font-weight:700;cursor:pointer}'
 			. '.na-rel .na-rel-journal,.na-rel .na-rel-versions{margin:.6em 0;padding:0 0 0 1.2em}.na-rel-journal li,.na-rel-versions li{margin:.6em 0}'
+			// Les coches. Le carré du coordinateur, le rond de la direction ;
+			// la coche elle-même est dessinée, pas tirée d'une police.
+			. '.na-rel .na-rel-sommaire li.na-rel-avec-coche{position:relative;padding-right:36px;min-height:28px}'
+			. '.na-rel .na-rel-sommaire li.na-rel-avec-coches{position:relative;padding-right:56px;min-height:28px}'
+			. '.na-rel-coches-ligne{position:absolute;right:0;top:-3px;display:flex;align-items:center;gap:4px}'
+			. '.na-rel .na-rel-coche{display:inline-flex;align-items:center;gap:.5em;min-width:28px;min-height:28px;margin:0;padding:3px;border:1px solid transparent;border-radius:4px;background:none;color:#1d2327;font:inherit;line-height:1.3;text-align:left;cursor:pointer}'
+			. '.na-rel .na-rel-coche:focus{outline:2px solid #2271b1;outline-offset:1px}.na-rel .na-rel-coche:focus:not(:focus-visible){outline:none}'
+			. '.na-rel-coche-case{position:relative;flex:0 0 auto;display:inline-block;width:20px;height:20px;border:2px solid #50575e;border-radius:3px;background:#fff;vertical-align:middle}'
+			. '.na-rel-coche--direction .na-rel-coche-case,.na-rel-coche-case--direction{border-radius:50%}'
+			. '.na-rel-coche:hover .na-rel-coche-case{border-color:#1d2327;box-shadow:0 0 0 2px #dcdcde}'
+			. '.na-rel-coche[aria-pressed=true] .na-rel-coche-case,.na-rel-temoin--fait{background:#007017;border-color:#007017}'
+			. '.na-rel-coche--direction[aria-pressed=true] .na-rel-coche-case,.na-rel-coche-case--faite{background:#2271b1;border-color:#2271b1}'
+			. '.na-rel-coche[aria-pressed=true] .na-rel-coche-case::after,.na-rel-coche-case--faite::after,.na-rel-temoin--fait::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}'
+			// Acquise et hors des mains du coordinateur : la même coche, au
+			// trait, sur fond blanc — elle se lit faite, et ne s'offre plus.
+			. '.na-rel .na-rel-coche--verrouillee{cursor:not-allowed}'
+			. '.na-rel-coche--verrouillee[aria-pressed=true] .na-rel-coche-case,.na-rel-coche--verrouillee:hover .na-rel-coche-case{background:#fff;border-color:#007017;box-shadow:none}'
+			. '.na-rel-coche--verrouillee[aria-pressed=true] .na-rel-coche-case::after{border-color:#007017}'
+			. '.na-rel .na-rel-coche[aria-busy=true]{opacity:.55;cursor:progress}.na-rel .na-rel-coche:disabled{cursor:default}'
+			. '.na-rel-temoin{position:relative;display:inline-block;flex:0 0 auto;width:16px;height:16px;border:2px dashed #8c8f94;border-radius:2px;background:#fff;vertical-align:middle}'
+			// Le fond et le trait du témoin fait se redisent ici : la règle du
+			// témoin, venue après celle des coches, les remettait en blanc.
+			. '.na-rel-temoin--fait{border:2px solid #007017;background:#007017}.na-rel-temoin--fait::after{left:3px;top:0;width:5px;height:9px;border-width:0 2px 2px 0}'
+			. '.na-rel-bulle{display:inline-flex;vertical-align:-3px;color:#825900}'
+			. '.na-rel-avancee{margin:.2em 0 .8em;padding-bottom:.7em;border-bottom:1px solid #dcdcde}.na-rel-avancee+.na-rel-rubrique{border-top:0}'
+			. '.na-rel .na-rel-avancee p{margin:.2em 0}.na-rel-avancee-compte{font-weight:700;font-size:.92em}'
+			. '.na-rel-avancee-coordinateurs,.na-rel-legende{font-size:.85em;color:#50575e}'
+			. '.na-rel .na-rel-legende{display:flex;flex-wrap:wrap;align-items:center;gap:.2em 1em}.na-rel-legende>span{display:inline-flex;align-items:center;gap:.3em}'
+			. '.na-rel-legende .na-rel-coche-case{width:16px;height:16px}.na-rel-legende .na-rel-coche-case::after{left:3px;top:0;width:5px;height:9px;border-width:0 2px 2px 0}'
+			. '.na-rel-barre{height:6px;margin:.35em 0 .5em;background:#dcdcde;border-radius:3px;overflow:hidden}'
+			. '.na-rel-barre span{display:block;height:100%;background:#007017}.na-rel-avancee[data-quoi=direction] .na-rel-barre span{background:#2271b1}'
+			. '.na-rel .na-rel-filtre{min-height:28px;margin:.3em 0 0;padding:.15em .8em;border:1px solid #8c8f94;border-radius:14px;background:#fff;color:#1d2327;font:inherit;font-size:.85em;cursor:pointer}'
+			. '.na-rel .na-rel-filtre[aria-pressed=true]{background:#1d2327;border-color:#1d2327;color:#fff}.na-rel .na-rel-filtre[aria-pressed=true]::before{content:"\\2713\\00a0"}'
+			. '.na-rel .na-rel-filtre:focus{outline:2px solid #2271b1;outline-offset:2px}'
+			. '.na-rel .na-rel-coches-dit{min-height:1.3em;font-size:.85em;color:#50575e}.na-rel .na-rel-coches-dit--refus{color:#b32d2e;font-weight:700}'
+			. '.na-rel .na-rel-cachee{display:none}'
+			. '.na-rel-coches{margin:.4em 0 .8em}.na-rel .na-rel-coches .na-rel-coches-dit{margin:.2em 0 0}.na-rel .na-rel-coches .na-rel-coche{padding:5px 12px 5px 6px;border-color:#c3c4c7;background:#f6f7f7}'
+			. '.na-rel .na-rel-coches .na-rel-coche[aria-pressed=true]{border-color:#007017}.na-rel .na-rel-coches .na-rel-coche--direction[aria-pressed=true]{border-color:#2271b1}'
+			. '.na-rel-coches .na-rel-coche-pourquoi,.na-rel-coches-par{display:block;font-size:.9em;color:#50575e;margin:.3em 0 0}'
+			. '.na-rel .na-rel-coches-temoin{display:flex;align-items:center;gap:.5em;margin:.2em 0 .5em;color:#50575e}'
+			. '.na-rel-aide{display:block;font-size:.9em;color:#50575e;margin-bottom:4px}'
+			. '.na-rel-commentaires{background:#fff;border:1px solid #c3c4c7;border-left:4px solid #825900;padding:8px 16px;margin:0 0 16px}'
+			. '.na-rel .na-rel-commentaires h3{display:flex;flex-wrap:wrap;align-items:center;gap:.4em;font-size:1em;margin:.3em 0 .5em}'
+			. '.na-rel .na-rel-commentaires ol{margin:0;padding:0;list-style:none}.na-rel .na-rel-commentaires li{margin:0;padding:.5em 0;border-top:1px solid #dcdcde}'
+			. '.na-rel .na-rel-commentaires li:first-child{border-top:0}.na-rel .na-rel-commentaires p{margin:.1em 0}'
+			. '.na-rel-commentaire-qui{font-size:.9em;color:#50575e}.na-rel-commentaire-qui strong{color:#1d2327}'
+			. '.na-rel-nouveau{font-size:.8em;font-weight:400;padding:0 .5em;border:1px solid #825900;border-radius:2px;color:#825900}'
 			. '@media (max-width:800px){.na-rel-cadre{display:block}'
-			. '.na-rel-sommaire{position:static;max-width:none;max-height:40vh;margin-bottom:16px}'
+			// La moitié de l'écran : l'en-tête des comptes en prend déjà une
+			// part, et à 40 % il ne restait qu'une notice à voir.
+			. '.na-rel-sommaire{position:static;max-width:none;max-height:50vh;margin-bottom:16px}'
 			. '.na-rel-form fieldset{padding:6px 10px 10px}.na-rel-form input[type=text],.na-rel-form textarea,.na-rel-form select{max-width:none}'
 			. '.na-rel-figure{display:block}.na-rel .na-rel-agrandir,.na-rel-sans-apercu{width:100%;max-width:320px;margin-bottom:8px}'
-			. '.na-rel .na-rel-bouton{flex:1 1 auto;text-align:center;padding:.7em 1em}.na-rel-lecture{height:60vh}}'
+			. '.na-rel .na-rel-bouton{flex:1 1 auto;text-align:center;padding:.7em 1em}.na-rel-lecture{height:60vh}'
+			// Au doigt, la cible grandit : 36 pixels plutôt que 28.
+			. '.na-rel .na-rel-coche{min-width:36px;min-height:36px}.na-rel-coches-ligne{top:-7px}'
+			. '.na-rel .na-rel-sommaire li.na-rel-avec-coche{padding-right:44px;min-height:34px}.na-rel .na-rel-sommaire li.na-rel-avec-coches{padding-right:64px;min-height:34px}'
+			. '.na-rel .na-rel-filtre{min-height:36px}}'
 			. '</style>';
 	}
 

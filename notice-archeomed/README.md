@@ -1,4 +1,4 @@
-# Formulaire des notices d’archéologie médiévale — version 3.123
+# Formulaire des notices d’archéologie médiévale — version 3.124
 
 Formulaire de soumission des notices d'opération pour la Chronique
 d'*Archéologie médiévale*. La rédaction reçoit le courriel habituel,
@@ -1728,8 +1728,9 @@ version ne s'écrasent pas, le second est rendu au conflit.
 
 **Les états.** À relire ; relue par le coordinateur ; à soumettre à
 l'auteur ; soumise à l'auteur ; accord reçu ; validée par la direction. Le
-coordinateur marque une notice « relue », ou coche « modification de fond »,
-qui la fait passer à « à soumettre à l'auteur » : une correction de forme
+coordinateur marque une notice « relue » par sa coche, ou coche
+« modification de fond » dans le formulaire, qui la fait passer à « à
+soumettre à l'auteur » : une correction de forme
 passe sans accord, une modification de fond demande l'accord écrit de
 l'auteur. Tout le reste relève de la direction ; la validation ne se fait
 que par le bouton « Valider », et la réouverture que par « Rouvrir la
@@ -1743,9 +1744,39 @@ recommence. Le serveur refuse l'envoi pour toute notice qui n'est pas « à
 soumettre à l'auteur » : rien ne part sans modification de fond, même par
 une requête rejouée.
 
-**La remarque à la direction** est un champ à part, hors de la saisie, donc
-hors de tout ce qui se publie. Chaque remarque reste au journal, datée et
-signée.
+**Les coches de relecture.** Chaque notice porte, au bout de sa ligne dans
+le sommaire et en double dans le formulaire, la coche du coordinateur : un
+carré vert. Cochée, la notice est « relue par le coordinateur » ;
+décochée, elle revient « à relire ». Elle s'enregistre d'un clic, sans
+enregistrer le formulaire, et un enregistrement du formulaire ne la défait
+pas. Seul le coordinateur de la rubrique la coche : ni celui d'un renvoi,
+qui n'en voit aucune, ni la direction. Au-delà de « relue », elle reste
+cochée et inactive, et dit pourquoi au survol comme au lecteur d'écran —
+pour une modification de fond : « la direction décide de la suite ».
+
+La direction a sa propre marque, « relue par la direction » : un rond bleu,
+indépendant des états. Elle ne fige rien, ne valide rien — « Valider »
+reste à part —, et tout compte de la direction la pose et l'ôte ; on garde
+qui l'a posée et quand. À côté, la direction lit la coche du coordinateur
+sans pouvoir la changer : son menu d'état le fait. Le coordinateur ne voit
+pas la marque de la direction.
+
+En tête du sommaire, un compteur (« 12 relues sur 40 · reste 28 ») et une
+barre ; pour la direction, il compte sa marque et dit aussi où en sont les
+coordinateurs. « Ce qui reste seulement » masque ce qui est fait, et se
+garde d'une visite à l'autre dans le navigateur. Chaque clic va au journal ;
+deux clics au même instant n'en écrivent qu'un, le second trouve le travail
+fait. Un menu d'état que la direction poste tel qu'il s'était ouvert ne
+défait pas la coche qu'un coordinateur a posée entre-temps. Vu comme un
+coordinateur, aucune coche ne s'enregistre.
+
+**Le commentaire à la direction** est un champ à part, hors de la saisie,
+donc hors de tout ce qui se publie : l'auteur ne le voit jamais. Chaque
+commentaire reste au journal, daté et signé. Au sommaire de la direction,
+une bulle signale la notice dont un coordinateur a écrit depuis la dernière
+marque « relue par la direction » — ou depuis toujours, si elle n'a jamais
+été posée ; la marque l'efface. En tête de la notice, un encadré les
+réunit, les plus récents d'abord. Le coordinateur ne voit pas ce signe.
 
 **Le journal** de chaque notice dit qui, quand, quoi : les champs corrigés,
 les figures et les mots-clés retirés avec le motif, les renvois ajoutés ou

@@ -1001,6 +1001,7 @@ jobs:
           fi
           cat /tmp/essais.log
           node --check /tmp/relecture-sommaire.js || { echo "::error::Le script du sommaire de la relecture n'est pas du JavaScript valide."; exit 1; }
+          node --check /tmp/relecture-coches.js || { echo "::error::Le script des coches de la relecture n'est pas du JavaScript valide."; exit 1; }
 
       - name: Le plugin se désactive
         working-directory: /tmp/wp

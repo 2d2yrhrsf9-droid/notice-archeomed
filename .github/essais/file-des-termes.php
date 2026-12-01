@@ -4327,8 +4327,18 @@ $journal_rel = $R::journal_de( $rel_a );
 $dit_rel     = implode( ' | ', $journal_rel[0]['quoi'] );
 na_verifier( 1 === count( $journal_rel ) && 'Jeanne Martin' === $journal_rel[0]['par'] && $coord_1 === $journal_rel[0]['par_id']
 	&& false !== strpos( $dit_rel, 'figure 2 retirée' ) && false !== strpos( $dit_rel, 'Redondante' ) && false !== strpos( $dit_rel, 'termes retirés : église' )
-	&& false !== strpos( $dit_rel, 'À relire → Relue par le coordinateur' ) && 'La figure 2 double la première.' === $journal_rel[0]['remarque'],
-	'le journal dit qui, quand, quoi : la figure et le mot-clé retirés, le motif, l\'état, la remarque à la direction', $journal_rel );
+	&& false === strpos( $dit_rel, 'Relue par le coordinateur' ) && 'La figure 2 double la première.' === $journal_rel[0]['remarque']
+	&& 'coordinateur' === $journal_rel[0]['role'],
+	'le journal dit qui, quand, quoi : la figure et le mot-clé retirés, le motif, la remarque à la direction, et le rôle de qui l\'écrit', $journal_rel );
+// « Relue » est la coche, non un champ : un formulaire ancien qui poste
+// encore « relue » ne change pas l'état ; le clic sur la coche, si.
+na_verifier( 'a_relire' === $R::etat_de( $rel_a ), 'l\'enregistrement du formulaire ne pose pas « relue » : c\'est le geste de la coche', $R::etat_de( $rel_a ) );
+$coche_rel   = $R::cocher_la_relecture( $rel_a, true, $coord_1 );
+$journal_rel = $R::journal_de( $rel_a );
+$coche_ligne = end( $journal_rel );
+na_verifier( 'faite' === $coche_rel['issue'] && 'relue' === $coche_rel['etat'] && 2 === count( $journal_rel ) && 'coche_coordinateur' === $coche_ligne['geste']
+	&& 'coordinateur' === $coche_ligne['role'] && $coord_1 === $coche_ligne['par_id'] && array( 'état : À relire → Relue par le coordinateur' ) === $coche_ligne['quoi'],
+	'la coche du coordinateur fait passer la notice à « relue », et le journal le dit, avec le geste et le rôle', array( $coche_rel, $coche_ligne ) );
 na_verifier( 'relue' === $R::etat_de( $rel_a ) && ! isset( $d_relu['remarque'] ) && false === strpos( wp_json_encode( $d_relu ), 'double la première' ),
 	'la notice est marquée relue, et la remarque à la direction reste hors de la saisie publiée' );
 na_verifier( array( 2 ) === array_map( 'intval', (array) get_post_meta( $rel_a, '_na_relecture_a_deposer', false ) ),
@@ -4344,6 +4354,11 @@ na_verifier( 'relue' === $R::etat_de( $rel_a ) && null !== Notice_Archeomed_Pact
 $_POST = wp_slash( array( 'fond' => '1' ) );
 $R::enregistrer( $rel_a, 2, $coord_1 );
 na_verifier( 'a_soumettre' === $R::etat_de( $rel_a ), 'la case « modification de fond » fait passer la notice à « à soumettre à l\'auteur »', $R::etat_de( $rel_a ) );
+$decoche_fond = $R::cocher_la_relecture( $rel_a, false, $coord_1 );
+na_verifier( 'refus' === $decoche_fond['issue'] && 'a_soumettre' === $R::etat_de( $rel_a )
+	&& false !== strpos( $decoche_fond['refus'], 'modification de fond' ) && false !== strpos( $decoche_fond['refus'], 'la direction décide' )
+	&& false === strpos( $decoche_fond['refus'], 'auteur' ),
+	'signalée pour une modification de fond, la notice ne se décoche plus ; le refus ne dit pas qu\'elle est partie vers l\'auteur', $decoche_fond );
 
 // Le Word de relecture, et le fascicule.
 $erreur_word = '';
@@ -4682,6 +4697,242 @@ $script_sommaire = (string) ob_get_clean();
 file_put_contents( '/tmp/relecture-sommaire.js', (string) preg_replace( '#^\s*<script>|</script>\s*$#', '', $script_sommaire ) );
 na_verifier( false !== strpos( $script_sommaire, 'sessionStorage' ) && false !== strpos( $script_sommaire, '.na-rel-ouverte' ),
 	'le sommaire garde sa position au clic, et montre la notice ouverte à défaut' );
+// Les coches s'envoient d'un clic ; la CI vérifie ce script de même.
+ob_start();
+na_appel( $R, 'poser_le_script_des_coches', array( false ) );
+$script_coches = (string) ob_get_clean();
+file_put_contents( '/tmp/relecture-coches.js', (string) preg_replace( '#^\s*<script>|</script>\s*$#', '', $script_coches ) );
+na_verifier( false !== strpos( $script_coches, 'na_relecture_coche' ) && false !== strpos( $script_coches, 'aria-pressed' )
+	&& false !== strpos( $script_coches, 'localStorage' ) && false !== strpos( $script_coches, 'try {' ),
+	'les coches partent au serveur sans recharger la page, et « ce qui reste seulement » se garde dans le navigateur, sans échouer s\'il le refuse' );
+na_verifier( false !== strpos( $ecran_coord, 'na-rel-coche--coordinateur' ) && false !== strpos( $ecran_coord, 'na-rel-avancee' )
+	&& false !== strpos( $ecran_coord, 'Ce qui reste seulement' ) && false !== strpos( $ecran_coord, 'Commentaire à la direction' )
+	&& false === strpos( $ecran_coord, 'na-rel-coche--direction' ) && false === strpos( $ecran_coord, 'na-rel-bulle' )
+	&& false === strpos( $ecran_coord, 'na-rel-commentaires' ) && false === strpos( $ecran_coord, 'name="relue"' ),
+	'le coordinateur a sa coche au sommaire et au formulaire, son compteur, son commentaire à la direction ; ni la marque de la direction ni le signe des commentaires' );
+$pos_lisieux = strpos( $ecran_redac, 'À rapprocher de Lisieux.' );
+$pos_double  = strpos( $ecran_redac, 'La figure 2 double la première.' );
+na_verifier( false !== strpos( $ecran_redac, 'na-rel-coche--direction' ) && false !== strpos( $ecran_redac, 'na-rel-temoin' )
+	&& false !== strpos( $ecran_redac, 'Coordinateurs : ' ) && false !== strpos( $ecran_redac, 'par la direction sur' )
+	&& false === strpos( $ecran_redac, 'na-rel-coche na-rel-coche--coordinateur' ) && false !== strpos( $ecran_redac, 'aria-label="Commentaire du coordinateur"' )
+	&& false !== strpos( $ecran_redac, 'Commentaires des coordinateurs' ) && false !== $pos_lisieux && false !== $pos_double && $pos_lisieux < $pos_double
+	&& false !== strpos( $ecran_redac, 'name="etat_vu"' ),
+	'la direction voit le témoin du coordinateur et sa propre marque, où en sont les coordinateurs, et leurs commentaires en tête, les plus récents d\'abord' );
+
+// Les coches, d'un clic : celle du coordinateur, la marque de la direction.
+$coche_b   = $R::cocher_la_relecture( $rel_b, true, $coord_1 );
+$recoche_b = $R::cocher_la_relecture( $rel_b, true, $coord_1 );
+$lignes_b  = $R::journal_de( $rel_b );
+na_verifier( 'faite' === $coche_b['issue'] && 'relue' === $coche_b['etat'] && 'inchangee' === $recoche_b['issue'] && 'relue' === $R::etat_de( $rel_b )
+	&& 1 === count( $lignes_b ) && 'coche_coordinateur' === $lignes_b[0]['geste'] && 'coordinateur' === $lignes_b[0]['role'] && $coord_1 === $lignes_b[0]['par_id'],
+	'le coordinateur coche sa notice d\'un clic ; la recocher ne change rien et ne note rien', array( $coche_b, $recoche_b, $lignes_b ) );
+$decoche_b = $R::cocher_la_relecture( $rel_b, false, $coord_1 );
+$lignes_b  = $R::journal_de( $rel_b );
+$ligne_b   = end( $lignes_b );
+na_verifier( 'faite' === $decoche_b['issue'] && 'a_relire' === $R::etat_de( $rel_b ) && 2 === count( $lignes_b ) && 'decoche_coordinateur' === $ligne_b['geste']
+	&& array( 'état : Relue par le coordinateur → À relire' ) === $ligne_b['quoi'],
+	'il la décoche de même : la notice revient « à relire », et le journal le dit', $decoche_b );
+$refus_autre  = $R::cocher_la_relecture( $rel_b, true, $coord_2 );
+$refus_renvoi = $R::cocher_la_relecture( $rel_a, true, $coord_2 );
+$refus_dir    = $R::cocher_la_relecture( $rel_b, true, $redac );
+$refus_marque = $R::marquer_par_la_direction( $rel_b, true, $coord_1 );
+na_verifier( 'refus' === $refus_autre['issue'] && false !== strpos( $refus_autre['refus'], 'pas de vos rubriques' )
+	&& 'refus' === $refus_renvoi['issue'] && false !== strpos( $refus_renvoi['refus'], 'renvoi' )
+	&& 'refus' === $refus_dir['issue'] && false !== strpos( $refus_dir['refus'], 'coordinateur de la rubrique' )
+	&& 'refus' === $refus_marque['issue'] && false !== strpos( $refus_marque['refus'], 'celle de la direction' )
+	&& 'a_relire' === $R::etat_de( $rel_b ) && 'a_relire' === $R::etat_de( $rel_a ) && null === $R::marque_de_la_direction( $rel_b )
+	&& 2 === count( $R::journal_de( $rel_b ) ),
+	'refusés, sans trace : la coche d\'une autre rubrique, celle d\'un renvoi, celle du coordinateur par la direction, la marque de la direction par un coordinateur',
+	array( $refus_autre, $refus_renvoi, $refus_dir, $refus_marque ) );
+$marque_b   = $R::marquer_par_la_direction( $rel_b, true, $redac );
+$remarque_b = $R::marquer_par_la_direction( $rel_b, true, $admin_rel );
+$marque_lue = $R::marque_de_la_direction( $rel_b );
+$lignes_b   = $R::journal_de( $rel_b );
+$ligne_b    = end( $lignes_b );
+na_verifier( 'faite' === $marque_b['issue'] && 'inchangee' === $remarque_b['issue'] && is_array( $marque_lue ) && 'Direction Essai' === $marque_lue['par']
+	&& $redac === $marque_lue['par_id'] && '' !== $marque_lue['le'] && 'a_relire' === $R::etat_de( $rel_b )
+	&& 3 === count( $lignes_b ) && 'marque_direction' === $ligne_b['geste'] && 'direction' === $ligne_b['role'],
+	'la direction marque la notice relue : qui et quand se gardent, l\'état ne bouge pas ; une seconde pose ne change rien', array( $marque_b, $remarque_b, $marque_lue ) );
+$otee_b   = $R::marquer_par_la_direction( $rel_b, false, $admin_rel );
+$lignes_b = $R::journal_de( $rel_b );
+$ligne_b  = end( $lignes_b );
+na_verifier( 'faite' === $otee_b['issue'] && null === $R::marque_de_la_direction( $rel_b ) && 4 === count( $lignes_b )
+	&& 'marque_direction_otee' === $ligne_b['geste'] && $admin_rel === $ligne_b['par_id'],
+	'un administrateur ôte la marque, et le journal le dit', $otee_b );
+
+// Deux clics au même instant. Le second lit encore l'état d'avant — en
+// cache ici —, mais la base ne change la ligne qu'une fois, et le journal
+// ne garde qu'un geste.
+$R::etat_de( $rel_b );
+$wpdb->update( $wpdb->postmeta, array( 'meta_value' => 'relue' ), array( 'post_id' => $rel_b, 'meta_key' => '_na_relecture_etat' ) );
+$course_c = $R::cocher_la_relecture( $rel_b, true, $coord_1 );
+$course_n = count( $R::journal_de( $rel_b ) );
+$R::marque_de_la_direction( $rel_b );
+$wpdb->insert( $wpdb->postmeta, array( 'post_id' => $rel_b, 'meta_key' => $R::META_DIRECTION,
+	'meta_value' => maybe_serialize( array( 'par' => 'Direction Essai', 'par_id' => $redac, 'le' => current_time( 'mysql' ) ) ) ) );
+$course_m = $R::marquer_par_la_direction( $rel_b, true, $admin_rel );
+na_verifier( 'inchangee' === $course_c['issue'] && 'relue' === $course_c['etat'] && 4 === $course_n
+	&& 'inchangee' === $course_m['issue'] && is_array( $course_m['marque'] ) && $redac === $course_m['marque']['par_id']
+	&& 1 === count( get_post_meta( $rel_b, $R::META_DIRECTION, false ) ) && 4 === count( $R::journal_de( $rel_b ) ),
+	'deux coches simultanées ne s\'écrivent qu\'une fois, deux marques non plus : le second clic trouve le travail fait', array( $course_c, $course_m ) );
+$R::cocher_la_relecture( $rel_b, false, $coord_1 );
+$R::marquer_par_la_direction( $rel_b, false, $redac );
+
+// Le clic tel que le serveur le reçoit : jeton, droit relu, état réel en retour.
+$coche_par_ajax = function ( $compte, $notice, $quoi, $valeur, $jeton = '' ) use ( $ecran_rel ) {
+	wp_set_current_user( $compte );
+	$mourir = function () {
+		return function () {
+			throw new RuntimeException( 'wp_die' );
+		};
+	};
+	add_filter( 'wp_doing_ajax', '__return_true' );
+	add_filter( 'wp_die_ajax_handler', $mourir );
+	$_POST    = array( 'action' => 'na_relecture_coche', 'notice' => (string) $notice, 'quoi' => $quoi, 'valeur' => $valeur ? '1' : '0',
+		'_ajax_nonce' => '' !== $jeton ? $jeton : wp_create_nonce( 'na_relecture_coche' ) );
+	$_REQUEST = $_POST;
+	ob_start();
+	try {
+		$ecran_rel->recevoir_la_coche();
+	} catch ( RuntimeException $e ) {
+		unset( $e );
+	}
+	$reponse = json_decode( (string) ob_get_clean(), true );
+	remove_filter( 'wp_doing_ajax', '__return_true' );
+	remove_filter( 'wp_die_ajax_handler', $mourir );
+	$_POST    = array();
+	$_REQUEST = array();
+	return is_array( $reponse ) ? $reponse : array();
+};
+$ajax_coche  = $coche_par_ajax( $coord_1, $rel_b, 'coordinateur', true );
+$ajax_faux   = $coche_par_ajax( $coord_1, $rel_b, 'coordinateur', false, 'faux' );
+$etat_faux   = $R::etat_de( $rel_b );
+$ajax_marque = $coche_par_ajax( $coord_1, $rel_b, 'direction', true );
+$ajax_autre  = $coche_par_ajax( $coord_2, $rel_b, 'coordinateur', false );
+$ajax_dir    = $coche_par_ajax( $redac, $rel_b, 'direction', true );
+$ajax_dir_c  = $coche_par_ajax( $redac, $rel_b, 'coordinateur', false );
+na_verifier( ! empty( $ajax_coche['success'] ) && 'relue' === $ajax_coche['data']['etat'] && true === $ajax_coche['data']['coordinateur']
+	&& false === $ajax_coche['data']['verrouillee'] && ! array_key_exists( 'direction', $ajax_coche['data'] ),
+	'le clic du coordinateur s\'enregistre, et la réponse dit l\'état réel, sans rien de la marque de la direction', $ajax_coche );
+na_verifier( empty( $ajax_faux['success'] ) && false !== strpos( (string) $ajax_faux['data']['message'], 'expiré' ) && 'relue' === $etat_faux,
+	'un jeton faux est refusé, et la notice reste comme elle était', $ajax_faux );
+na_verifier( empty( $ajax_marque['success'] ) && ! array_key_exists( 'direction', $ajax_marque['data'] ) && null === $R::marque_de_la_direction( $rel_b )
+	&& empty( $ajax_autre['success'] ) && ! array_key_exists( 'etat', $ajax_autre['data'] ) && 'relue' === $R::etat_de( $rel_b ),
+	'un coordinateur ne pose pas la marque de la direction ; celui d\'une autre rubrique n\'apprend pas même l\'état de la notice', array( $ajax_marque, $ajax_autre ) );
+na_verifier( ! empty( $ajax_dir['success'] ) && true === $ajax_dir['data']['direction'] && 'Direction Essai' === $ajax_dir['data']['par'] && true === $ajax_dir['data']['coordinateur']
+	&& empty( $ajax_dir_c['success'] ) && false !== strpos( (string) $ajax_dir_c['data']['message'], 'coordinateur de la rubrique' ) && 'relue' === $R::etat_de( $rel_b ),
+	'la direction pose sa marque d\'un clic, et ne touche pas la coche du coordinateur', array( $ajax_dir, $ajax_dir_c ) );
+
+// Un enregistrement du formulaire ne défait pas la coche.
+$_POST  = wp_slash( array( 'texte_notice' => '<p>Le texte de départ, relu à Bayeux.</p>', 'remarque' => 'La datation du four reste à confirmer.' ) );
+$form_b = $R::enregistrer( $rel_b, $file_rel->version_de( $rel_b ), $coord_1 );
+$R::liberer_le_verrou( $rel_b, $coord_1 );
+$etat_apres_coord = $R::etat_de( $rel_b );
+// La direction avait ouvert la notice « à relire » ; le coordinateur l'a
+// cochée depuis : son menu, posté tel qu'il s'était ouvert, ne la décoche pas.
+$_POST = wp_slash( array( 'etat' => 'a_relire', 'etat_vu' => 'a_relire', 'remarque' => 'Vu, merci.', 'rubrique_principale' => $rubs_rel[0] ) );
+$R::enregistrer( $rel_b, $file_rel->version_de( $rel_b ), $redac );
+$R::liberer_le_verrou( $rel_b, $redac );
+$etat_apres_dir = $R::etat_de( $rel_b );
+$_POST = wp_slash( array( 'etat' => 'a_relire', 'etat_vu' => 'relue', 'rubrique_principale' => $rubs_rel[0] ) );
+$R::enregistrer( $rel_b, $file_rel->version_de( $rel_b ), $redac );
+$R::liberer_le_verrou( $rel_b, $redac );
+$etat_menu = $R::etat_de( $rel_b );
+$_POST     = array();
+$R::cocher_la_relecture( $rel_b, true, $coord_1 );
+na_verifier( 'enregistree' === $form_b['issue'] && 'relue' === $etat_apres_coord && 'relue' === $etat_apres_dir && 'a_relire' === $etat_menu,
+	'ni le formulaire du coordinateur ni celui de la direction ne défont la coche ; un menu que la direction a changé, si', array( $form_b, $etat_apres_coord, $etat_apres_dir, $etat_menu ) );
+
+// Le signe d'un commentaire du coordinateur, au sommaire de la direction.
+$sommaire_par = function ( $compte ) use ( $ecran_rel, $R, $rubs_rel, $rel_a ) {
+	wp_set_current_user( $compte );
+	ob_start();
+	if ( $R::peut_tout( $compte ) ) {
+		na_appel( $ecran_rel, 'afficher_le_sommaire_de_tout', array( $rubs_rel[0], $rel_a ) );
+	} else {
+		na_appel( $ecran_rel, 'afficher_le_sommaire', array( $rubs_rel[0], $R::sommaire( $rubs_rel[0] ), $rel_a ) );
+	}
+	return (string) ob_get_clean();
+};
+$ligne_de = function ( $html, $id ) {
+	return 1 === preg_match( '#<li[^>]*\sdata-notice="' . (int) $id . '"[^>]*>.*?</li>#s', $html, $m ) ? $m[0] : '';
+};
+$som_dir   = $sommaire_par( $redac );
+$som_coord = $sommaire_par( $coord_1 );
+$li_dir    = $ligne_de( $som_dir, $rel_b );
+$li_coord  = $ligne_de( $som_coord, $rel_b );
+na_verifier( $R::commentaire_en_attente( $rel_b ) && false !== strpos( $li_dir, 'aria-label="Commentaire du coordinateur"' )
+	&& 1 === preg_match( '#na-rel-coche--direction"[^>]*aria-pressed="true"#', $li_dir ) && false !== strpos( $li_dir, 'na-rel-temoin na-rel-temoin--fait' )
+	&& false !== strpos( $li_dir, 'data-fait="1"' ) && false !== strpos( $li_dir, 'data-coordinateur="1"' ),
+	'un commentaire du coordinateur laissé après la marque de la direction se signale au sommaire de la direction, à côté des deux coches', $li_dir );
+na_verifier( '' !== $li_coord && false === strpos( $som_coord, 'na-rel-bulle' ) && false === strpos( $som_coord, 'na-rel-coche--direction' )
+	&& false === strpos( $som_coord, 'na-rel-temoin' ) && 1 === preg_match( '#na-rel-coche--coordinateur"[^>]*aria-pressed="true"#', $li_coord )
+	&& 1 === preg_match( '#\d+ relues? sur \d+ · reste \d+#u', $som_coord ) && false === strpos( $som_coord, 'par la direction' ),
+	'le coordinateur ne voit ni ce signe ni la marque de la direction : sa coche seule, et son compteur', $li_coord );
+$R::marquer_par_la_direction( $rel_b, false, $redac );
+$R::marquer_par_la_direction( $rel_b, true, $redac );
+$attente_marquee = $R::commentaire_en_attente( $rel_b );
+$li_marquee      = $ligne_de( $sommaire_par( $redac ), $rel_b );
+// Une ligne d'avant la 3.124, sans rôle : on juge son auteur d'aujourd'hui.
+add_post_meta( $rel_b, '_na_relecture_journal', wp_slash( array( 'le' => current_time( 'mysql' ), 'par' => 'Direction Essai', 'par_id' => $redac,
+	'quoi' => array(), 'etat_avant' => 'relue', 'etat_apres' => 'relue', 'remarque' => 'Une remarque de la direction, d’avant.', 'version' => 0 ) ) );
+$attente_direction = $R::commentaire_en_attente( $rel_b );
+$_POST = wp_slash( array( 'remarque' => 'Une seconde remarque, après la marque.' ) );
+$R::enregistrer( $rel_b, $file_rel->version_de( $rel_b ), $coord_1 );
+$R::liberer_le_verrou( $rel_b, $coord_1 );
+$_POST = array();
+$attente_retour = $R::commentaire_en_attente( $rel_b );
+$li_retour      = $ligne_de( $sommaire_par( $redac ), $rel_b );
+na_verifier( false === $attente_marquee && false === strpos( $li_marquee, 'na-rel-bulle' ) && false === $attente_direction
+	&& $attente_retour && false !== strpos( $li_retour, 'na-rel-bulle' ),
+	'la marque posée efface le signe ; une remarque de la direction ne le rallume pas ; un nouveau commentaire du coordinateur, si', array( $li_marquee, $li_retour ) );
+add_post_meta( $rel_b, '_na_relecture_journal', wp_slash( array( 'le' => current_time( 'mysql' ), 'par' => 'Jeanne Martin', 'par_id' => $coord_1,
+	'quoi' => array(), 'etat_avant' => 'relue', 'etat_apres' => 'relue', 'remarque' => 'Un commentaire d’avant la 3.124.', 'version' => 0 ) ) );
+$R::noter_au_journal( $rel_b, $coord_1, array( 'essai' ), 'relue', 'relue', '<img src=x onerror=alert(1)>' );
+ob_start();
+na_appel( $R, 'afficher_les_commentaires', array( $rel_b ) );
+$encadre_b = (string) ob_get_clean();
+$commentaires_b = wp_list_pluck( $R::commentaires_des_coordinateurs( $rel_b ), 'remarque' );
+na_verifier( array( '<img src=x onerror=alert(1)>', 'Un commentaire d’avant la 3.124.', 'Une seconde remarque, après la marque.', 'La datation du four reste à confirmer.' ) === $commentaires_b,
+	'les commentaires des coordinateurs, les plus récents d\'abord, sans ceux de la direction, rôle noté ou non', $commentaires_b );
+$pos_seconde = strpos( $encadre_b, 'Une seconde remarque' );
+$pos_four    = strpos( $encadre_b, 'La datation du four' );
+na_verifier( false !== strpos( $encadre_b, 'Commentaires des coordinateurs' ) && false !== strpos( $encadre_b, 'Jeanne Martin' )
+	&& false !== strpos( $encadre_b, 'nouveau depuis votre dernière marque' ) && false !== $pos_seconde && false !== $pos_four && $pos_seconde < $pos_four
+	&& false === strpos( $encadre_b, 'Vu, merci.' ),
+	'l\'encadré en tête de la notice dit qui, quand et quoi, du plus récent au plus ancien', $encadre_b );
+na_verifier( false !== strpos( $encadre_b, '&lt;img src=x onerror=alert(1)&gt;' ) && false === strpos( $encadre_b, '<img src=x' ),
+	'un commentaire se lit comme du texte : aucune balise n\'y passe', $encadre_b );
+
+// Le formulaire porte la même coche que le sommaire, et le commentaire à la direction.
+$formulaire_b = function ( $compte ) use ( $ecran_rel, $rel_b, $plugin, $rubs_rel, $R ) {
+	wp_set_current_user( $compte );
+	ob_start();
+	na_appel( $ecran_rel, 'afficher_le_formulaire', array( $rel_b, $plugin->notice_a_relire( $rel_b ), $R::droit_sur( $rel_b, $compte ), $rubs_rel[0], $R::etat_de( $rel_b ) ) );
+	return (string) ob_get_clean();
+};
+$form_coord = $formulaire_b( $coord_1 );
+$form_dir   = $formulaire_b( $redac );
+na_verifier( 1 === preg_match( '#na-rel-coche--coordinateur"[^>]*data-notice="' . $rel_b . '"[^>]*aria-pressed="true"#', $form_coord )
+	&& false === strpos( $form_coord, 'name="relue"' ) && false === strpos( $form_coord, 'na-rel-coche--direction' )
+	&& false !== strpos( $form_coord, 'Commentaire à la direction' ) && false !== strpos( $form_coord, 'l’auteur ne le voit jamais' )
+	&& false !== strpos( $form_coord, 'name="remarque"' ) && false === strpos( $form_coord, 'name="etat_vu"' ),
+	'au formulaire du coordinateur, la coche remplace la case « relue », et le commentaire dit qu\'il ne va qu\'à la direction', $form_coord );
+na_verifier( 1 === preg_match( '#na-rel-coche--direction"[^>]*data-notice="' . $rel_b . '"[^>]*aria-pressed="true"#', $form_dir )
+	&& false !== strpos( $form_dir, 'na-rel-temoin' ) && false === strpos( $form_dir, 'na-rel-coche--coordinateur' )
+	&& false !== strpos( $form_dir, 'name="etat_vu" value="relue"' ) && false !== strpos( $form_dir, 'data-marque-de="' . $rel_b . '">par Direction Essai, le ' ),
+	'au formulaire de la direction, le témoin du coordinateur, sa marque avec qui et quand, et l\'état qu\'elle a vu', $form_dir );
+
+// Signalée pour un changement de fond, la coche reste, inactive, et dit pourquoi.
+$_POST = wp_slash( array( 'fond' => '1' ) );
+$R::enregistrer( $rel_b, $file_rel->version_de( $rel_b ), $coord_1 );
+$R::liberer_le_verrou( $rel_b, $coord_1 );
+$_POST    = array();
+$li_fond  = $ligne_de( $sommaire_par( $coord_1 ), $rel_b );
+na_verifier( 'a_soumettre' === $R::etat_de( $rel_b ) && 1 === preg_match( '#na-rel-coche--verrouillee"[^>]*aria-pressed="true" aria-disabled="true"#', $li_fond )
+	&& false !== strpos( $li_fond, 'Signalée pour une modification de fond : la direction décide de la suite.' ) && false === strpos( $li_fond, ' disabled' ),
+	'au-delà de « relue », la coche reste cochée et inactive, garde le focus, et son explication se lit', $li_fond );
+wp_set_current_user( 0 );
 na_verifier( false === strpos( $ecran_coord, 'a@example.org' ) && false === strpos( $ecran_coord, 'example.org' ) && false !== strpos( $ecran_redac, 'a@example.org' ),
 	'le HTML rendu au coordinateur ne contient aucun courriel des responsables ; celui de la direction les montre' );
 na_verifier( false === strpos( $ecran_autre, 'name="resp_nom"' ) && false !== strpos( $ecran_autre, 'Cette notice n’est pas de vos rubriques.' ) && false === strpos( $ecran_autre, 'Lisieux' ),
@@ -4736,6 +4987,11 @@ $verrou_vue  = $R::verrou_de( $rel_a );
 na_verifier( 'interdit' === $ecrit_vue['issue'] && $version_vue === $file_rel->version_de( $rel_a ) && false === strpos( $d_vue['texte_notice'], 'Le regard récrit' )
 	&& $journal_vue === count( $R::journal_de( $rel_a ) ) && 0 === $verrou_vue['par'] && '' !== $soumis_vue,
 	'le regard n\'enregistre rien, ne note rien au journal, ne prend pas le verrou et n\'envoie rien à l\'auteur', array( $ecrit_vue, $soumis_vue ) );
+$coche_vue  = $R::cocher_la_relecture( $rel_a, true, $regard_1 );
+$marque_vue = $R::marquer_par_la_direction( $rel_a, true, $regard_1 );
+na_verifier( 'refus' === $coche_vue['issue'] && 'refus' === $marque_vue['issue'] && false !== strpos( $coche_vue['refus'], 'n’enregistre rien' )
+	&& 'a_relire' === $R::etat_de( $rel_a ) && null === $R::marque_de_la_direction( $rel_a ) && $journal_vue === count( $R::journal_de( $rel_a ) ),
+	'le regard ne coche rien, ne marque rien, et le journal n\'en garde rien', array( $coche_vue, $marque_vue ) );
 
 // Le choix : pour soi seul, et seulement pour qui relit tout.
 wp_set_current_user( $coord_1 );
@@ -4754,6 +5010,12 @@ wp_set_current_user( $admin_rel );
 $vue_admin     = $R::vue();
 na_verifier( $emprunt_redac && $refus_redac && $vue_redac instanceof Notice_Archeomed_Regard && $coord_1 === (int) $vue_redac->ID && null === $vue_admin,
 	'la direction emprunte le regard d\'un coordinateur pour son compte seul ; un choix refusé ne remplace pas le sien' );
+// La direction qui regarde comme un coordinateur clique sur une coche que
+// le script n'a pas désactivée — une page restée ouverte d'avant : rien.
+$ajax_vue = $coche_par_ajax( $redac, $rel_a, 'direction', true );
+na_verifier( empty( $ajax_vue['success'] ) && false !== strpos( (string) $ajax_vue['data']['message'], 'n’enregistre rien' )
+	&& null === $R::marque_de_la_direction( $rel_a ) && $journal_vue === count( $R::journal_de( $rel_a ) ),
+	'sous un regard, le clic d\'une coche est refusé par le serveur', $ajax_vue );
 
 // L'écran sous ce regard : celui du coordinateur, bandeau en tête, inerte.
 $ecran_vue   = $rendre_vue( $redac, $rel_a );
