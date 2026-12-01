@@ -137,19 +137,9 @@ class Notice_Archeomed_Demande {
 		return '' !== $adresse && is_email( $adresse ) ? $adresse : '';
 	}
 
-	/**
-	 * Change l'état d'une notice si, et seulement si, il est encore celui
-	 * qu'on a lu : deux gestes au même instant n'en font qu'un.
-	 */
+	/** L'écriture conditionnelle de l'état, celle de la relecture. */
 	private static function changer_l_etat( $id, $avant, $apres ) {
-		global $wpdb;
-		Notice_Archeomed_Relecture::relever_l_etat_ancien( $id );
-		add_post_meta( (int) $id, '_na_relecture_etat', 'a_relire', true );
-		$change = (int) $wpdb->query( $wpdb->prepare(
-			"UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE post_id = %d AND meta_key = '_na_relecture_etat' AND meta_value = %s",
-			(string) $apres, (int) $id, (string) $avant ) );
-		wp_cache_delete( (int) $id, 'post_meta' );
-		return $change > 0;
+		return Notice_Archeomed_Relecture::changer_l_etat( $id, $avant, $apres );
 	}
 
 	/** Le libellé d'un état, pour une ligne du journal. */
@@ -167,6 +157,12 @@ class Notice_Archeomed_Demande {
 	 * L'état change le premier, par une écriture conditionnelle : de deux
 	 * coordinateurs qui écrivent au même instant, un seul ouvre la demande,
 	 * et l'autre apprend qu'elle l'est déjà.
+	 *
+	 * Et sous le verrou de la notice, celui que prend tout enregistrement de
+	 * la relecture : sans lui, la direction qui enregistrait au même instant
+	 * avait lu « à relire », écrivait sa saisie et son état par-dessus la
+	 * demande, et le responsable corrigeait une notice qu'on venait de
+	 * changer. Tenue par un autre, la notice attend qu'il l'ait rendue.
 	 */
 	public static function envoyer( $id, $pour, $message, $utilisateur = null ) {
 		$id     = (int) $id;
@@ -203,13 +199,22 @@ class Notice_Archeomed_Demande {
 		if ( ! isset( $noms[ $pour ] ) ) {
 			return 'ce destinataire n’a pas laissé d’adresse dans la notice';
 		}
+		$verrou = Notice_Archeomed_Relecture::prendre_le_verrou( $id, $compte->ID );
+		if ( ! $verrou['tenu'] ) {
+			$tenant = get_userdata( $verrou['par'] );
+			return sprintf( 'la notice est ouverte par %s : écrivez au responsable quand elle l’aura rendue',
+				$tenant ? $tenant->display_name : 'quelqu’un d’autre' );
+		}
 		$jeton     = strtolower( wp_generate_password( 40, false, false ) );
 		$empreinte = hash( 'sha256', $jeton );
 		$lien      = $plugin->lien_de_la_demande( $id, $jeton, $empreinte );
 		if ( '' === $lien ) {
+			Notice_Archeomed_Relecture::liberer_le_verrou( $id, $compte->ID );
 			return 'aucune page publiée ne porte le formulaire de dépôt';
 		}
 		if ( ! self::changer_l_etat( $id, $etat, 'demande' ) ) {
+			delete_transient( 'na_reprise_' . $jeton );
+			Notice_Archeomed_Relecture::liberer_le_verrou( $id, $compte->ID );
 			return 'la notice a changé entre-temps : rechargez-la';
 		}
 		$echeance = time() + self::DUREE;
@@ -312,11 +317,18 @@ class Notice_Archeomed_Demande {
 		}
 		delete_post_meta( $id, self::META_EMPREINTE );
 		delete_post_meta( $id, self::META_DEMANDE );
-		$qui = null !== $demande ? ' à ' . $demande['nom'] : '';
-		Notice_Archeomed_Relecture::noter_au_journal( $id, $echue ? 0 : $compte, array(
+		$qui  = null !== $demande ? ' à ' . $demande['nom'] : '';
+		$quoi = array(
 			$echue ? 'demande' . $qui . ' échue, un mois passé sans correction' : 'demande' . $qui . ' annulée',
 			'état : ' . self::libelle( 'demande' ) . ' → ' . self::libelle( $avant ),
-		), 'demande', $avant, '', 0, $echue ? 'demande_echue' : 'demande_annulee' );
+		);
+		if ( $echue ) {
+			// Personne n'a fermé la demande : le temps l'a fait, et la ligne
+			// le dit plutôt que de rester sans auteur.
+			Notice_Archeomed_Relecture::noter_sans_compte( $id, 'échéance de la demande', '', $quoi, 'demande', $avant, 'demande_echue' );
+		} else {
+			Notice_Archeomed_Relecture::noter_au_journal( $id, $compte, $quoi, 'demande', $avant, '', 0, 'demande_annulee' );
+		}
 		return '';
 	}
 
@@ -352,19 +364,11 @@ class Notice_Archeomed_Demande {
 		if ( $etat !== $avant ) {
 			$quoi[] = 'état : ' . self::libelle( $avant ) . ' → ' . self::libelle( $etat );
 		}
-		// Le responsable n'a pas de compte : sa ligne s'écrit ici, à son nom.
-		add_post_meta( $id, '_na_relecture_journal', wp_slash( array(
-			'role'       => 'responsable',
-			'geste'      => 'correction_responsable',
-			'le'         => current_time( 'mysql' ),
-			'par'        => $nom,
-			'par_id'     => 0,
-			'quoi'       => $quoi,
-			'etat_avant' => $avant,
-			'etat_apres' => $etat,
-			'remarque'   => '',
-			'version'    => (int) $version,
-		) ) );
+		// Le responsable n'a pas de compte : sa ligne s'écrit à son nom.
+		Notice_Archeomed_Relecture::noter_sans_compte( $id, $nom, 'responsable', $quoi, $avant, $etat, 'correction_responsable', (int) $version );
+		// Un renvoi qu'il a retiré, ou porté ailleurs, perd sa marque : la
+		// ligne vient après la sienne, et porte son nom.
+		Notice_Archeomed_Relecture::oublier_les_renvois_partis( $id, array( 'par' => $nom, 'role' => 'responsable' ) );
 		add_post_meta( $id, self::META_REPONSE, wp_slash( array(
 			'le'              => current_time( 'mysql' ),
 			'par'             => $nom,

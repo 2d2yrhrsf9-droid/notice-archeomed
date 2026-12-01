@@ -17486,7 +17486,13 @@ class Notice_Archeomed_Pactols {
 		$this->file()->noter_la_version( $id, $lue + 1, $demande ? $sollicite
 			: ( $redaction && $utilisateur->exists() ? $utilisateur->display_name : 'l’auteur' ), $champs );
 		// Un renvoi retiré ou porté ailleurs perd sa marque « renvoi validé ».
-		Notice_Archeomed_Relecture::oublier_les_renvois_partis( $id, $demande || ! $redaction ? 0 : $utilisateur );
+		// Celle qu'efface le responsable sollicité s'efface à la clôture de
+		// la demande, après la ligne de sa correction et à son nom ; celle
+		// qu'efface l'auteur, à son nom aussi, non à un compte qu'il n'a pas.
+		if ( ! $demande ) {
+			Notice_Archeomed_Relecture::oublier_les_renvois_partis( $id, $redaction && $utilisateur->exists() ? $utilisateur
+				: array( 'par' => 'l’auteur', 'role' => 'auteur' ) );
+		}
 		// Le thésaurus se relit sur les termes d'aujourd'hui.
 		delete_post_meta( $id, '_na_pactols_essais' );
 		delete_post_meta( $id, '_na_pactols_apres' );

@@ -381,6 +381,25 @@ class Notice_Archeomed_Relecture {
 	}
 
 	/**
+	 * Change l'état d'une notice si, et seulement si, il est encore celui
+	 * qu'on a lu : deux gestes au même instant n'en font qu'un. Rend vrai
+	 * si l'écriture a eu lieu.
+	 *
+	 * La ligne d'abord, si la notice n'a jamais eu d'état : la mise à jour
+	 * conditionnelle n'en crée pas.
+	 */
+	public static function changer_l_etat( $id, $avant, $apres ) {
+		global $wpdb;
+		self::relever_l_etat_ancien( $id );
+		add_post_meta( (int) $id, '_na_relecture_etat', 'a_relire', true );
+		$change = (int) $wpdb->query( $wpdb->prepare(
+			"UPDATE {$wpdb->postmeta} SET meta_value = %s WHERE post_id = %d AND meta_key = '_na_relecture_etat' AND meta_value = %s",
+			(string) $apres, (int) $id, (string) $avant ) );
+		wp_cache_delete( (int) $id, 'post_meta' );
+		return $change > 0;
+	}
+
+	/**
 	 * Ce droit permet-il de corriger la notice dans cet état ? La direction
 	 * tant qu'elle ne l'a pas validée ; le coordinateur de la rubrique tant
 	 * qu'elle n'est pas validée ; celui d'un renvoi jamais. Une notice validée ne se corrige plus : il faut la
@@ -700,6 +719,10 @@ class Notice_Archeomed_Relecture {
 	 * et avant chaque pose ; la lecture, elle, ignore déjà une telle marque.
 	 * La suppression porte sur la valeur lue : une marque reposée entre-temps
 	 * pour la bonne rubrique n'est pas emportée.
+	 *
+	 * Qui l'a fait : un compte, ou, pour qui n'en a pas — le responsable
+	 * d'opération, l'auteur —, un nom et un rôle, { par, role }. Le compte
+	 * zéro donnait une ligne sans auteur, qu'on lisait « — ».
 	 */
 	public static function oublier_les_renvois_partis( $id, $compte = 0 ) {
 		$id = (int) $id;
@@ -716,8 +739,13 @@ class Notice_Archeomed_Relecture {
 			wp_cache_delete( $id, 'post_meta' );
 			$ancienne = is_array( $marque ) && isset( $marque['rubrique'] ) ? (string) $marque['rubrique'] : '';
 			$etat     = self::etat_de( $id );
-			self::noter_au_journal( $id, $compte, array( sprintf( 'marque « renvoi validé » effacée : le renvoi vers « %s » a été retiré ou changé de rubrique', $ancienne ) ),
-				$etat, $etat, '', 0, 'renvoi_valide_efface' );
+			$quoi     = array( sprintf( 'marque « renvoi validé » effacée : le renvoi vers « %s » a été retiré ou changé de rubrique', $ancienne ) );
+			if ( is_array( $compte ) ) {
+				self::noter_sans_compte( $id, isset( $compte['par'] ) ? $compte['par'] : '', isset( $compte['role'] ) ? $compte['role'] : '',
+					$quoi, $etat, $etat, 'renvoi_valide_efface' );
+			} else {
+				self::noter_au_journal( $id, $compte, $quoi, $etat, $etat, '', 0, 'renvoi_valide_efface' );
+			}
 		}
 	}
 
@@ -982,6 +1010,26 @@ class Notice_Archeomed_Relecture {
 		) ) );
 	}
 
+	/**
+	 * Une ligne du journal au nom de qui n'a pas de compte : le responsable
+	 * d'opération qui corrige par son lien, l'auteur par le sien, l'échéance
+	 * d'une demande. Le nom s'écrit tel quel, et l'histoire le montre.
+	 */
+	public static function noter_sans_compte( $id, $par, $role, $quoi, $etat_avant, $etat_apres, $geste = '', $version = 0 ) {
+		add_post_meta( (int) $id, '_na_relecture_journal', wp_slash( array(
+			'role'       => (string) $role,
+			'geste'      => (string) $geste,
+			'le'         => current_time( 'mysql' ),
+			'par'        => (string) $par,
+			'par_id'     => 0,
+			'quoi'       => array_values( array_map( 'strval', (array) $quoi ) ),
+			'etat_avant' => (string) $etat_avant,
+			'etat_apres' => (string) $etat_apres,
+			'remarque'   => '',
+			'version'    => (int) $version,
+		) ) );
+	}
+
 	/** Le journal d'une notice, dans l'ordre où il s'est écrit. */
 	public static function journal_de( $id ) {
 		$journal = array();
@@ -1099,6 +1147,21 @@ class Notice_Archeomed_Relecture {
 				$rendu['par']   = $tenant ? (string) $tenant->display_name : '';
 				return $rendu;
 			}
+			// L'état se relit sous le verrou. Lu plus haut, il pouvait être
+			// « à relire » au moment où un coordinateur ouvrait la demande :
+			// la direction écrivait alors par-dessus la correction attendue.
+			// La demande ne s'ouvre plus sans ce verrou ; ce qu'on lit ici
+			// tient donc jusqu'à l'écriture.
+			wp_cache_delete( $id, 'post_meta' );
+			$tenu = self::etat_de( $id );
+			if ( 'demande' === $tenu || 'validee' === $tenu ) {
+				self::liberer_le_verrou( $id, $compte->ID );
+				$rendu['issue'] = 'demande' === $tenu ? 'en_demande' : 'figee';
+				$rendu['etat']  = $tenu;
+				return $rendu;
+			}
+			$etat          = $tenu;
+			$rendu['etat'] = $etat;
 			$portee = array( 'tout' => 'tout' === $droit['sorte'], 'renvoi' => 'renvoi' === $droit['sorte'] ? $droit['rubrique'] : '', 'classer_renvoi' => $classer );
 			$rendu  = array_merge( $rendu, $plugin->enregistrer_la_relecture( $id, $lue, $compte, $portee ) );
 			if ( 'renvoi' === $droit['sorte'] ) {
@@ -1122,8 +1185,20 @@ class Notice_Archeomed_Relecture {
 				$nouvel = $demande;
 			}
 		}
-		if ( $nouvel !== $etat ) {
-			update_post_meta( $id, '_na_relecture_etat', $nouvel );
+		// Sous condition, comme toute écriture d'état : une coche posée au
+		// même instant change l'état d'où l'on part, jamais en « demande »
+		// ni en « validée », qui demandent le verrou. On repart alors de
+		// l'état qu'elle a laissé ; si l'écriture échoue encore, l'état reste
+		// celui d'un autre, et le journal ne dit aucun changement.
+		if ( $nouvel !== $etat && ! self::changer_l_etat( $id, $etat, $nouvel ) ) {
+			$actuel = self::etat_de( $id );
+			if ( $actuel !== $nouvel && in_array( $actuel, array( 'a_relire', 'relue', 'corrigee' ), true )
+				&& self::changer_l_etat( $id, $actuel, $nouvel ) ) {
+				$etat = $actuel;
+			} else {
+				$nouvel = $actuel;
+				$etat   = $actuel;
+			}
 		}
 		if ( 'validee' === $nouvel && ! $fige ) {
 			// L'état d'avant, que la réouverture rendra ; la notice figée
@@ -2640,6 +2715,10 @@ class Notice_Archeomed_Relecture {
 	private static function afficher_l_avancee( $quoi, $faites, $total, $des_coordinateurs = null ) {
 		$total = (int) $total;
 		if ( $total < 1 ) {
+			// Pas de notice principale, mais peut-être des renvois : leurs
+			// coches disent aussi ce qu'elles ont fait, et le lecteur d'écran
+			// ne l'entend que si la région existe avant le premier clic.
+			echo '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p>';
 			return;
 		}
 		$faites = (int) $faites;
