@@ -1730,6 +1730,10 @@ version ne s'écrasent pas, le second est rendu au conflit.
 direction. Le coordinateur marque une notice « relue » par sa coche ; la
 direction pose l'un ou l'autre par son menu. La validation ne se fait que
 par le bouton « Valider », et la réouverture que par « Rouvrir la notice ».
+Deux états viennent du responsable d'opération (ci-dessous) : « en attente
+du responsable », pendant qu'il corrige, et « corrigée par le responsable »,
+quand il a validé sa correction ; la coche du coordinateur fait passer la
+seconde à « relue ».
 
 Le circuit de l'accord de l'auteur (« à soumettre », « soumise », « accord
 reçu », la case « modification de fond » et le bouton « Soumettre à
@@ -1743,8 +1747,10 @@ carré vert. Cochée, la notice est « relue par le coordinateur » ;
 décochée, elle revient « à relire ». Elle s'enregistre d'un clic, sans
 enregistrer le formulaire, et un enregistrement du formulaire ne la défait
 pas. Seul le coordinateur de la rubrique la coche : ni celui d'un renvoi,
-qui n'en voit aucune, ni la direction. Validée, la notice garde sa coche
-cochée et inactive, qui dit pourquoi au survol comme au lecteur d'écran.
+qui a la sienne (ci-dessous), ni la direction. Validée, la notice garde sa
+coche cochée et inactive, qui dit pourquoi au survol comme au lecteur
+d'écran ; en attente du responsable, aussi, jusqu'à ce qu'il ait corrigé ou
+que la demande soit annulée.
 
 La direction a sa propre marque, « relue par la direction » : un rond bleu,
 indépendant des états. Elle ne fige rien, ne valide rien — « Valider »
@@ -1783,6 +1789,57 @@ rubrique de renvoi voit la notice en lecture seule, dans un bloc à part de
 son sommaire, dès que le renvoi est posé ; il peut laisser une remarque à la
 direction, et retirer le renvoi vers sa propre rubrique. Changer la rubrique
 principale reste à la direction.
+
+**« Renvoi validé ».** Le coordinateur d'une rubrique de renvoi n'avait
+aucun moyen de dire qu'il avait lu la notice et qu'elle avait bien sa
+place chez lui. Il a désormais sa coche, au bout de la ligne du renvoi dans
+son sommaire et en double dans la notice : « Renvoi validé », d'un clic,
+comme les autres coches. C'est une simple marque : elle ne change pas
+l'état de la notice, ne compte pas parmi les relues, et le coordinateur de
+la rubrique principale la voit sans pouvoir la poser. La direction la pose
+et l'ôte aussi. On garde qui l'a posée et quand ; chaque geste va au
+journal. Elle se pose encore pendant que la notice attend son responsable
+— le renvoi se lit pendant ce temps —, mais plus sur une notice validée.
+Quand le renvoi est retiré ou porté vers une autre rubrique, sa marque
+s'efface d'elle-même, et le journal le dit ; un changement de
+sous-rubrique dans la rubrique V la garde.
+
+**Écrire au responsable d'opération.** Certaines questions ne se tranchent
+pas depuis la relecture : une figure à remplacer, une date à vérifier sur
+le terrain. En tête de la notice, « Écrire au responsable d'opération » ouvre un
+message : le coordinateur de la rubrique — ou la direction — choisit le
+destinataire par son nom (responsable, co-responsable ou co-auteur, parmi
+ceux qui ont laissé une adresse), écrit, et envoie. L'adresse n'est jamais
+montrée au coordinateur, ni portée par une adresse de page : elle se lit
+dans la notice au moment où le courriel part. Le coordinateur d'un renvoi
+n'écrit pas ; à une notice validée, on n'écrit plus.
+
+- La notice passe « en attente du responsable ». Pendant ce temps elle se
+  lit sans se corriger : ni le coordinateur ni la direction n'écrivent
+  par-dessus le responsable, et la coche du coordinateur attend. Une seule
+  demande est ouverte à la fois ; deux coordinateurs qui écrivent au même
+  instant n'en ouvrent qu'une.
+- Le responsable reçoit le message et un lien qui rouvre le formulaire de
+  sa notice, rempli, figures comprises, même la campagne close. Il corrige
+  le texte et les illustrations, laisse s'il le veut une réponse au
+  coordinateur, qui ne sera pas publiée, et valide. Le lien ne sert qu'une
+  fois et vaut un mois. Pendant l'attente, aucun autre lien ne rouvre la
+  notice, pas même celui de la rédaction.
+- La notice revient alors au coordinateur, « corrigée par le
+  responsable » ; le coordinateur reçoit un courriel avec la réponse, et
+  l'écran la lui montre en tête de la notice. La correction est versionnée
+  comme les autres : le Word à suivi de modifications la montre.
+- Celui qui a écrit, ou la direction, peut annuler la demande : la notice
+  reprend son état d'avant, et le lien cesse de valoir. Au bout d'un mois
+  sans correction, la demande s'annule d'elle-même.
+
+Les courriels, dans un sens comme dans l'autre, partent par une file, hors
+de la requête qui les a demandés, et ne portent aucune pièce jointe. Un
+envoi qui échoue se retente, de plus en plus loin, huit fois ; abandonné,
+il est noté au journal. La demande ne se perd pas pour autant : elle reste
+ouverte, et s'annule à son échéance. Une demande annulée avant le départ de
+son courriel ne l'envoie pas. Le message, la réponse et chaque geste vont
+au journal.
 
 **Les versions.** Chaque enregistrement garde la version précédente
 (`_na_relecture_version`, une ligne par version, avec la date et l'auteur) et
