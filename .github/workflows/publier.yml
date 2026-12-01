@@ -936,10 +936,12 @@ jobs:
           wp eval "Notice_Archeomed_Relecture::regler( true, array( 0 => array( $COORD ) ) );"
 
           # L'onglet des réglages : le lien du coordinateur, et la révocation de tous.
+          # Le jeton commence par un tiret une fois sur soixante-quatre : grep le
+          # prenait pour une option, et l'essai échouait au hasard.
           REGLAGES=$(wp eval 'echo Notice_Archeomed_Settings::url( "relecture" );')
           curl -sS -o /tmp/onglet.html -b /tmp/admin.cookies "$REGLAGES"
           grep -q 'Liens personnels de relecture' /tmp/onglet.html && grep -q "id=\"na-lien-$COORD\"" /tmp/onglet.html \
-            && grep -qF "$JETON" /tmp/onglet.html \
+            && grep -qF -e "$JETON" /tmp/onglet.html \
             || rate "L'onglet « Relecture » ne montre pas le lien du coordinateur." /tmp/onglet.html
           JETON_TOUT=$(python3 -c 'import re,sys; h=open(sys.argv[1],encoding="utf-8").read(); f=[x for x in re.findall(r"<form.*?</form>",h,re.S) if "value=\"tout\"" in x]; print(re.search(r"name=\"_wpnonce\" value=\"([^\"]+)\"",f[0]).group(1) if f else "")' /tmp/onglet.html)
           [ -n "$JETON_TOUT" ] || rate "L'onglet n'offre pas de révoquer tous les liens." /tmp/onglet.html
