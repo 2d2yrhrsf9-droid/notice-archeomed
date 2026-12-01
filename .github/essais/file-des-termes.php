@@ -4705,10 +4705,13 @@ file_put_contents( '/tmp/relecture-coches.js', (string) preg_replace( '#^\s*<scr
 na_verifier( false !== strpos( $script_coches, 'na_relecture_coche' ) && false !== strpos( $script_coches, 'aria-pressed' )
 	&& false !== strpos( $script_coches, 'localStorage' ) && false !== strpos( $script_coches, 'try {' ),
 	'les coches partent au serveur sans recharger la page, et « ce qui reste seulement » se garde dans le navigateur, sans échouer s\'il le refuse' );
-na_verifier( false !== strpos( $ecran_coord, 'na-rel-coche--coordinateur' ) && false !== strpos( $ecran_coord, 'na-rel-avancee' )
-	&& false !== strpos( $ecran_coord, 'Ce qui reste seulement' ) && false !== strpos( $ecran_coord, 'Commentaire à la direction' )
-	&& false === strpos( $ecran_coord, 'na-rel-coche--direction' ) && false === strpos( $ecran_coord, 'na-rel-bulle' )
-	&& false === strpos( $ecran_coord, 'na-rel-commentaires' ) && false === strpos( $ecran_coord, 'name="relue"' ),
+// Les styles de l'écran nomment toutes les classes, celles de la direction
+// comprises : c'est le balisage seul qui dit ce que le coordinateur voit.
+$balisage_coord = (string) preg_replace( '#<style\b.*?</style>#s', '', $ecran_coord );
+na_verifier( false !== strpos( $balisage_coord, 'na-rel-coche--coordinateur' ) && false !== strpos( $balisage_coord, 'na-rel-avancee' )
+	&& false !== strpos( $balisage_coord, 'Ce qui reste seulement' ) && false !== strpos( $balisage_coord, 'Commentaire à la direction' )
+	&& false === strpos( $balisage_coord, 'na-rel-coche--direction' ) && false === strpos( $balisage_coord, 'na-rel-bulle' )
+	&& false === strpos( $balisage_coord, 'na-rel-commentaires' ) && false === strpos( $balisage_coord, 'name="relue"' ),
 	'le coordinateur a sa coche au sommaire et au formulaire, son compteur, son commentaire à la direction ; ni la marque de la direction ni le signe des commentaires' );
 $pos_lisieux = strpos( $ecran_redac, 'À rapprocher de Lisieux.' );
 $pos_double  = strpos( $ecran_redac, 'La figure 2 double la première.' );
@@ -4808,6 +4811,7 @@ $ajax_coche  = $coche_par_ajax( $coord_1, $rel_b, 'coordinateur', true );
 $ajax_faux   = $coche_par_ajax( $coord_1, $rel_b, 'coordinateur', false, 'faux' );
 $etat_faux   = $R::etat_de( $rel_b );
 $ajax_marque = $coche_par_ajax( $coord_1, $rel_b, 'direction', true );
+$marque_refusee = $R::marque_de_la_direction( $rel_b );
 $ajax_autre  = $coche_par_ajax( $coord_2, $rel_b, 'coordinateur', false );
 $ajax_dir    = $coche_par_ajax( $redac, $rel_b, 'direction', true );
 $ajax_dir_c  = $coche_par_ajax( $redac, $rel_b, 'coordinateur', false );
@@ -4816,7 +4820,7 @@ na_verifier( ! empty( $ajax_coche['success'] ) && 'relue' === $ajax_coche['data'
 	'le clic du coordinateur s\'enregistre, et la réponse dit l\'état réel, sans rien de la marque de la direction', $ajax_coche );
 na_verifier( empty( $ajax_faux['success'] ) && false !== strpos( (string) $ajax_faux['data']['message'], 'expiré' ) && 'relue' === $etat_faux,
 	'un jeton faux est refusé, et la notice reste comme elle était', $ajax_faux );
-na_verifier( empty( $ajax_marque['success'] ) && ! array_key_exists( 'direction', $ajax_marque['data'] ) && null === $R::marque_de_la_direction( $rel_b )
+na_verifier( empty( $ajax_marque['success'] ) && ! array_key_exists( 'direction', $ajax_marque['data'] ) && null === $marque_refusee
 	&& empty( $ajax_autre['success'] ) && ! array_key_exists( 'etat', $ajax_autre['data'] ) && 'relue' === $R::etat_de( $rel_b ),
 	'un coordinateur ne pose pas la marque de la direction ; celui d\'une autre rubrique n\'apprend pas même l\'état de la notice', array( $ajax_marque, $ajax_autre ) );
 na_verifier( ! empty( $ajax_dir['success'] ) && true === $ajax_dir['data']['direction'] && 'Direction Essai' === $ajax_dir['data']['par'] && true === $ajax_dir['data']['coordinateur']
