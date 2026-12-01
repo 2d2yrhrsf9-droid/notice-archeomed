@@ -119,7 +119,13 @@ $rouvert = requete( $n['lien'] );
 if ( false === strpos( $rouvert['corps'], 'id="na-lien-expire"' ) || false === strpos( $rouvert['corps'], 'Ce lien de correction a expiré' ) ) {
 	$echecs[] = 'le lien rouvert ne se dit pas expiré (' . $rouvert['code'] . ')';
 }
-if ( false !== strpos( $rouvert['corps'], 'na-demande-message' ) || false !== strpos( $rouvert['corps'], 'name="reponse_au_coordinateur"' ) ) {
+// La feuille de style du formulaire nomme la citation sur toute page : on cherche l'élément, non le mot.
+$dom_r = new DOMDocument();
+@$dom_r->loadHTML( '<?xml encoding="utf-8" ?>' . $rouvert['corps'] );
+$xp_r = new DOMXPath( $dom_r );
+if ( null !== texte_de( $xp_r, '//blockquote[contains(concat(" ", normalize-space(@class), " "), " na-demande-message ")]' )
+	|| null !== texte_de( $xp_r, '//div[@id="na-demande"]' )
+	|| false !== strpos( $rouvert['corps'], 'name="reponse_au_coordinateur"' ) ) {
 	$echecs[] = 'le lien rouvert montre encore la demande';
 }
 
