@@ -510,7 +510,7 @@ class Notice_Archeomed_Relecture {
 			case 'validee':
 				return 'validée par la direction : la coche ne se retire plus';
 			case 'demande':
-				return 'en attente du responsable d’opération : la coche reviendra quand il aura corrigé, ou si la demande est annulée';
+				return 'en attente du responsable d’opération : la coche reviendra quand la correction sera faite, ou si la demande est annulée';
 		}
 		return '';
 	}
@@ -4328,7 +4328,7 @@ class Notice_Archeomed_Relecture {
 			}
 			self::$refus_du_lien  = sprintf(
 				/* translators: %s: le nom du coordinateur */
-				__( 'Ce lien de relecture est celui de %s, et vous êtes connecté sous un autre compte.', 'notice-archeomed' ),
+				__( 'Ce lien de relecture est celui de %s, et la session ouverte ici est celle d’un autre compte.', 'notice-archeomed' ),
 				$compte->display_name );
 			self::$sortie_du_lien = wp_logout_url( add_query_arg( self::PARAM_LIEN, $jeton, $propre ) );
 			return;
@@ -4356,7 +4356,7 @@ class Notice_Archeomed_Relecture {
 			return new WP_Error( 'na_coordinateur', __( 'Il faut un prénom, un nom et une adresse électronique valable.', 'notice-archeomed' ) );
 		}
 		if ( null === $plugin || ! in_array( (string) $rubrique, $plugin->rubriques(), true ) ) {
-			return new WP_Error( 'na_coordinateur', __( 'Choisissez la rubrique qu’il relira.', 'notice-archeomed' ) );
+			return new WP_Error( 'na_coordinateur', __( 'Choisissez la rubrique à relire.', 'notice-archeomed' ) );
 		}
 		$existant = get_user_by( 'email', $courriel );
 		if ( $existant instanceof WP_User ) {
@@ -4414,7 +4414,7 @@ class Notice_Archeomed_Relecture {
 			$type   = 'success';
 		} elseif ( 'creer' === $quoi && $compte instanceof WP_User && '' !== self::creer_le_lien( $compte->ID ) ) {
 			/* translators: %s: le nom du coordinateur */
-			$phrase = sprintf( __( 'Le lien de %s est prêt : copiez-le, ou écrivez-lui. Un lien qu’il avait déjà ne vaut plus.', 'notice-archeomed' ), $nom );
+			$phrase = sprintf( __( 'Le lien de %s est prêt : copiez-le, ou écrivez-lui. Le lien précédent ne vaut plus.', 'notice-archeomed' ), $nom );
 			$type   = 'success';
 		} elseif ( 'revoquer' === $quoi && $compte instanceof WP_User ) {
 			self::revoquer_le_lien( $compte->ID );
@@ -4519,8 +4519,8 @@ Il vous ouvre la relecture sans mot de passe : merci de ne pas le transmettre.
 						. $bouton( 'revoquer', $compte->ID, __( 'Révoquer', 'notice-archeomed' ) );
 					$cree  = (int) get_user_meta( $compte->ID, self::META_LIEN_CREE, true );
 					$suivi = (int) get_user_meta( $compte->ID, self::META_LIEN_SUIVI, true );
-					echo '<br><span class="description">' . esc_html( ( $cree ? sprintf( __( 'Créé le %s', 'notice-archeomed' ), wp_date( 'j F Y', $cree ) ) : '' )
-						. ( $suivi ? ( $cree ? ' ; ' : '' ) . sprintf( __( 'ouvert pour la dernière fois le %s', 'notice-archeomed' ), wp_date( 'j F Y à H \h i', $suivi ) ) : ( $cree ? ' ; ' . __( 'pas encore ouvert', 'notice-archeomed' ) : '' ) ) . '.' ) . '</span>';
+					echo '<br><span class="description">' . esc_html( ( $cree ? sprintf( __( 'Créé le %s', 'notice-archeomed' ), Notice_Archeomed_File::jour_lisible( $cree ) ) : '' )
+						. ( $suivi ? ( $cree ? ' ; ' : '' ) . sprintf( __( 'ouvert pour la dernière fois le %s', 'notice-archeomed' ), Notice_Archeomed_File::date_lisible( wp_date( 'Y-m-d H:i:s', $suivi ) ) ) : ( $cree ? ' ; ' . __( 'pas encore ouvert', 'notice-archeomed' ) : '' ) ) . '.' ) . '</span>';
 				}
 				echo '</td></tr>';
 			}

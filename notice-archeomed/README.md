@@ -1836,8 +1836,12 @@ n'écrit pas ; à une notice validée, on n'écrit plus.
   notice, pas même celui de la rédaction.
 - La notice revient alors au coordinateur, « corrigée par le
   responsable » ; le coordinateur reçoit un courriel avec la réponse, et
-  l'écran la lui montre en tête de la notice. La correction est versionnée
-  comme les autres : le Word à suivi de modifications la montre.
+  l'écran la lui montre en tête de la notice. Le lien de ce courriel mène
+  à la notice ; pour qui relit par son lien personnel, c'est ce lien,
+  complété de la notice : il ouvre sa session sans mot de passe, comme
+  d'habitude. Révoqué entre-temps, il dit qu'il n'est plus valable. La
+  correction est versionnée comme les autres : le Word à suivi de
+  modifications la montre.
 - Celui qui a écrit, ou la direction, peut annuler la demande : la notice
   reprend son état d'avant, et le lien cesse de valoir. Au bout d'un mois
   sans correction, la demande s'annule d'elle-même.

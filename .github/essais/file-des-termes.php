@@ -5356,9 +5356,33 @@ $R::liberer_le_verrou( $rel_g, $coord_2 );
 na_verifier( 'faite' === $marque_g['issue'] && 'demande' === $R::etat_de( $rel_g )
 	&& false !== strpos( $ecran_attente, 'En attente du responsable d’opération.' ) && false !== strpos( $ecran_attente, 'value="na_relecture_annuler"' )
 	&& false === strpos( $ecran_attente, 'value="na_relecture"' ) && false === strpos( $ecran_attente, 'exemple.test' )
-	&& false !== strpos( $ecran_renvoi, 'Seul Jeanne Martin, ou la direction, peut annuler la demande.' ) && false === strpos( $ecran_renvoi, 'value="na_relecture_annuler"' ),
+	&& false !== strpos( $ecran_renvoi, 'La demande ne s’annule que par Jeanne Martin ou par la direction.' ) && false === strpos( $ecran_renvoi, 'value="na_relecture_annuler"' ),
 	'en attente, la page dit qui a écrit et ne propose plus d\'enregistrer ; seul l\'auteur de la demande l\'annule ; la marque du renvoi se pose encore',
 	substr( $ecran_attente, (int) strpos( $ecran_attente, 'na-rel-demande' ), 900 ) );
+
+// Le premier du mois s'écrit « 1er » : à l'écran, et dans ce que la demande envoie.
+$premier_j = function ( $texte ) {
+	return (string) preg_replace( '/[\s\x{00A0}\x{202F}]+/u', ' ', (string) $texte );
+};
+na_verifier( 1 === preg_match( '/^1er \S+ 2027$/u', $premier_j( Notice_Archeomed_File::jour_lisible( strtotime( '2027-01-01 12:00:00 UTC' ) ) ) )
+	&& 1 === preg_match( '/^11 \S+ 2027$/u', $premier_j( Notice_Archeomed_File::jour_lisible( strtotime( '2027-01-11 12:00:00 UTC' ) ) ) )
+	&& 1 === preg_match( '/^1er \S+ 2026, 10 h 12$/u', $premier_j( Notice_Archeomed_File::date_lisible( '2026-12-01 10:12:00', true ) ) )
+	&& 1 === preg_match( '/^21 \S+ 2026 à 9 h 05$/u', $premier_j( Notice_Archeomed_File::date_lisible( '2026-12-21 09:05:00' ) ) ),
+	'le premier du mois s\'écrit « 1er », les autres jours en chiffres seuls',
+	array( Notice_Archeomed_File::jour_lisible( strtotime( '2027-01-01 12:00:00 UTC' ) ), Notice_Archeomed_File::date_lisible( '2026-12-01 10:12:00', true ) ) );
+$demande_1er             = get_post_meta( $rel_g, $D::META_DEMANDE, true );
+$au_1er                  = $demande_1er;
+$au_1er['le']            = '2026-12-01 10:12:00';
+// Une échéance à venir, pour que la demande ne s'annule pas en se lisant.
+$au_1er['echeance']      = strtotime( gmdate( 'Y-m-01', strtotime( 'first day of +2 months' ) ) . ' 12:00:00 UTC' );
+update_post_meta( $rel_g, $D::META_DEMANDE, wp_slash( $au_1er ) );
+$ecran_1er = $premier_j( wp_strip_all_tags( $rendre_vue( $coord_1, $rel_g ) ) );
+$R::liberer_le_verrou( $rel_g, $coord_1 );
+update_post_meta( $rel_g, $D::META_DEMANDE, wp_slash( $demande_1er ) );
+na_verifier( 1 === preg_match( '/a écrit le 1er \S+ 2026, 10 h 12 à .+? ; le lien vaut jusqu’au 1er \S+ \d{4}\./u', $ecran_1er )
+	&& false === strpos( $ecran_1er, ' le 1 ' ) && false === strpos( $ecran_1er, 'jusqu’au 1 ' ),
+	'en attente, la date de la demande et l\'échéance du lien, un premier du mois, s\'écrivent « 1er »',
+	substr( $ecran_1er, (int) strpos( $ecran_1er, 'En attente du responsable' ), 400 ) );
 
 add_filter( 'pre_wp_mail', $capter_g, 10, 2 );
 $passer_la_file();
@@ -5415,6 +5439,9 @@ $d_sans_renvoi             = get_post_meta( $rel_g, '_na_donnees', true );
 $d_sans_renvoi['renvoi_1'] = '';
 update_post_meta( $rel_g, '_na_donnees', wp_slash( $d_sans_renvoi ) );
 $marque_avant_co = is_array( get_post_meta( $rel_g, '_na_relecture_renvoi_1', true ) );
+// Jeanne Martin relit par son lien personnel : le courriel qui la prévient le porte.
+$lien_perso_co = $R::creer_le_lien( $coord_1 );
+$jeton_co      = (string) get_user_meta( $coord_1, $R::META_LIEN, true );
 $D::conclure( $rel_g, $file_rel->version_de( $rel_g ) + 1, array( 'Texte' ), 'Le plan est ajouté.' );
 $journal_co = $R::journal_de( $rel_g );
 $gestes_co  = array_column( $journal_co, 'geste' );
@@ -5440,6 +5467,32 @@ na_verifier( $marque_avant_co && 'renvoi_valide_efface' === $efface_co['geste'] 
 na_verifier( 1 === count( $courriels_g ) && false !== strpos( implode( ',', (array) $parti_co['to'] ), 'coord-un@example.org' )
 	&& array_key_exists( 'attachments', $parti_co ) && empty( $parti_co['attachments'] ) && false !== strpos( (string) $parti_co['message'], 'Le plan est ajouté.' ),
 	'le coordinateur en est averti par la file, sans pièce jointe', array( count( $courriels_g ), isset( $parti_co['attachments'] ) ? $parti_co['attachments'] : null ) );
+$adresse_de = function ( $message ) {
+	$args = array();
+	if ( preg_match( '/<a href="([^"]+)"/', (string) $message, $m ) ) {
+		$adresse = html_entity_decode( $m[1], ENT_QUOTES );
+		wp_parse_str( (string) wp_parse_url( $adresse, PHP_URL_QUERY ), $args );
+		$args['adresse'] = $adresse;
+	}
+	return $args;
+};
+$rang_g      = array_search( $rubs_rel[0], Notice_Archeomed_Relecture::plugin()->rubriques(), true );
+$args_co     = $adresse_de( isset( $parti_co['message'] ) ? $parti_co['message'] : '' );
+na_verifier( '' !== $lien_perso_co && '' !== $jeton_co && isset( $args_co['na_lien'], $args_co['na_notice'], $args_co['na_rubrique'] )
+	&& $jeton_co === $args_co['na_lien'] && $rel_g === (int) $args_co['na_notice'] && false !== $rang_g && $rang_g + 1 === (int) $args_co['na_rubrique']
+	&& 0 === strpos( $args_co['adresse'], $R::page() ),
+	'le courriel au coordinateur qui relit par son lien porte ce lien, la rubrique et la notice : il ouvre sa session et mène à la notice',
+	$args_co );
+$args_dir    = $adresse_de( '<a href="' . esc_url( na_appel( $D, 'lien_vers_la_notice', array( $redac, $rubs_rel[0], $rel_g ) ) ) . '">' );
+$args_sans   = $adresse_de( '<a href="' . esc_url( na_appel( $D, 'lien_vers_la_notice', array( $coord_2, $rubs_rel[0], $rel_g ) ) ) . '">' );
+$simple_g    = $R::url( $rubs_rel[0], $rel_g );
+na_verifier( isset( $args_dir['adresse'], $args_sans['adresse'] ) && $simple_g === $args_dir['adresse'] && $simple_g === $args_sans['adresse']
+	&& ! isset( $args_dir['na_lien'] ) && ! isset( $args_sans['na_lien'] ),
+	'la direction, ou un coordinateur sans lien personnel, reçoit l\'adresse simple de la notice', array( $args_dir, $args_sans ) );
+// Révoqué après le départ du courriel, le lien ne rouvre rien : la page dit qu'il n'est plus valable.
+$R::revoquer_le_lien( $coord_1 );
+na_verifier( null === $R::compte_du_jeton( $jeton_co ) && '' === $R::lien_de( $coord_1 ),
+	'un lien personnel révoqué après le courriel ne vaut plus : qui le suit lit qu\'il n\'est plus valable', $jeton_co );
 $ecran_co = $rendre_vue( $coord_1, $rel_g );
 $R::liberer_le_verrou( $rel_g, $coord_1 );
 $auteur_g = na_appel( $plugin, 'contexte_valide', array( $garde_auteur_g ) );

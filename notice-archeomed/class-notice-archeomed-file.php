@@ -2147,11 +2147,27 @@ class Notice_Archeomed_File {
 		}
 		// Le mois en entier même dans la colonne : l'abréviation de WordPress
 		// dépend de la traduction installée, et sortait « Sep ».
-		$jour  = mysql2date( 'j F Y', $mysql );
+		$jour  = self::premier_du_mois( mysql2date( 'j F Y', $mysql ) );
 		// « G » seul, WordPress le lit comme une demande d'horodatage : on
 		// prend l'heure sur deux chiffres, et l'on ôte le zéro.
 		$heure = (int) mysql2date( 'H', $mysql ) . ' h ' . mysql2date( 'i', $mysql );
 		return $abregee ? $jour . ', ' . $heure : $jour . ' à ' . $heure;
+	}
+
+	/**
+	 * Le jour d'un horodatage, à la française : « 1er décembre 2026 »,
+	 * « 31 décembre 2026 ».
+	 */
+	public static function jour_lisible( $horodatage ) {
+		return self::premier_du_mois( wp_date( 'j F Y', (int) $horodatage ) );
+	}
+
+	/**
+	 * « 1 décembre » s'écrit « 1er décembre » : le premier du mois est un
+	 * ordinal, les autres jours des cardinaux. WordPress ne le fait pas.
+	 */
+	private static function premier_du_mois( $jour ) {
+		return (string) preg_replace( '/^1(?= )/u', '1er', (string) $jour );
 	}
 
 	/** L'heure d'un horodatage, à la française : « 14 h 22 ». */

@@ -3254,7 +3254,7 @@ class Notice_Archeomed_Pactols {
 		}
 		$html .= '<p>' . $this->typo( 'Le formulaire montre la notice telle qu’elle est enregistrée, figures comprises&nbsp;: '
 			. 'corrigez le texte et les illustrations, puis renvoyez. La notice garde sa référence, aucun second dépôt n’est fait, '
-			. 'et le coordinateur est averti de votre correction. Ce lien ne sert qu’une fois.' ) . '</p></div>'
+			. 'et la coordination est avertie de votre correction. Ce lien ne sert qu’une fois.' ) . '</p></div>'
 			. '<div class="na-champ"><label for="na-reponse-coordinateur">Réponse au coordinateur <span class="na-facultatif">(facultatif)</span></label>'
 			. '<p class="na-help" id="na-reponse-coordinateur-aide">Elle lui parvient avec votre correction. Elle ne sera pas publiée.</p>'
 			. '<textarea id="na-reponse-coordinateur" name="reponse_au_coordinateur" rows="4" maxlength="' . (int) Notice_Archeomed_Demande::LONGUEUR
@@ -3959,6 +3959,14 @@ class Notice_Archeomed_Pactols {
 			.na-form#na-form .na-message li, .na-form#na-form .na-recap li { margin-top: var(--na-e1); }
 			.na-form#na-form .na-message.na-error a, .na-form#na-form .na-recap a { color: var(--na-erreur); font-weight: 600; }
 			.na-form#na-form .na-brouillon-choix { display: flex; flex-wrap: wrap; gap: var(--na-e2) var(--na-e4); margin-top: var(--na-e2); }
+			/* La demande de la coordination : son message cité comme dans la
+			   relecture, un filet à gauche ; les thèmes donnent au blockquote
+			   guillemets, italique et grands retraits, qu'on ôte. Le champ de
+			   réponse qui suit s'écarte de l'introduction comme les blocs entre eux. */
+			.na-form#na-form .na-demande-message { margin: var(--na-e2) 0; padding: var(--na-e1) var(--na-e3); font-size: inherit;
+				font-style: normal; line-height: inherit; color: inherit; quotes: none; background: none; border: 0; border-left: 3px solid var(--na-filet); }
+			.na-form#na-form .na-demande-message::before, .na-form#na-form .na-demande-message::after { content: none; }
+			.na-form#na-form #na-demande + .na-champ { margin-bottom: var(--na-e5); }
 
 			/* ── Téléphone ── */
 			@media (max-width: 40em) {

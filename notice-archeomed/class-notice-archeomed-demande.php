@@ -244,9 +244,9 @@ class Notice_Archeomed_Demande {
 			. ' » de la Chronique d’<em>Archéologie médiévale</em>, relit votre notice <strong>' . esc_html( $titre ) . '</strong> et vous écrit&nbsp;:</p>'
 			. '<blockquote style="margin:1em 0;padding:.5em 1em;border-left:3px solid #ccc">' . nl2br( esc_html( $message ) ) . '</blockquote>'
 			. '<p>Ce lien rouvre le formulaire de votre notice, rempli&nbsp;: vous pouvez en corriger le texte et les illustrations, et répondre au coordinateur. '
-			. 'Il vaut jusqu’au ' . esc_html( date_i18n( 'j F Y', $echeance ) ) . ', et pour une seule correction.<br>'
+			. 'Il vaut jusqu’au ' . esc_html( Notice_Archeomed_File::jour_lisible( $echeance ) ) . ', et pour une seule correction.<br>'
 			. '<a href="' . esc_url( $lien ) . '">' . esc_html( $lien ) . '</a></p>'
-			. '<p>Quand vous aurez validé votre correction, le coordinateur en sera averti.</p>'
+			. '<p>Quand vous aurez validé votre correction, la coordination en sera avertie.</p>'
 			. '<p>La rédaction</p>';
 		self::mettre_en_file( $id, array(
 			'sorte'     => 'demande',
@@ -390,14 +390,14 @@ class Notice_Archeomed_Demande {
 		}
 		$d     = get_post_meta( $id, '_na_donnees', true );
 		$titre = $plugin->titre_de_liste( is_array( $d ) ? $d : array() );
-		$lien  = Notice_Archeomed_Relecture::url( $demande['rubrique'], $id );
+		$lien  = self::lien_vers_la_notice( (int) $demande['par_id'], $demande['rubrique'], $id );
 		$corps = '<p>Bonjour,</p>'
 			. '<p>' . esc_html( $nom ) . ' a corrigé la notice <strong>' . esc_html( $titre ) . '</strong> (' . esc_html( $plugin->titre_de_rubrique( $demande['rubrique'] ) ) . ').</p>'
 			. '<p>Votre message du ' . esc_html( Notice_Archeomed_File::date_lisible( $demande['le'], true ) ) . '&nbsp;:</p>'
 			. '<blockquote style="margin:1em 0;padding:.5em 1em;border-left:3px solid #ccc">' . nl2br( esc_html( $demande['message'] ) ) . '</blockquote>'
 			. ( '' !== $reponse
 				? '<p>Sa réponse&nbsp;:</p><blockquote style="margin:1em 0;padding:.5em 1em;border-left:3px solid #ccc">' . nl2br( esc_html( $reponse ) ) . '</blockquote>'
-				: '<p>Il n’a pas laissé de réponse.</p>' )
+				: '<p>Pas de réponse écrite.</p>' )
 			. ( ! empty( $champs ) ? '<p>Ce qui a changé&nbsp;: ' . esc_html( implode( ', ', array_map( 'strval', (array) $champs ) ) ) . '.</p>' : '' )
 			. '<p>La notice vous attend dans la relecture, « ' . esc_html( self::libelle( 'corrigee' ) ) . ' »&nbsp;:<br>'
 			. '<a href="' . esc_url( $lien ) . '">' . esc_html( $lien ) . '</a></p>';
@@ -407,6 +407,29 @@ class Notice_Archeomed_Demande {
 			'objet'   => $plugin->lieu_en_capitales( is_array( $d ) ? $d : array() ) . ' — corrigée par le responsable d’opération',
 			'corps'   => $corps,
 		) );
+	}
+
+	/**
+	 * L'adresse de la notice dans la relecture, pour le courriel qui
+	 * prévient le coordinateur. Qui relit par son lien personnel, sans mot
+	 * de passe, ne passerait pas la connexion du site : il reçoit son lien,
+	 * qui ouvre sa session et mène à la notice. Le courriel va à l'adresse
+	 * de son compte, comme celui qui lui a donné ce lien. Révoqué ensuite,
+	 * le lien dit qu'il n'est plus valable, comme tout lien révoqué. Un
+	 * compte à mot de passe, ou la direction, reçoit l'adresse simple.
+	 */
+	private static function lien_vers_la_notice( $compte_id, $rubrique, $id ) {
+		$simple = Notice_Archeomed_Relecture::url( $rubrique, $id );
+		$compte = get_userdata( (int) $compte_id );
+		$perso  = ( $compte instanceof WP_User ) && Notice_Archeomed_Relecture::lien_permis( $compte )
+			? Notice_Archeomed_Relecture::lien_de( $compte->ID ) : '';
+		if ( '' === $perso ) {
+			return $simple;
+		}
+		$args  = array();
+		$query = (string) wp_parse_url( $simple, PHP_URL_QUERY );
+		wp_parse_str( $query, $args );
+		return add_query_arg( array_intersect_key( $args, array( 'na_rubrique' => 1, 'na_notice' => 1 ) ), $perso );
 	}
 
 	// ── Les courriels, par la file ─────────────────────────────────────────
@@ -581,7 +604,7 @@ class Notice_Archeomed_Demande {
 		$message = isset( $_POST['message'] ) && is_string( $_POST['message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['message'] ) ) : '';
 		$refus   = self::envoyer( $id, $pour, $message );
 		Notice_Archeomed_Relecture::dire( '' === $refus ? 'success' : 'error', '' === $refus
-			? 'Votre message part vers le responsable d’opération, avec le lien de sa notice. Elle reste en lecture seule jusqu’à ce qu’il valide sa correction.'
+			? 'Votre message part vers le responsable d’opération, avec le lien de sa notice. Elle reste en lecture seule jusqu’à ce que sa correction soit validée.'
 			: 'Rien n’est envoyé : ' . $refus . '.' );
 		self::revenir( $id );
 	}
@@ -639,7 +662,7 @@ class Notice_Archeomed_Demande {
 			}
 			echo '' !== trim( (string) $reponse['reponse'] )
 				? '<p>' . esc_html__( 'Sa réponse :', 'notice-archeomed' ) . '</p><p class="na-rel-citation">' . esc_html( $reponse['reponse'] ) . '</p>'
-				: '<p>' . esc_html__( 'Il n’a pas laissé de réponse.', 'notice-archeomed' ) . '</p>';
+				: '<p>' . esc_html__( 'Pas de réponse écrite.', 'notice-archeomed' ) . '</p>';
 			echo '</section>';
 		}
 
@@ -647,11 +670,11 @@ class Notice_Archeomed_Demande {
 			$demande = self::demande_de( $id );
 			echo '<div class="na-rel-demande na-rel-demande--attente"><p><strong>' . esc_html__( 'En attente du responsable d’opération.', 'notice-archeomed' ) . '</strong> ';
 			if ( null !== $demande ) {
-				echo esc_html( sprintf( '%s a écrit le %s à %s ; le lien vaut jusqu’au %s. La notice se lit sans se corriger jusqu’à ce qu’il valide sa correction.',
-					$demande['par'], Notice_Archeomed_File::date_lisible( $demande['le'], true ), $demande['nom'], date_i18n( 'j F Y', (int) $demande['echeance'] ) ) ) . '</p>'
+				echo esc_html( sprintf( '%s a écrit le %s à %s ; le lien vaut jusqu’au %s. La notice se lit sans se corriger jusqu’à ce que la correction soit validée.',
+					$demande['par'], Notice_Archeomed_File::date_lisible( $demande['le'], true ), $demande['nom'], Notice_Archeomed_File::jour_lisible( (int) $demande['echeance'] ) ) ) . '</p>'
 					. '<p class="na-rel-citation">' . esc_html( $demande['message'] ) . '</p>';
 			} else {
-				echo esc_html__( 'La notice se lit sans se corriger jusqu’à ce qu’il valide sa correction.', 'notice-archeomed' ) . '</p>';
+				echo esc_html__( 'La notice se lit sans se corriger jusqu’à ce que la correction soit validée.', 'notice-archeomed' ) . '</p>';
 			}
 			$peut = ( $compte instanceof WP_User ) && $compte->exists()
 				&& ( Notice_Archeomed_Relecture::peut_tout( $compte ) || ( null !== $demande && (int) $demande['par_id'] === (int) $compte->ID ) );
@@ -661,7 +684,7 @@ class Notice_Archeomed_Demande {
 				echo '<p><button type="submit" class="na-rel-bouton">' . esc_html__( 'Annuler la demande', 'notice-archeomed' ) . '</button> '
 					. '<span class="na-rel-aide">' . esc_html__( 'Le lien du responsable cessera de valoir, et la notice reprendra l’état qu’elle avait.', 'notice-archeomed' ) . '</span></p></form>';
 			} elseif ( null !== $demande ) {
-				echo '<p class="na-rel-aide">' . esc_html( sprintf( 'Seul %s, ou la direction, peut annuler la demande.', $demande['par'] ) ) . '</p>';
+				echo '<p class="na-rel-aide">' . esc_html( sprintf( 'La demande ne s’annule que par %s ou par la direction.', $demande['par'] ) ) . '</p>';
 			}
 			echo '</div>';
 			return;
@@ -671,7 +694,7 @@ class Notice_Archeomed_Demande {
 			return;
 		}
 		if ( 'validee' === $etat ) {
-			echo '<p class="na-rel-aide">' . esc_html__( 'La notice est validée : on n’écrit plus à son responsable pour qu’il la corrige. La direction la rouvre d’abord, s’il le faut.', 'notice-archeomed' ) . '</p>';
+			echo '<p class="na-rel-aide">' . esc_html__( 'La notice est validée : on n’en demande plus la correction à son responsable. La direction la rouvre d’abord, s’il le faut.', 'notice-archeomed' ) . '</p>';
 			return;
 		}
 		if ( ! in_array( $etat, self::ETATS_DE_DEPART, true ) ) {
@@ -694,7 +717,7 @@ class Notice_Archeomed_Demande {
 		}
 		echo '</fieldset>';
 		echo '<p class="na-rel-champ"><label for="na-rel-demande-' . $id . '">' . esc_html__( 'Votre message', 'notice-archeomed' ) . '</label>'
-			. '<span class="na-rel-aide" id="na-rel-demande-aide-' . $id . '">' . esc_html__( 'Il recevra votre message et le lien vers le formulaire de sa notice, qu’il pourra modifier. Pendant ce temps la notice reste en lecture seule ; vous verrez « Corrigée » dans le sommaire quand il aura validé.', 'notice-archeomed' ) . '</span>'
+			. '<span class="na-rel-aide" id="na-rel-demande-aide-' . $id . '">' . esc_html__( 'Le destinataire reçoit votre message et le lien vers le formulaire de sa notice, pour la corriger. Pendant ce temps la notice reste en lecture seule ; vous verrez « Corrigée » dans le sommaire quand la correction sera validée.', 'notice-archeomed' ) . '</span>'
 			. '<textarea id="na-rel-demande-' . $id . '" name="message" rows="5" maxlength="' . (int) self::LONGUEUR . '" required aria-describedby="na-rel-demande-aide-' . $id . '"></textarea></p>'
 			. '<p><button type="submit" class="na-rel-bouton">' . esc_html__( 'Envoyer', 'notice-archeomed' ) . '</button></p></form></details>';
 	}
