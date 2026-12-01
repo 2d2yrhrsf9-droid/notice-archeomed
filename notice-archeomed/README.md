@@ -1779,7 +1779,11 @@ réunit, les plus récents d'abord. Le coordinateur ne voit pas ce signe.
 **Le journal** de chaque notice dit qui, quand, quoi : les champs corrigés,
 les figures et les mots-clés retirés avec le motif, les renvois ajoutés ou
 retirés, les changements d'état, les remarques. Il ne se récrit pas : chaque
-ligne est une écriture de plus, et rien dans l'écran n'en modifie.
+ligne est une écriture de plus, et rien dans l'écran n'en modifie. Ce
+qu'aucun compte ne fait y porte un nom lisible : la correction du
+responsable et ce qu'elle entraîne, à son nom ; ce qu'une correction de
+l'auteur efface, à « l'auteur » ; une demande qui s'annule d'elle-même, à
+« échéance de la demande ».
 
 **Une notice à cheval sur deux rubriques.** Seul le coordinateur de la
 rubrique principale la corrige ; il peut ajouter un renvoi, dans les deux
@@ -1816,9 +1820,14 @@ n'écrit pas ; à une notice validée, on n'écrit plus.
 
 - La notice passe « en attente du responsable ». Pendant ce temps elle se
   lit sans se corriger : ni le coordinateur ni la direction n'écrivent
-  par-dessus le responsable, et la coche du coordinateur attend. Une seule
-  demande est ouverte à la fois ; deux coordinateurs qui écrivent au même
-  instant n'en ouvrent qu'une.
+  par-dessus le responsable, et la coche du coordinateur attend. La
+  direction qui veut reprendre la main annule d'abord la demande, d'un
+  clic. Une seule demande est ouverte à la fois ; deux coordinateurs qui
+  écrivent au même instant n'en ouvrent qu'une. On n'écrit pas non plus au
+  responsable d'une notice que quelqu'un d'autre tient ouverte : le message
+  dit qui, et l'on réessaie quand elle est rendue. Un enregistrement parti
+  au moment même où la demande s'ouvrait ne passe pas : il relit l'état
+  une fois la notice prise, et s'arrête s'il la trouve en attente.
 - Le responsable reçoit le message et un lien qui rouvre le formulaire de
   sa notice, rempli, figures comprises, même la campagne close. Il corrige
   le texte et les illustrations, laisse s'il le veut une réponse au
@@ -1840,6 +1849,12 @@ il est noté au journal. La demande ne se perd pas pour autant : elle reste
 ouverte, et s'annule à son échéance. Une demande annulée avant le départ de
 son courriel ne l'envoie pas. Le message, la réponse et chaque geste vont
 au journal.
+
+L'outil d'exportation des données personnelles de WordPress rend au
+responsable, cherché par son adresse, les messages que la coordination lui a
+écrits sur ses notices, annulés ou non ; et au coordinateur qui a un compte
+à l'adresse cherchée, les messages qu'il a écrits et les réponses qu'il a
+reçues.
 
 **Les versions.** Chaque enregistrement garde la version précédente
 (`_na_relecture_version`, une ligne par version, avec la date et l'auteur) et
