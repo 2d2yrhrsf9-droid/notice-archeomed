@@ -128,7 +128,11 @@ $redite = requete( $site . '/', $champs );
 if ( false === strpos( $redite['lieu'], 'notice_erreur=perimee' ) ) {
 	$echecs[] = 'le formulaire renvoyé par le même lien n’est pas refusé : ' . $redite['code'] . ' ' . $redite['lieu'];
 } else {
-	$refus = requete( $redite['lieu'] );
+	// Le formulaire porte _wp_http_referer, chemin sans hôte : la page du
+	// refus en vient, et c'est au navigateur de la rattacher au site.
+	$adresse = preg_match( '#^https?://#', $redite['lieu'] ) ? $redite['lieu']
+		: preg_replace( '#^(https?://[^/]+).*$#', '$1', $site ) . '/' . ltrim( $redite['lieu'], '/' );
+	$refus   = requete( $adresse );
 	if ( false === strpos( $refus['corps'], 'Ce lien de correction n’est plus valable' ) ) {
 		$echecs[] = 'la page du refus ne dit pas le lien expiré (' . $refus['code'] . ')';
 	}
