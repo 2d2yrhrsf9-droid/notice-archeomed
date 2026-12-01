@@ -5450,6 +5450,32 @@ na_verifier( 1 === preg_match( '#— Aude Ferrand<br>marque « renvoi validé »
 	'l\'histoire de la notice attribue l\'effacement de la marque au responsable, par son nom',
 	substr( $ecran_co, (int) strpos( $ecran_co, 'na-rel-journal' ), 1200 ) );
 
+// L'exportation des données personnelles : le responsable y trouve les
+// messages qu'on lui a écrits et ses réponses ; le coordinateur, ce qu'il a
+// écrit et ce qu'on lui a répondu.
+$conf_g      = new Notice_Archeomed_Confidentialite();
+$export_rg   = $conf_g->exporter( 'aude.ferrand@exemple.test' );
+$export_cg   = $conf_g->exporter( 'coord-un@example.org' );
+$export_dg   = $conf_g->exporter( 'coord-deux@example.org' );
+$valeurs_de  = function ( $export, $groupe ) {
+	$v = array();
+	foreach ( $export['data'] as $item ) {
+		if ( $groupe === $item['group_id'] ) {
+			$v[] = implode( ' | ', array_column( $item['data'], 'value' ) );
+		}
+	}
+	return implode( "\n", $v );
+};
+$echanges_rg = $valeurs_de( $export_rg, 'na_echanges' );
+$messages_cg = $valeurs_de( $export_cg, 'na_messages' );
+na_verifier( false !== strpos( $echanges_rg, 'Pouvez-vous préciser la datation du four ?' ) && false !== strpos( $echanges_rg, 'Un second message, aussitôt repris.' )
+	&& false !== strpos( $echanges_rg, 'Pouvez-vous ajouter le plan ?' ) && false !== strpos( $echanges_rg, 'Le plan est ajouté.' )
+	&& false !== strpos( $echanges_rg, 'Jeanne Martin' ),
+	'l\'exportation rend au responsable chaque message de la coordination, annulé ou non, et sa réponse', $echanges_rg );
+na_verifier( false !== strpos( $messages_cg, 'Pouvez-vous préciser la datation du four ?' ) && false !== strpos( $messages_cg, 'Pouvez-vous ajouter le plan ?' )
+	&& false !== strpos( $messages_cg, 'Le plan est ajouté.' ) && false !== strpos( $messages_cg, 'Aude Ferrand' )
+	&& '' === $valeurs_de( $export_dg, 'na_messages' ) && '' === $valeurs_de( $export_cg, 'na_echanges' ),
+	'l\'exportation rend au coordinateur les messages qu\'il a écrits et les réponses reçues ; un autre coordinateur n\'en reçoit rien', $messages_cg );
 
 // L'échéance : un mois passé, la demande s'annule d'elle-même, et son courriel ne part plus.
 $courriels_g = array();

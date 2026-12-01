@@ -122,6 +122,12 @@ class Notice_Archeomed_Confidentialite {
 			$vues[ $t['id'] ] = true;
 			$export = array_merge( $export, $this->echanges_de( (int) $t['id'] ) );
 		}
+		// Ce qu'un coordinateur a écrit aux auteurs, s'il a un compte à
+		// cette adresse, et les réponses qu'il en a reçues. Une fois, à la
+		// première page : la recherche ne passe pas par les notices.
+		if ( 1 === max( 1, (int) $page ) ) {
+			$export = array_merge( $export, $this->messages_du_coordinateur( $courriel ) );
+		}
 		// La ligne que l'annuaire garde des notices purgées ou supprimées : elle
 		// porte encore l'adresse, le nom et l'institution. Une fois, à la
 		// première page.
@@ -149,23 +155,26 @@ class Notice_Archeomed_Confidentialite {
 	}
 
 	/**
-	 * Les échanges d'une notice avec la coordination : la demande ouverte,
-	 * puis chaque correction faite à la demande d'un coordinateur, avec son
-	 * message et la réponse.
+	 * Les échanges d'une notice avec la coordination : chaque message écrit
+	 * à ses auteurs, puis chaque correction faite à la demande d'un
+	 * coordinateur, avec son message et la réponse.
+	 *
+	 * Les messages se lisent au journal, non dans la demande : une demande
+	 * annulée ou échue n'en garde rien ailleurs, et le message, qui nomme
+	 * son destinataire, restait hors de l'exportation.
 	 */
 	private function echanges_de( $id ) {
-		$lignes  = array();
-		$demande = Notice_Archeomed_Demande::demande_de( $id );
-		if ( null !== $demande ) {
+		$lignes = array();
+		foreach ( self::messages_au_journal( $id ) as $n => $ligne ) {
 			$lignes[] = array(
 				'group_id'    => 'na_echanges',
 				'group_label' => __( 'Échanges avec la coordination', 'notice-archeomed' ),
-				'item_id'     => 'na-demande-' . $id,
+				'item_id'     => 'na-message-' . $id . '-' . (int) $n,
 				'data'        => array(
 					array( 'name' => __( 'Notice', 'notice-archeomed' ), 'value' => get_the_title( $id ) ),
-					array( 'name' => __( 'Message de la coordination', 'notice-archeomed' ), 'value' => (string) $demande['message'] ),
-					array( 'name' => __( 'Écrit à', 'notice-archeomed' ), 'value' => (string) $demande['nom'] ),
-					array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => (string) $demande['le'] ),
+					array( 'name' => __( 'Message de la coordination', 'notice-archeomed' ), 'value' => $ligne['message'] ),
+					array( 'name' => __( 'Écrit par', 'notice-archeomed' ), 'value' => $ligne['par'] ),
+					array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => $ligne['le'] ),
 				),
 			);
 		}
@@ -185,6 +194,83 @@ class Notice_Archeomed_Confidentialite {
 					array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => isset( $r['le'] ) ? (string) $r['le'] : '' ),
 				),
 			);
+		}
+		return $lignes;
+	}
+
+	/**
+	 * Les messages écrits aux auteurs d'une notice, tels que le journal les
+	 * garde : { message, par, par_id, le }, dans l'ordre où ils sont partis.
+	 */
+	private static function messages_au_journal( $id ) {
+		$messages = array();
+		foreach ( Notice_Archeomed_Relecture::journal_de( $id ) as $ligne ) {
+			if ( 'demande_responsable' !== $ligne['geste'] ) {
+				continue;
+			}
+			$quoi       = (array) $ligne['quoi'];
+			$messages[] = array(
+				'message' => isset( $quoi[0] ) ? (string) $quoi[0] : '',
+				'par'     => (string) $ligne['par'],
+				'par_id'  => (int) $ligne['par_id'],
+				'le'      => (string) $ligne['le'],
+			);
+		}
+		return $messages;
+	}
+
+	/**
+	 * Ce qu'a écrit aux auteurs le coordinateur qui a un compte à cette
+	 * adresse, et les réponses qu'il en a reçues. Son nom est au journal
+	 * de chaque notice qu'il a relue ; ses messages, qu'il a rédigés, sont
+	 * de lui, et sortent avec ses données.
+	 */
+	private function messages_du_coordinateur( $courriel ) {
+		global $wpdb;
+		$compte = get_user_by( 'email', trim( (string) $courriel ) );
+		if ( ! $compte ) {
+			return array();
+		}
+		$uid = (int) $compte->ID;
+		$ids = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT pm.post_id FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id"
+			. " WHERE p.post_type = %s AND ( ( pm.meta_key = '_na_relecture_journal' AND pm.meta_value LIKE %s ) OR pm.meta_key = %s )"
+			. ' ORDER BY pm.post_id ASC',
+			Notice_Archeomed_File::CPT, '%' . $wpdb->esc_like( 'demande_responsable' ) . '%', Notice_Archeomed_Demande::META_REPONSE ) );
+		$lignes = array();
+		foreach ( array_map( 'intval', (array) $ids ) as $id ) {
+			foreach ( self::messages_au_journal( $id ) as $n => $m ) {
+				if ( $m['par_id'] !== $uid ) {
+					continue;
+				}
+				$lignes[] = array(
+					'group_id'    => 'na_messages',
+					'group_label' => __( 'Messages écrits aux auteurs', 'notice-archeomed' ),
+					'item_id'     => 'na-message-ecrit-' . $id . '-' . (int) $n,
+					'data'        => array(
+						array( 'name' => __( 'Notice', 'notice-archeomed' ), 'value' => get_the_title( $id ) ),
+						array( 'name' => __( 'Message', 'notice-archeomed' ), 'value' => $m['message'] ),
+						array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => $m['le'] ),
+					),
+				);
+			}
+			foreach ( (array) get_post_meta( $id, Notice_Archeomed_Demande::META_REPONSE, false ) as $n => $r ) {
+				if ( ! is_array( $r ) || ! isset( $r['coordinateur_id'] ) || (int) $r['coordinateur_id'] !== $uid ) {
+					continue;
+				}
+				$lignes[] = array(
+					'group_id'    => 'na_messages',
+					'group_label' => __( 'Messages écrits aux auteurs', 'notice-archeomed' ),
+					'item_id'     => 'na-reponse-recue-' . $id . '-' . (int) $n,
+					'data'        => array(
+						array( 'name' => __( 'Notice', 'notice-archeomed' ), 'value' => get_the_title( $id ) ),
+						array( 'name' => __( 'Votre message', 'notice-archeomed' ), 'value' => isset( $r['message'] ) ? (string) $r['message'] : '' ),
+						array( 'name' => __( 'Réponse de', 'notice-archeomed' ), 'value' => isset( $r['par'] ) ? (string) $r['par'] : '' ),
+						array( 'name' => __( 'Réponse', 'notice-archeomed' ), 'value' => isset( $r['reponse'] ) ? (string) $r['reponse'] : '' ),
+						array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => isset( $r['le'] ) ? (string) $r['le'] : '' ),
+					),
+				);
+			}
 		}
 		return $lignes;
 	}
