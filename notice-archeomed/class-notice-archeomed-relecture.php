@@ -153,6 +153,13 @@ class Notice_Archeomed_Relecture {
 	 */
 	const META_DIRECTION = '_na_relecture_direction';
 
+	/**
+	 * Les deux emplacements d'un renvoi. La marque « renvoi validé » de
+	 * chacun se garde sous « _na_relecture_ » suivi de son nom :
+	 * { rubrique, par, par_id, le }.
+	 */
+	const CHAMPS_DE_RENVOI = array( 'renvoi_1', 'renvoi_2' );
+
 	public function __construct() {
 		add_action( 'init', array( __CLASS__, 'assurer_les_roles' ) );
 		add_shortcode( self::SHORTCODE, array( $this, 'afficher' ) );
@@ -559,6 +566,183 @@ class Notice_Archeomed_Relecture {
 		return $rendu;
 	}
 
+	// ── La marque « renvoi validé » ────────────────────────────────────────
+
+	/** La rubrique où renvoie un emplacement de la notice, ou une chaîne vide. */
+	public static function rubrique_du_renvoi( $id, $champ ) {
+		if ( ! in_array( $champ, self::CHAMPS_DE_RENVOI, true ) ) {
+			return '';
+		}
+		$d = get_post_meta( (int) $id, '_na_donnees', true );
+		return is_array( $d ) && isset( $d[ $champ ] ) && is_scalar( $d[ $champ ] ) ? Notice_Archeomed_Pactols::rubrique_actuelle( (string) $d[ $champ ] ) : '';
+	}
+
+	/** L'emplacement par lequel la notice renvoie vers cette rubrique, ou une chaîne vide. */
+	public static function champ_du_renvoi_vers( $id, $rubrique ) {
+		foreach ( self::CHAMPS_DE_RENVOI as $champ ) {
+			if ( '' !== $rubrique && self::rubrique_du_renvoi( $id, $champ ) === $rubrique ) {
+				return $champ;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * La marque « renvoi validé » d'un emplacement : { rubrique, par,
+	 * par_id, le }, ou null. Elle ne vaut que pour la rubrique où elle a été
+	 * posée : le renvoi retiré, ou porté vers une autre rubrique, elle ne se
+	 * lit plus, avant même que l'enregistrement qui l'a changé l'efface.
+	 */
+	public static function marque_du_renvoi( $id, $champ ) {
+		if ( ! in_array( $champ, self::CHAMPS_DE_RENVOI, true ) ) {
+			return null;
+		}
+		$marque   = get_post_meta( (int) $id, '_na_relecture_' . $champ, true );
+		$rubrique = self::rubrique_du_renvoi( $id, $champ );
+		if ( ! is_array( $marque ) || empty( $marque['le'] ) || '' === $rubrique || ! isset( $marque['rubrique'] ) || $rubrique !== (string) $marque['rubrique'] ) {
+			return null;
+		}
+		return array(
+			'rubrique' => $rubrique,
+			'par'      => isset( $marque['par'] ) ? (string) $marque['par'] : '',
+			'par_id'   => isset( $marque['par_id'] ) ? (int) $marque['par_id'] : 0,
+			'le'       => (string) $marque['le'],
+		);
+	}
+
+	/**
+	 * Pourquoi ce compte ne bouge pas la marque d'un renvoi, ou une chaîne
+	 * vide s'il le peut. Elle est au coordinateur de la rubrique où la
+	 * notice renvoie, et à la direction ; le coordinateur de la rubrique
+	 * principale la voit sans la poser. La notice validée, elle est figée
+	 * comme le reste. « En attente du responsable » ne l'arrête pas : le
+	 * renvoi se lit pendant que la notice attend.
+	 */
+	public static function pourquoi_le_renvoi_reste( $id, $champ, $compte = null ) {
+		$rubrique = self::rubrique_du_renvoi( $id, $champ );
+		if ( '' === $rubrique ) {
+			return 'cette notice n’a pas ce renvoi';
+		}
+		if ( 'validee' === self::etat_de( $id ) ) {
+			return 'validée par la direction : la marque du renvoi ne bouge plus';
+		}
+		if ( ! self::peut_tout( $compte ) && ! in_array( $rubrique, self::rubriques_de( $compte ), true ) ) {
+			return sprintf( 'seul le coordinateur de la %s valide ce renvoi', self::rubriques_courtes( array( $rubrique ) ) );
+		}
+		return '';
+	}
+
+	/**
+	 * Pose ou ôte la marque « renvoi validé » d'un emplacement. Rend
+	 * { issue, refus, marque }, comme la marque de la direction.
+	 *
+	 * Une simple marque : ni l'état de la notice ni le compte des relues
+	 * n'en dépendent. Deux coordinateurs du renvoi qui cochent ensemble :
+	 * la seconde pose trouve la marque et n'écrit rien.
+	 */
+	public static function valider_le_renvoi( $id, $champ, $valide, $utilisateur = null ) {
+		$id     = (int) $id;
+		$compte = self::compte( $utilisateur );
+		$champ  = (string) $champ;
+		$rendu  = array( 'issue' => 'refus', 'refus' => '', 'marque' => self::marque_du_renvoi( $id, $champ ) );
+		if ( $compte instanceof Notice_Archeomed_Regard ) {
+			$rendu['refus'] = 'vue comme un coordinateur, la relecture n’enregistre rien';
+			return $rendu;
+		}
+		if ( null === self::droit_sur( $id, $compte ) ) {
+			$rendu['refus'] = 'cette notice n’est pas de vos rubriques';
+			return $rendu;
+		}
+		$pourquoi = self::pourquoi_le_renvoi_reste( $id, $champ, $compte );
+		if ( '' !== $pourquoi ) {
+			$rendu['refus'] = $pourquoi;
+			return $rendu;
+		}
+		// Une marque d'une rubrique que le renvoi ne vise plus n'est plus
+		// qu'un reste : elle part d'abord, sans quoi la pose unique échouerait.
+		self::oublier_les_renvois_partis( $id, $compte );
+		$cle            = '_na_relecture_' . $champ;
+		$rubrique       = self::rubrique_du_renvoi( $id, $champ );
+		$rendu['issue'] = 'inchangee';
+		if ( $valide ) {
+			if ( null !== $rendu['marque'] ) {
+				return $rendu;
+			}
+			$marque = array( 'rubrique' => $rubrique, 'par' => (string) $compte->display_name, 'par_id' => (int) $compte->ID, 'le' => current_time( 'mysql' ) );
+			$pose   = add_post_meta( $id, $cle, wp_slash( $marque ), true );
+			wp_cache_delete( $id, 'post_meta' );
+			$rendu['marque'] = self::marque_du_renvoi( $id, $champ );
+			if ( ! $pose ) {
+				return $rendu;
+			}
+		} else {
+			if ( null === $rendu['marque'] ) {
+				return $rendu;
+			}
+			$otee = delete_post_meta( $id, $cle );
+			wp_cache_delete( $id, 'post_meta' );
+			$rendu['marque'] = self::marque_du_renvoi( $id, $champ );
+			if ( ! $otee ) {
+				return $rendu;
+			}
+		}
+		$etat = self::etat_de( $id );
+		self::noter_au_journal( $id, $compte, array( sprintf( $valide ? 'renvoi vers « %s » validé' : 'marque « renvoi validé » ôtée (renvoi vers « %s »)', $rubrique ) ),
+			$etat, $etat, '', 0, $valide ? 'renvoi_valide' : 'renvoi_valide_ote' );
+		$rendu['issue'] = 'faite';
+		return $rendu;
+	}
+
+	/**
+	 * Efface la marque d'un renvoi retiré, ou porté vers une autre
+	 * rubrique, et le note au journal. Appelée après chaque enregistrement
+	 * qui peut changer les renvois — relecture, correction du responsable —
+	 * et avant chaque pose ; la lecture, elle, ignore déjà une telle marque.
+	 * La suppression porte sur la valeur lue : une marque reposée entre-temps
+	 * pour la bonne rubrique n'est pas emportée.
+	 */
+	public static function oublier_les_renvois_partis( $id, $compte = 0 ) {
+		$id = (int) $id;
+		wp_cache_delete( $id, 'post_meta' );
+		foreach ( self::CHAMPS_DE_RENVOI as $champ ) {
+			$cle    = '_na_relecture_' . $champ;
+			$marque = get_post_meta( $id, $cle, true );
+			if ( '' === $marque || null !== self::marque_du_renvoi( $id, $champ ) ) {
+				continue;
+			}
+			if ( ! delete_post_meta( $id, $cle, wp_slash( $marque ) ) ) {
+				continue;
+			}
+			wp_cache_delete( $id, 'post_meta' );
+			$ancienne = is_array( $marque ) && isset( $marque['rubrique'] ) ? (string) $marque['rubrique'] : '';
+			$etat     = self::etat_de( $id );
+			self::noter_au_journal( $id, $compte, array( sprintf( 'marque « renvoi validé » effacée : le renvoi vers « %s » a été retiré ou changé de rubrique', $ancienne ) ),
+				$etat, $etat, '', 0, 'renvoi_valide_efface' );
+		}
+	}
+
+	/**
+	 * Les marques des renvois d'une notice, pour la réponse d'une coche :
+	 * par emplacement, { fait, par, le, pourquoi } — le pourquoi étant
+	 * celui du compte connecté.
+	 */
+	private static function etat_des_renvois( $id ) {
+		$renvois = array();
+		foreach ( self::CHAMPS_DE_RENVOI as $champ ) {
+			if ( '' === self::rubrique_du_renvoi( $id, $champ ) ) {
+				continue;
+			}
+			$marque            = self::marque_du_renvoi( $id, $champ );
+			$renvois[ $champ ] = array(
+				'fait'     => null !== $marque,
+				'par'      => null !== $marque ? $marque['par'] : '',
+				'le'       => null !== $marque ? Notice_Archeomed_File::date_lisible( $marque['le'], true ) : '',
+				'pourquoi' => self::pourquoi_le_renvoi_reste( $id, $champ ),
+			);
+		}
+		return $renvois;
+	}
+
 	/**
 	 * Le clic sur une coche, du sommaire ou du formulaire. La réponse dit
 	 * toujours l'état réel de la notice et de la marque, refus compris :
@@ -579,6 +763,9 @@ class Notice_Archeomed_Relecture {
 			$rendu = self::marquer_par_la_direction( $id, $valeur );
 		} elseif ( 'coordinateur' === $quoi ) {
 			$rendu = self::cocher_la_relecture( $id, $valeur );
+		} elseif ( 'renvoi' === $quoi ) {
+			$champ = isset( $_POST['champ'] ) && is_string( $_POST['champ'] ) ? sanitize_key( wp_unslash( $_POST['champ'] ) ) : '';
+			$rendu = self::valider_le_renvoi( $id, $champ, $valeur );
 		} else {
 			$rendu = array( 'issue' => 'refus', 'refus' => 'coche inconnue' );
 		}
@@ -610,6 +797,7 @@ class Notice_Archeomed_Relecture {
 			'coordinateur' => self::coche_faite( $etat ),
 			'verrouillee'  => '' !== self::pourquoi_la_coche_reste( $etat ),
 			'pourquoi'     => self::pourquoi_la_coche_reste( $etat ),
+			'renvois'      => (object) self::etat_des_renvois( $id ),
 			'message'      => (string) $message,
 		);
 		if ( 'tout' === $droit['sorte'] ) {
@@ -963,6 +1151,9 @@ class Notice_Archeomed_Relecture {
 		// ── Le Word de relecture attend sDrive, hors de cette requête. Rien
 		// de ce qui suit ne peut défaire ce qui vient d'être enregistré. ──
 		if ( 'enregistree' === $rendu['issue'] ) {
+			// Un renvoi retiré ou porté ailleurs perd sa marque, au journal
+			// après la ligne de l'enregistrement qui l'a changé.
+			self::oublier_les_renvois_partis( $id, $compte );
 			try {
 				self::inscrire_au_depot( $id, (int) $rendu['version'] );
 				// Le Word net de la version, que le rangement dépose à côté.
@@ -2048,10 +2239,16 @@ class Notice_Archeomed_Relecture {
 				continue;
 			}
 			if ( '' !== $titre ) {
-				echo '<h2 class="na-rel-renvois">' . esc_html( $titre ) . '</h2>';
+				$valides = 0;
+				foreach ( (array) $sommaire[ $bloc ] as $entree ) {
+					$valides += null !== self::marque_du_renvoi( $entree['id'], self::champ_du_renvoi_vers( $entree['id'], $rubrique ) ) ? 1 : 0;
+				}
+				echo '<h2 class="na-rel-renvois">' . esc_html( $titre ) . ' <span class="na-rel-compte" data-compte="renvois">'
+					. esc_html( self::dire_les_renvois_valides( $valides, count( (array) $sommaire[ $bloc ] ) ) ) . '</span></h2>';
 			}
-			// Les renvois se lisent sans se cocher : ils sont la rubrique d'un autre.
-			$this->lister_les_notices( $rubrique, $sommaire[ $bloc ], $ouverte, $famille, 'notices' === $bloc ? 'coordinateur' : '' );
+			// Les renvois ne se corrigent pas ici — ils sont la rubrique d'un
+			// autre —, mais leur coche dit que le coordinateur les a lus.
+			$this->lister_les_notices( $rubrique, $sommaire[ $bloc ], $ouverte, $famille, 'notices' === $bloc ? 'coordinateur' : 'renvoi' );
 		}
 		echo '</nav>';
 	}
@@ -2128,7 +2325,7 @@ class Notice_Archeomed_Relecture {
 			var nav = document.querySelector('.na-rel-sommaire');
 			var avancee = document.querySelector('.na-rel-avancee');
 			var quoi = avancee ? avancee.getAttribute('data-quoi') : '';
-			var LIBELLES = { coordinateur: 'Relue par le coordinateur', direction: 'Relue par la direction' };
+			var LIBELLES = { coordinateur: 'Relue par le coordinateur', direction: 'Relue par la direction', renvoi: 'Renvoi validé' };
 
 			function chaque(selecteur, faire, dans) {
 				Array.prototype.forEach.call((dans || document).querySelectorAll(selecteur), faire);
@@ -2181,9 +2378,14 @@ class Notice_Archeomed_Relecture {
 			// ── Les comptes de l'en-tête, refaits sur les lignes du sommaire ──
 			function recompter() {
 				if (!avancee || !nav) { return; }
-				var lignes = nav.querySelectorAll('li[data-fait]');
+				var renvois = nav.querySelector('[data-compte="renvois"]');
+				if (renvois) {
+					var n = nav.querySelectorAll('li[data-renvoi][data-fait="1"]').length;
+					renvois.textContent = n + (n > 1 ? ' renvois validés' : ' renvoi validé') + ' sur ' + nav.querySelectorAll('li[data-renvoi]').length;
+				}
+				var lignes = nav.querySelectorAll('li[data-fait]:not([data-renvoi])');
 				var total = lignes.length;
-				var faites = nav.querySelectorAll('li[data-fait="1"]').length;
+				var faites = nav.querySelectorAll('li[data-fait="1"]:not([data-renvoi])').length;
 				if (total < 1) { return; }
 				var compte = avancee.querySelector('.na-rel-avancee-compte');
 				if (compte) {
@@ -2227,6 +2429,9 @@ class Notice_Archeomed_Relecture {
 						poser(bouton, !!d.coordinateur, d.verrouillee ? d.pourquoi : '');
 					} else if ('direction' === q && 'boolean' === typeof d.direction) {
 						poser(bouton, d.direction, '');
+					} else if ('renvoi' === q && d.renvois && d.renvois[bouton.getAttribute('data-champ')]) {
+						var r = d.renvois[bouton.getAttribute('data-champ')];
+						poser(bouton, !!r.fait, r.pourquoi);
 					}
 				});
 				chaque('[data-etat-de="' + n + '"]', function (badge) {
@@ -2234,7 +2439,10 @@ class Notice_Archeomed_Relecture {
 					badge.className = 'na-rel-etat na-rel-etat--' + d.etat;
 				});
 				chaque('li[data-notice="' + n + '"]', function (li) {
-					if (li.hasAttribute('data-coordinateur')) {
+					if (li.hasAttribute('data-renvoi')) {
+						var r = d.renvois ? d.renvois[li.getAttribute('data-renvoi')] : null;
+						if (r) { li.setAttribute('data-fait', r.fait ? '1' : '0'); }
+					} else if (li.hasAttribute('data-coordinateur')) {
 						li.setAttribute('data-coordinateur', d.coordinateur ? '1' : '0');
 						if ('boolean' === typeof d.direction) { li.setAttribute('data-fait', d.direction ? '1' : '0'); }
 					} else {
@@ -2243,6 +2451,20 @@ class Notice_Archeomed_Relecture {
 				});
 				chaque('[data-marque-de="' + n + '"]', function (par) {
 					par.textContent = d.direction ? 'par ' + d.par + ', le ' + d.le : '';
+				});
+				Object.keys(d.renvois || {}).forEach(function (champ) {
+					var r = d.renvois[champ];
+					chaque('[data-renvoi-par="' + n + '-' + champ + '"]', function (par) {
+						par.textContent = r.fait ? 'par ' + r.par + ', le ' + r.le : '';
+					});
+					chaque('[data-etiquette-de="' + n + '"][data-champ="' + champ + '"]', function (etiquette) {
+						etiquette.classList.toggle('na-rel-etiquette-renvoi--fait', !!r.fait);
+						var dit = etiquette.querySelector('.na-rel-etiquette-dit');
+						if (dit) {
+							dit.firstChild.textContent = r.fait ? ' ✓' : '';
+							dit.lastChild.textContent = r.fait ? ' : validé' : ' : à valider';
+						}
+					});
 				});
 				// La marque posée, les commentaires sont lus : la bulle s'efface.
 				if (true === d.direction) {
@@ -2267,9 +2489,10 @@ class Notice_Archeomed_Relecture {
 				if ('true' === bouton.getAttribute('aria-busy')) { return; }
 				var notice = bouton.getAttribute('data-notice');
 				var q = bouton.getAttribute('data-quoi');
+				var champ = bouton.getAttribute('data-champ') || '';
 				var voulu = 'true' !== bouton.getAttribute('aria-pressed');
 				var freres = [];
-				chaque('.na-rel-coche[data-notice="' + notice + '"][data-quoi="' + q + '"]', function (b) {
+				chaque('.na-rel-coche[data-notice="' + notice + '"][data-quoi="' + q + '"]' + (champ ? '[data-champ="' + champ + '"]' : ''), function (b) {
 					freres.push({ bouton: b, pressee: b.getAttribute('aria-pressed'), titre: b.title });
 					b.setAttribute('aria-pressed', voulu ? 'true' : 'false');
 					b.setAttribute('aria-busy', 'true');
@@ -2288,6 +2511,7 @@ class Notice_Archeomed_Relecture {
 				corps.append('action', 'na_relecture_coche');
 				corps.append('notice', notice);
 				corps.append('quoi', q);
+				if (champ) { corps.append('champ', champ); }
 				corps.append('valeur', voulu ? '1' : '0');
 				corps.append('_ajax_nonce', R.jeton);
 				fetch(R.ajax, { method: 'POST', credentials: 'same-origin', body: corps })
@@ -2300,6 +2524,9 @@ class Notice_Archeomed_Relecture {
 							dire(region, 'Non enregistré : ' + (d && d.message ? d.message : 'le serveur n’a pas répondu') + '.', true);
 						} else if ('direction' === q) {
 							dire(region, d.direction ? 'Relue par la direction : enregistré.' : 'Marque de la direction ôtée.', false);
+						} else if ('renvoi' === q) {
+							var fait = d.renvois && d.renvois[champ] && d.renvois[champ].fait;
+							dire(region, fait ? 'Renvoi validé : enregistré.' : 'Marque « renvoi validé » ôtée.', false);
 						} else {
 							dire(region, d.coordinateur ? 'Relue : enregistré.' : 'Décochée : la notice revient « À relire ».', false);
 						}
@@ -2368,6 +2595,34 @@ class Notice_Archeomed_Relecture {
 		echo '</nav>';
 	}
 
+	/** « 2 renvois validés sur 3 », en tête des renvois d'une rubrique. */
+	private static function dire_les_renvois_valides( $valides, $total ) {
+		return sprintf( (int) $valides > 1 ? '%1$d renvois validés sur %2$d' : '%1$d renvoi validé sur %2$d', (int) $valides, (int) $total );
+	}
+
+	/**
+	 * Les renvois d'une notice, en petites étiquettes sur sa ligne du
+	 * sommaire de la direction : la rubrique visée, cochée quand son
+	 * coordinateur a validé le renvoi.
+	 */
+	private static function etiquettes_des_renvois( $id ) {
+		$html = '';
+		foreach ( self::CHAMPS_DE_RENVOI as $champ ) {
+			$rubrique = self::rubrique_du_renvoi( $id, $champ );
+			if ( '' === $rubrique ) {
+				continue;
+			}
+			$fait    = null !== self::marque_du_renvoi( $id, $champ );
+			$numero  = (string) preg_replace( '/^([IVX]+)\..*$/u', '$1', $rubrique );
+			$html   .= ' <span class="na-rel-etiquette-renvoi' . ( $fait ? ' na-rel-etiquette-renvoi--fait' : '' ) . '" data-etiquette-de="' . (int) $id . '" data-champ="' . esc_attr( $champ ) . '"'
+				. ' title="' . esc_attr( sprintf( $fait ? 'Renvoi vers « %s » validé' : 'Renvoi vers « %s » pas encore validé', $rubrique ) ) . '">'
+				. '<span aria-hidden="true">→ ' . esc_html( $numero ) . '</span>'
+				. '<span class="na-rel-sr">' . esc_html( sprintf( 'Renvoi vers la rubrique %s', $numero ) ) . '</span>'
+				. '<span class="na-rel-etiquette-dit"><span aria-hidden="true">' . ( $fait ? ' ✓' : '' ) . '</span><span class="na-rel-sr">' . esc_html( $fait ? ' : validé' : ' : à valider' ) . '</span></span></span>';
+		}
+		return $html;
+	}
+
 	/** « 3 lues par la direction », pour le volet d'une rubrique. */
 	private static function dire_les_marquees( $nombre ) {
 		return sprintf( (int) $nombre > 1 ? '%d lues par la direction' : '%d lue par la direction', (int) $nombre );
@@ -2416,7 +2671,8 @@ class Notice_Archeomed_Relecture {
 	 *
 	 * Les coches se rangent en colonne au bout de chaque ligne : celle du
 	 * coordinateur pour lui, et pour la direction le témoin du coordinateur
-	 * suivi de sa propre marque. Aucune sur les renvois.
+	 * suivi de sa propre marque. Sur un renvoi, la coche « renvoi validé »,
+	 * à part du compte des relues : la ligne porte « data-renvoi ».
 	 */
 	private function lister_les_notices( $rubrique, $entrees, $ouverte, &$famille, $coches = '' ) {
 		$liste = false;
@@ -2450,9 +2706,16 @@ class Notice_Archeomed_Relecture {
 				$ligne    = '<span class="na-rel-coches-ligne">' . self::temoin_du_coordinateur( $etat )
 					. self::bouton_de_coche( $id, 'direction', $fait, '', 'sommaire', $entree['titre'] ) . '</span>';
 				$bulle    = self::commentaire_en_attente( $id ) ? ' ' . self::bulle( true ) : '';
+				$bulle   .= self::etiquettes_des_renvois( $id );
+			} elseif ( 'renvoi' === $coches ) {
+				$champ    = self::champ_du_renvoi_vers( $id, $rubrique );
+				$classe[] = 'na-rel-avec-coche';
+				$fait     = null !== self::marque_du_renvoi( $id, $champ );
+				$ligne    = '<span class="na-rel-coches-ligne">' . self::bouton_de_coche( $id, 'renvoi', $fait, self::pourquoi_le_renvoi_reste( $id, $champ, $this->vu_par() ), 'sommaire', $entree['titre'], $champ ) . '</span>';
 			}
 			echo '<li' . ( ! empty( $classe ) ? ' class="' . esc_attr( implode( ' ', $classe ) ) . '"' : '' )
-				. ( '' !== $coches ? ' data-notice="' . $id . '" data-fait="' . ( $fait ? '1' : '0' ) . '"' . ( 'direction' === $coches ? ' data-coordinateur="' . ( self::coche_faite( $etat ) ? '1' : '0' ) . '"' : '' ) : '' ) . '>'
+				. ( '' !== $coches ? ' data-notice="' . $id . '" data-fait="' . ( $fait ? '1' : '0' ) . '"' . ( 'direction' === $coches ? ' data-coordinateur="' . ( self::coche_faite( $etat ) ? '1' : '0' ) . '"' : '' ) : '' )
+				. ( 'renvoi' === $coches ? ' data-renvoi="' . esc_attr( $champ ) . '"' : '' ) . '>'
 				. '<a href="' . esc_url( self::url( $rubrique, $id ) ) . '"' . ( $id === (int) $ouverte ? ' aria-current="true"' : '' ) . '>'
 				. esc_html( $entree['titre'] ) . '</a>'
 				. ' <span class="na-rel-etat na-rel-etat--' . esc_attr( $etat ) . '" data-etat-de="' . $id . '">' . esc_html( self::ETATS[ $etat ] ) . '</span>'
@@ -2477,18 +2740,20 @@ class Notice_Archeomed_Relecture {
 	 * sommaire, le libellé et le titre de la notice ne sont dits qu'aux
 	 * lecteurs d'écran ; dans le formulaire, le libellé se voit.
 	 */
-	private static function bouton_de_coche( $id, $quoi, $pressee, $pourquoi, $lieu, $titre = '' ) {
+	private static function bouton_de_coche( $id, $quoi, $pressee, $pourquoi, $lieu, $titre = '', $champ = '' ) {
 		$id      = (int) $id;
-		$libelle = 'direction' === $quoi ? 'Relue par la direction' : 'Relue par le coordinateur';
-		$cible   = 'na-rel-pourquoi-' . $lieu . '-' . $quoi . '-' . $id;
+		$libelle = 'direction' === $quoi ? 'Relue par la direction' : ( 'renvoi' === $quoi ? 'Renvoi validé' : 'Relue par le coordinateur' );
+		$cible   = 'na-rel-pourquoi-' . $lieu . '-' . $quoi . ( '' !== $champ ? '-' . $champ : '' ) . '-' . $id;
+		// Dans la notice ouverte, deux renvois se distinguent par leur rubrique.
+		$vers    = 'renvoi' === $quoi && 'notice' === $lieu ? (string) preg_replace( '/^([IVX]+)\..*$/u', '$1', self::rubrique_du_renvoi( $id, $champ ) ) : '';
 		$cache   = 'sommaire' === $lieu ? ' na-rel-sr' : '';
 		$survol  = '' !== $pourquoi ? $pourquoi : ( $pressee ? 'cliquer pour décocher' : 'cliquer pour cocher' );
 		return '<button type="button" class="na-rel-coche na-rel-coche--' . esc_attr( $quoi ) . ( '' !== $pourquoi ? ' na-rel-coche--verrouillee' : '' ) . '"'
-			. ' data-notice="' . $id . '" data-quoi="' . esc_attr( $quoi ) . '" aria-pressed="' . ( $pressee ? 'true' : 'false' ) . '"'
+			. ' data-notice="' . $id . '" data-quoi="' . esc_attr( $quoi ) . '"' . ( '' !== $champ ? ' data-champ="' . esc_attr( $champ ) . '"' : '' ) . ' aria-pressed="' . ( $pressee ? 'true' : 'false' ) . '"'
 			. ( '' !== $pourquoi ? ' aria-disabled="true"' : '' )
 			. ' aria-describedby="' . esc_attr( $cible ) . '" title="' . esc_attr( $libelle . ' — ' . $survol ) . '">'
 			. '<span class="na-rel-coche-case" aria-hidden="true"></span>'
-			. '<span class="na-rel-coche-texte' . $cache . '">' . esc_html( $libelle )
+			. '<span class="na-rel-coche-texte' . $cache . '">' . esc_html( $libelle . ( '' !== $vers ? ' (rubrique ' . $vers . ')' : '' ) )
 			. ( '' !== $titre ? '<span class="na-rel-sr"> : ' . esc_html( $titre ) . '</span>' : '' ) . '</span></button>'
 			. '<span class="na-rel-coche-pourquoi' . $cache . '" id="' . esc_attr( $cible ) . '">' . esc_html( '' !== $pourquoi ? ucfirst( $pourquoi ) . '.' : '' ) . '</span>';
 	}
@@ -2524,21 +2789,35 @@ class Notice_Archeomed_Relecture {
 	 * coordinateur d'un renvoi.
 	 */
 	private static function afficher_les_coches( $id, $droit ) {
-		$etat = self::etat_de( $id );
+		$etat   = self::etat_de( $id );
+		$coches = '';
 		if ( 'principale' === $droit['sorte'] ) {
-			echo '<div class="na-rel-coches">'
-				. self::bouton_de_coche( $id, 'coordinateur', self::coche_faite( $etat ), self::pourquoi_la_coche_reste( $etat ), 'notice' )
-				. '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p></div>';
+			$coches = self::bouton_de_coche( $id, 'coordinateur', self::coche_faite( $etat ), self::pourquoi_la_coche_reste( $etat ), 'notice' );
 		} elseif ( 'tout' === $droit['sorte'] ) {
 			$marque = self::marque_de_la_direction( $id );
-			echo '<div class="na-rel-coches">'
-				. '<p class="na-rel-coches-temoin">' . self::temoin_du_coordinateur( $etat, false ) . ' '
+			$coches = '<p class="na-rel-coches-temoin">' . self::temoin_du_coordinateur( $etat, false ) . ' '
 				. esc_html( self::coche_faite( $etat ) ? 'Relue par le coordinateur' : 'Pas encore relue par le coordinateur' ) . '</p>'
 				. self::bouton_de_coche( $id, 'direction', null !== $marque, '', 'notice' )
 				. '<span class="na-rel-coches-par" data-marque-de="' . (int) $id . '">'
-				. esc_html( null !== $marque ? sprintf( 'par %1$s, le %2$s', $marque['par'], Notice_Archeomed_File::date_lisible( $marque['le'], true ) ) : '' ) . '</span>'
-				. '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p></div>';
+				. esc_html( null !== $marque ? sprintf( 'par %1$s, le %2$s', $marque['par'], Notice_Archeomed_File::date_lisible( $marque['le'], true ) ) : '' ) . '</span>';
 		}
+		// La coche de chaque renvoi : active pour le coordinateur de la
+		// rubrique visée et pour la direction, visible des autres sans
+		// qu'ils la bougent — le bouton dit pourquoi.
+		foreach ( self::CHAMPS_DE_RENVOI as $champ ) {
+			if ( '' === self::rubrique_du_renvoi( $id, $champ ) ) {
+				continue;
+			}
+			$marque  = self::marque_du_renvoi( $id, $champ );
+			$coches .= '<p class="na-rel-coches-renvoi">'
+				. self::bouton_de_coche( $id, 'renvoi', null !== $marque, self::pourquoi_le_renvoi_reste( $id, $champ, self::vue() ), 'notice', '', $champ )
+				. ' <span class="na-rel-coches-par" data-renvoi-par="' . (int) $id . '-' . esc_attr( $champ ) . '">'
+				. esc_html( null !== $marque ? sprintf( 'par %1$s, le %2$s', $marque['par'], Notice_Archeomed_File::date_lisible( $marque['le'], true ) ) : '' ) . '</span></p>';
+		}
+		if ( '' === $coches ) {
+			return;
+		}
+		echo '<div class="na-rel-coches">' . $coches . '<p class="na-rel-coches-dit" role="status" aria-live="polite"></p></div>';
 	}
 
 	/**
@@ -3116,6 +3395,9 @@ class Notice_Archeomed_Relecture {
 			. '.na-rel-demande>summary{cursor:pointer;font-weight:600}'
 			. '.na-rel-demande fieldset{border:0;margin:.6em 0;padding:0}.na-rel-demande legend{font-weight:600;padding:0}'
 			. '.na-rel-demande .na-rel-sous-titre{margin:0 0 .4em;font-size:1em}'
+			. '.na-rel-coches-renvoi{margin:.3em 0}'
+			. '.na-rel-etiquette-renvoi{display:inline-block;margin-left:.3em;padding:0 .35em;border:1px dashed #8c8f94;border-radius:3px;font-size:.8em;line-height:1.5;color:#50575e;white-space:nowrap}'
+			. '.na-rel-etiquette-renvoi--fait{border-style:solid;border-color:#007017;color:#007017}'
 			. '.na-rel-demande .na-rel-citation{margin:.4em 0;padding:.4em .8em;border-left:3px solid #c3c4c7;white-space:pre-line}'
 			. '.na-rel-etat--validee{background:#007017;border-color:#007017;color:#fff}'
 			. '.na-rel-verrou{font-size:.85em;color:#b32d2e}.na-rel-note{font-size:.9em;color:#50575e}'
