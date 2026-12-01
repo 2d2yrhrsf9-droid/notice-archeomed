@@ -3033,7 +3033,14 @@ class Notice_Archeomed_Relecture {
 			. '.na-rel-sommaire{flex:0 0 300px;max-width:300px;position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto;background:#fff;border:1px solid #c3c4c7;padding:10px 14px}'
 			. '.na-rel .na-rel-sommaire h2{font-size:1em;margin:.4em 0}.na-rel .na-rel-sommaire h3{font-size:.92em;margin:1em 0 .3em}'
 			. '.na-rel .na-rel-sommaire ol{margin:0 0 0 1.4em;padding:0}.na-rel .na-rel-sommaire li{margin:0 0 .5em}'
-			. '.na-rel-sommaire .na-rel-ouverte a{font-weight:700}'
+			// Un sommaire, non une page de liens : les titres en encre, la
+			// couleur et le trait seulement au survol ou au clavier, et la
+			// notice ouverte sur un fond clair. Le visité aussi, que les
+			// thèmes teintent souvent de violet.
+			. '.na-rel .na-rel-sommaire li a,.na-rel .na-rel-sommaire li a:visited{color:#1d2327;text-decoration:none;box-shadow:none}'
+			. '.na-rel .na-rel-sommaire li a:hover,.na-rel .na-rel-sommaire li a:focus{color:#2271b1;text-decoration:underline;text-underline-offset:2px}'
+			. '.na-rel .na-rel-sommaire li.na-rel-ouverte{background:#f0f6fc;border-radius:3px;box-shadow:0 0 0 4px #f0f6fc}'
+			. '.na-rel .na-rel-sommaire li.na-rel-ouverte a{font-weight:700}'
 			. '.na-rel-rubrique{border-top:1px solid #dcdcde;padding:.3em 0}'
 			. '.na-rel .na-rel-rubrique>summary{display:list-item;cursor:pointer;font-weight:700;font-size:.95em;padding:.2em 0}'
 			. '.na-rel-compte{display:block;font-weight:400;font-size:.85em;color:#50575e}'
