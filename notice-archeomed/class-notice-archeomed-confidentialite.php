@@ -111,6 +111,17 @@ class Notice_Archeomed_Confidentialite {
 				),
 			);
 		}
+		// Ce que la coordination a écrit aux auteurs d'une notice, et ce
+		// qu'ils ont répondu : une fois par notice, quel que soit le rôle
+		// sous lequel l'adresse y figure.
+		$vues = array();
+		foreach ( $trouvees as $t ) {
+			if ( isset( $vues[ $t['id'] ] ) ) {
+				continue;
+			}
+			$vues[ $t['id'] ] = true;
+			$export = array_merge( $export, $this->echanges_de( (int) $t['id'] ) );
+		}
 		// La ligne que l'annuaire garde des notices purgées ou supprimées : elle
 		// porte encore l'adresse, le nom et l'institution. Une fois, à la
 		// première page.
@@ -138,8 +149,50 @@ class Notice_Archeomed_Confidentialite {
 	}
 
 	/**
+	 * Les échanges d'une notice avec la coordination : la demande ouverte,
+	 * puis chaque correction faite à la demande d'un coordinateur, avec son
+	 * message et la réponse.
+	 */
+	private function echanges_de( $id ) {
+		$lignes  = array();
+		$demande = Notice_Archeomed_Demande::demande_de( $id );
+		if ( null !== $demande ) {
+			$lignes[] = array(
+				'group_id'    => 'na_echanges',
+				'group_label' => __( 'Échanges avec la coordination', 'notice-archeomed' ),
+				'item_id'     => 'na-demande-' . $id,
+				'data'        => array(
+					array( 'name' => __( 'Notice', 'notice-archeomed' ), 'value' => get_the_title( $id ) ),
+					array( 'name' => __( 'Message de la coordination', 'notice-archeomed' ), 'value' => (string) $demande['message'] ),
+					array( 'name' => __( 'Écrit à', 'notice-archeomed' ), 'value' => (string) $demande['nom'] ),
+					array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => (string) $demande['le'] ),
+				),
+			);
+		}
+		foreach ( (array) get_post_meta( $id, Notice_Archeomed_Demande::META_REPONSE, false ) as $n => $r ) {
+			if ( ! is_array( $r ) ) {
+				continue;
+			}
+			$lignes[] = array(
+				'group_id'    => 'na_echanges',
+				'group_label' => __( 'Échanges avec la coordination', 'notice-archeomed' ),
+				'item_id'     => 'na-reponse-' . $id . '-' . (int) $n,
+				'data'        => array(
+					array( 'name' => __( 'Notice', 'notice-archeomed' ), 'value' => get_the_title( $id ) ),
+					array( 'name' => __( 'Message de la coordination', 'notice-archeomed' ), 'value' => isset( $r['message'] ) ? (string) $r['message'] : '' ),
+					array( 'name' => __( 'Corrigée par', 'notice-archeomed' ), 'value' => isset( $r['par'] ) ? (string) $r['par'] : '' ),
+					array( 'name' => __( 'Réponse', 'notice-archeomed' ), 'value' => isset( $r['reponse'] ) ? (string) $r['reponse'] : '' ),
+					array( 'name' => __( 'Le', 'notice-archeomed' ), 'value' => isset( $r['le'] ) ? (string) $r['le'] : '' ),
+				),
+			);
+		}
+		return $lignes;
+	}
+
+	/**
 	 * Aucune notice n'est effacée par l'outil de WordPress : on le dit, avec
-	 * ce qu'il reste à faire à la rédaction.
+	 * ce qu'il reste à faire à la rédaction. Les échanges avec la
+	 * coordination font partie de la notice, et restent avec elle.
 	 */
 	public function effacer( $courriel, $page = 1 ) {
 		list( $trouvees, $fini ) = $this->notices_de( $courriel, $page );
@@ -153,8 +206,8 @@ class Notice_Archeomed_Confidentialite {
 		if ( ! empty( $trouvees ) ) {
 			$messages[] = sprintf(
 				/* translators: %d : nombre de notices */
-				_n( '%d notice porte cette adresse. Les notices sont des archives éditoriales : elles ne sont pas effacées par cet outil. La rédaction décide de leur anonymisation ou de leur suppression, depuis la liste des notices. Une notice supprimée laisse ses auteurs dans l’annuaire : l’adresse s’en ôte ensuite par « Retirer », puis « Supprimer définitivement ».',
-					'%d notices portent cette adresse. Les notices sont des archives éditoriales : elles ne sont pas effacées par cet outil. La rédaction décide de leur anonymisation ou de leur suppression, depuis la liste des notices. Une notice supprimée laisse ses auteurs dans l’annuaire : l’adresse s’en ôte ensuite par « Retirer », puis « Supprimer définitivement ».',
+				_n( '%d notice porte cette adresse. Les notices sont des archives éditoriales : elles ne sont pas effacées par cet outil. La rédaction décide de leur anonymisation ou de leur suppression, depuis la liste des notices. Une notice supprimée laisse ses auteurs dans l’annuaire : l’adresse s’en ôte ensuite par « Retirer », puis « Supprimer définitivement ». Les messages de la coordination et les réponses des auteurs sont gardés avec la notice.',
+					'%d notices portent cette adresse. Les notices sont des archives éditoriales : elles ne sont pas effacées par cet outil. La rédaction décide de leur anonymisation ou de leur suppression, depuis la liste des notices. Une notice supprimée laisse ses auteurs dans l’annuaire : l’adresse s’en ôte ensuite par « Retirer », puis « Supprimer définitivement ». Les messages de la coordination et les réponses des auteurs sont gardés avec les notices.',
 					count( $trouvees ), 'notice-archeomed' ),
 				count( $trouvees ) );
 		}

@@ -33,6 +33,7 @@ foreach ( array(
 	'notice_archeomed_candidats',
 	'notice_archeomed_relecture',
 	'na_relecture_verrou_depot',
+	'na_relecture_verrou_courriels',
 	'na_etat_des_donnees',
 	'na_essais_de_poids',
 	'na_derniers_refus',
@@ -53,6 +54,14 @@ foreach ( array(
 foreach ( array( '_na_lien_relecture', '_na_lien_relecture_cree', '_na_lien_relecture_suivi' ) as $cle ) {
 	delete_metadata( 'user', 0, $cle, '', true );
 }
+
+// Les demandes au responsable d'opération : l'empreinte du lien qu'il a
+// reçu, et les courriels qui attendaient de partir. Le message, les
+// réponses et l'état restent avec la notice, comme son journal.
+foreach ( array( '_na_relecture_demande_empreinte', '_na_relecture_courriel' ) as $cle ) {
+	delete_metadata( 'post', 0, $cle, '', true );
+}
+wp_clear_scheduled_hook( 'na_courriels_de_relecture' );
 
 // Les rôles de la relecture — l'ancien de la rédaction aussi, s'il restait —
 // et la capacité donnée à l'administrateur : un rôle sans extension

@@ -669,6 +669,12 @@ class Notice_Archeomed_File {
 		if ( 'validee' === Notice_Archeomed_Relecture::etat_de( $id ) ) {
 			wp_die( esc_html__( 'Cette notice est validée par la direction : elle ne se corrige plus. Rouvrez-la dans la relecture.', 'notice-archeomed' ) );
 		}
+		// Le responsable d'opération la corrige en ce moment, par le lien
+		// qu'un coordinateur lui a envoyé : deux corrections en même temps,
+		// l'une des deux serait perdue au conflit.
+		if ( 'demande' === Notice_Archeomed_Relecture::etat_de( $id ) ) {
+			wp_die( esc_html__( 'Cette notice attend la correction du responsable d’opération : elle ne se corrige pas tant que la demande est ouverte. Annulez-la dans la relecture.', 'notice-archeomed' ) );
+		}
 		$plugin = $this->plugin();
 		if ( null === $plugin || ! $this->a_un_document( $id ) ) {
 			wp_die( esc_html__( 'Cette notice ne garde pas sa saisie : elle ne peut pas se rouvrir dans le formulaire.', 'notice-archeomed' ) );

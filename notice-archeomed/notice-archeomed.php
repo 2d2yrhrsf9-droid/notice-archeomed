@@ -38,11 +38,13 @@ require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-candidats.php
 require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-documentation.php';
 require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-confidentialite.php';
 require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-relecture.php';
+require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-demande.php';
 require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-stockage.php';
 require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-annuaire.php';
 require_once plugin_dir_path( __FILE__ ) . 'class-notice-archeomed-geocodage.php';
 
 new Notice_Archeomed_Relecture();
+new Notice_Archeomed_Demande();
 new Notice_Archeomed_Settings();
 new Notice_Archeomed_Accessibilite();
 new Notice_Archeomed_Candidats();
@@ -1906,7 +1908,7 @@ class Notice_Archeomed_Pactols {
 			'coauteur_prenom', 'coauteur_nom', 'coauteur_email', 'coauteur_inst',
 			'departement', 'lieu_dit', 'lieu_dit_forme', 'annee',
 			'num_autorisation', 'id_patriarche', 'rapport_lien', 'donnees_lien', 'originaux_lien', 'originaux_jusqua', 'commentaires',
-			'texte_notice', 'pactols_periods', 'pactols_subjects', 'pactols_places',
+			'texte_notice', 'pactols_periods', 'pactols_subjects', 'pactols_places', 'reponse_au_coordinateur',
 		);
 		foreach ( $simples as $champ ) {
 			if ( ! isset( $_POST[ $champ ] ) || ! is_string( $_POST[ $champ ] ) ) {
@@ -2104,7 +2106,7 @@ class Notice_Archeomed_Pactols {
 		// Le lien vit encore, mais la campagne est close : il ne faut pas le
 		// dire expiré, l'auteur en redemanderait un.
 		$garde = get_transient( 'na_reprise_' . $jeton );
-		if ( is_array( $garde ) && ! empty( $garde['corrige_id'] ) && empty( $garde['par_la_redaction'] )
+		if ( is_array( $garde ) && ! empty( $garde['corrige_id'] ) && empty( $garde['par_la_redaction'] ) && empty( $garde['demande'] )
 			&& Notice_Archeomed_Relecture::campagne_close() ) {
 			$etat['etat'] = 'close';
 			return $etat;
@@ -2156,7 +2158,7 @@ class Notice_Archeomed_Pactols {
 		}
 		return remove_query_arg(
 			array( 'notice_envoyee', 'notice_erreur', 'notice_champ', 'notice_champs',
-				'notice_ref', 'notice_reprise', 'notice_corrigee', 'notice_sans_fichiers' ),
+				'notice_ref', 'notice_reprise', 'notice_corrigee', 'notice_sans_fichiers', 'notice_demande' ),
 			$referer );
 	}
 
@@ -2263,6 +2265,34 @@ class Notice_Archeomed_Pactols {
 	}
 
 	/**
+	 * Le lien qu'un coordinateur envoie au responsable d'opération pour
+	 * qu'il corrige sa notice, même la campagne close. La réserve porte
+	 * l'empreinte de la demande : c'est elle, non la durée de la réserve,
+	 * qui dit si le lien vaut encore. Annulée, échue ou servie, la demande
+	 * n'a plus cette empreinte, et le lien ne rouvre rien.
+	 */
+	public function lien_de_la_demande( $id, $jeton, $empreinte ) {
+		$page = $this->page_du_formulaire();
+		if ( '' === $page ) {
+			return '';
+		}
+		set_transient( 'na_reprise_' . $jeton, array(
+			'corrige_id'       => (int) $id,
+			'vivant'           => true,
+			'par_la_redaction' => 0,
+			'demande'          => (string) $empreinte,
+		), MONTH_IN_SECONDS );
+		return add_query_arg( 'notice_reprise', $jeton, $page );
+	}
+
+	/** « BENEUVRE, DUESME (Côte-d'Or) » : le lieu d'une notice, en tête d'un objet de courriel. */
+	public function lieu_en_capitales( $d ) {
+		$d = is_array( $d ) ? $d : array();
+		return mb_strtoupper( $this->lieux_en_ligne( $d ), 'UTF-8' )
+			. ' (' . $this->sans_parentheses( isset( $d['departement'] ) ? $d['departement'] : '' ) . ')';
+	}
+
+	/**
 	 * La notice qu'une réserve désigne, si elle peut encore être corrigée :
 	 * son identifiant, ou zéro.
 	 *
@@ -2287,6 +2317,16 @@ class Notice_Archeomed_Pactols {
 			return 0;
 		}
 		if ( 'validee' === Notice_Archeomed_Relecture::etat_de( $id ) ) {
+			return 0;
+		}
+		// Le lien qu'un coordinateur a envoyé au responsable : il ne vaut
+		// que tant que sa demande est ouverte, campagne close ou non.
+		if ( ! empty( $garde['demande'] ) ) {
+			return Notice_Archeomed_Demande::garde_valable( $id, (string) $garde['demande'] ) ? $id : 0;
+		}
+		// Pendant qu'elle attend son responsable, la notice ne se corrige
+		// par aucun autre lien, pas même celui de la rédaction.
+		if ( 'demande' === Notice_Archeomed_Relecture::etat_de( $id ) ) {
 			return 0;
 		}
 		// La campagne close, les notices sont en relecture : le lien de
@@ -2359,6 +2399,7 @@ class Notice_Archeomed_Pactols {
 		$saisie['gardees']          = $this->figures_gardees_de( $id, $d );
 		$saisie['par_la_redaction'] = isset( $garde['par_la_redaction'] ) ? (int) $garde['par_la_redaction'] : 0;
 		$saisie['jeton_vivant']     = (string) $jeton;
+		$saisie['demande']          = isset( $garde['demande'] ) ? (string) $garde['demande'] : '';
 		return $saisie;
 	}
 
@@ -2441,6 +2482,7 @@ class Notice_Archeomed_Pactols {
 			'gardees'          => isset( $garde['gardees'] ) && is_array( $garde['gardees'] ) ? $garde['gardees'] : null,
 			'version'          => isset( $_POST['corrige_version'] ) && is_string( $_POST['corrige_version'] )
 				? absint( $_POST['corrige_version'] ) : 0,
+			'demande'          => isset( $garde['demande'] ) ? (string) $garde['demande'] : '',
 		);
 		return $contexte;
 	}
@@ -2470,6 +2512,7 @@ class Notice_Archeomed_Pactols {
 		$garde['corrige_id']       = $id;
 		$garde['par_la_redaction'] = $contexte['par_la_redaction'];
 		$garde['jeton_vivant']     = $contexte['jeton_vivant'];
+		$garde['demande']          = $contexte['demande'];
 		if ( $this->conflit ) {
 			// Une autre correction est passée : on repart de la notice
 			// telle qu'elle est, et de sa version.
@@ -2560,7 +2603,7 @@ class Notice_Archeomed_Pactols {
 	 * qu'on a placée en tête. À défaut de destinataire des notices, le premier
 	 * de la liste quel qu'il soit — mieux vaut une adresse que rien.
 	 */
-	private function adresse_de_contact() {
+	public function adresse_de_contact() {
 		$notices = $this->destinataires_des_notices();
 		if ( ! empty( $notices ) ) {
 			return $notices[0];
@@ -3171,7 +3214,9 @@ class Notice_Archeomed_Pactols {
 		// La correction en place : la notice reste la même, sous la même
 		// référence. La rédaction ne prévient personne ; l'auteur, lui, doit
 		// savoir que la rédaction sera avertie.
-		if ( ! empty( $reprise['corrige_id'] ) ) {
+		if ( ! empty( $reprise['corrige_id'] ) && ! empty( $reprise['demande'] ) ) {
+			$html .= $this->encadre_de_la_demande( (int) $reprise['corrige_id'] );
+		} elseif ( ! empty( $reprise['corrige_id'] ) ) {
 			$ref = (string) get_post_meta( (int) $reprise['corrige_id'], '_na_reference', true );
 			$qui = '' !== $ref ? 'la notice ' . esc_html( $ref ) : 'cette notice';
 			$html .= '<div class="na-message na-avis"><p>' . $this->typo( ! empty( $reprise['par_la_redaction'] )
@@ -3185,6 +3230,36 @@ class Notice_Archeomed_Pactols {
 					. 'la même notice, sans nouveau dépôt ; la rédaction reçoit la notice corrigée, '
 					. 'avec la liste de ce qui a changé.' ) . '</p></div>';
 		}
+		return $html;
+	}
+
+	/**
+	 * Ce que voit le responsable d'opération qu'un coordinateur a sollicité :
+	 * le message, qui l'a écrit, et la place de sa réponse. Le champ de la
+	 * réponse est dans le formulaire : il part avec la correction, et rien
+	 * n'est envoyé s'il ne valide pas.
+	 */
+	private function encadre_de_la_demande( $id ) {
+		$demande = Notice_Archeomed_Demande::demande_de( $id );
+		$ref     = (string) get_post_meta( $id, '_na_reference', true );
+		$corps   = '<strong>Vous corrigez ' . ( '' !== $ref ? 'la notice ' . esc_html( $ref ) : 'votre notice' )
+			. ' à la demande de la coordination de la Chronique.</strong>';
+		if ( null !== $demande ) {
+			$corps .= ' ' . esc_html( $demande['par'] ) . ', qui coordonne la rubrique « '
+				. esc_html( $this->titre_de_rubrique( $demande['rubrique'] ) ) . ' », vous écrit&nbsp;:';
+		}
+		$html = '<div class="na-message na-avis" id="na-demande"><p>' . $this->typo( $corps ) . '</p>';
+		if ( null !== $demande ) {
+			$html .= '<blockquote class="na-demande-message">' . nl2br( esc_html( $demande['message'] ) ) . '</blockquote>';
+		}
+		$html .= '<p>' . $this->typo( 'Le formulaire montre la notice telle qu’elle est enregistrée, figures comprises&nbsp;: '
+			. 'corrigez le texte et les illustrations, puis renvoyez. La notice garde sa référence, aucun second dépôt n’est fait, '
+			. 'et le coordinateur est averti de votre correction. Ce lien ne sert qu’une fois.' ) . '</p></div>'
+			. '<div class="na-champ"><label for="na-reponse-coordinateur">Réponse au coordinateur <span class="na-facultatif">(facultatif)</span></label>'
+			. '<p class="na-help" id="na-reponse-coordinateur-aide">Elle lui parvient avec votre correction. Elle ne sera pas publiée.</p>'
+			. '<textarea id="na-reponse-coordinateur" name="reponse_au_coordinateur" rows="4" maxlength="' . (int) Notice_Archeomed_Demande::LONGUEUR
+			. '" aria-describedby="na-reponse-coordinateur-aide">' . esc_textarea( $this->repris( 'reponse_au_coordinateur' ) ) . '</textarea>'
+			. '<input type="hidden" name="demande_ouverte" value="1"></div>';
 		return $html;
 	}
 
@@ -3205,8 +3280,9 @@ class Notice_Archeomed_Pactols {
 		$redaction = $this->adresse_de_contact();
 		$corrigee  = isset( $_GET['notice_corrigee'] ) && '1' === $_GET['notice_corrigee'];
 		$sans_fichiers = isset( $_GET['notice_sans_fichiers'] ) && '1' === $_GET['notice_sans_fichiers'];
+		$demande   = $corrigee && isset( $_GET['notice_demande'] ) && '1' === $_GET['notice_demande'];
 		$autre     = remove_query_arg( array( 'notice_envoyee', 'notice_erreur', 'notice_champ',
-			'notice_champs', 'notice_ref', 'notice_reprise', 'notice_corrigee', 'notice_sans_fichiers' ) );
+			'notice_champs', 'notice_ref', 'notice_reprise', 'notice_corrigee', 'notice_sans_fichiers', 'notice_demande' ) );
 		ob_start();
 		?>
 		<style>
@@ -3232,7 +3308,11 @@ class Notice_Archeomed_Pactols {
 			<?php if ( '' !== $ref ) : ?>
 				<p class="na-fin-ref">Référence&nbsp;: <strong><?php echo esc_html( $ref ); ?></strong></p>
 			<?php endif; ?>
-			<?php if ( $corrigee ) : ?>
+			<?php if ( $demande ) : ?>
+			<p>La notice garde sa référence&nbsp;: c’est elle qui a été mise à jour, aucun second dépôt n’a été fait. Le coordinateur qui vous a écrit est averti de votre correction, et de votre réponse si vous en avez laissé une. Le lien qu’il vous avait envoyé a servi&nbsp;: pour une autre correction, écrivez à
+				<?php if ( '' !== $redaction ) : ?>
+					<a href="mailto:<?php echo esc_attr( antispambot( $redaction ) ); ?>"><?php echo esc_html( antispambot( $redaction ) ); ?></a><?php else : ?>la rédaction de la revue<?php endif; ?><?php echo '' !== $ref ? ' en citant la référence.' : '.'; ?></p>
+			<?php elseif ( $corrigee ) : ?>
 			<p>La notice garde sa référence&nbsp;: c’est elle qui a été mise à jour, aucun second dépôt n’a été fait. La rédaction reçoit dans quelques minutes la notice corrigée, avec la liste de ce qui a changé. Le lien de correction reste valable un mois à compter d’aujourd’hui&nbsp;: vous pouvez y revenir.</p>
 			<?php else : ?>
 			<p>Une copie part dans quelques minutes à l’adresse du responsable d’opération, et à celles des autres personnes dont vous avez donné l’adresse. Elle contient un lien pour corriger la notice pendant un mois. Si vous avez déposé pour le responsable sans donner votre adresse, c’est lui seul qui la reçoit&nbsp;: demandez-lui de vous la transmettre.</p>
@@ -3243,11 +3323,13 @@ class Notice_Archeomed_Pactols {
 				<?php if ( '' !== $redaction ) : ?>
 					<a href="mailto:<?php echo esc_attr( antispambot( $redaction ) ); ?>"><?php echo esc_html( antispambot( $redaction ) ); ?></a><?php else : ?>la rédaction de la revue<?php endif; ?><?php echo '' !== $ref ? ' en citant la référence' : ''; ?>, par un service de transfert si elles sont lourdes. Vous n’avez rien d’autre à refaire.</p>
 			<?php endif; ?>
+			<?php if ( ! $demande ) : ?>
 			<h3>Et ensuite&nbsp;?</h3>
 			<p>La rédaction harmonise la forme des notices sans vous consulter&nbsp;; elle ne vous écrira que pour une question de fond.</p>
 			<p>Pas de copie d’ici une heure&nbsp;? Regardez dans vos courriers indésirables, puis écrivez à
 				<?php if ( '' !== $redaction ) : ?>
 					<a href="mailto:<?php echo esc_attr( antispambot( $redaction ) ); ?>"><?php echo esc_html( antispambot( $redaction ) ); ?></a><?php else : ?>la rédaction de la revue<?php endif; ?><?php echo '' !== $ref ? ' en citant la référence.' : '.'; ?></p>
+			<?php endif; ?>
 			<p class="na-fin-autre"><a href="<?php echo esc_url( $autre ); ?>">Déposer une autre notice</a></p>
 		</div>
 		<script>
@@ -13160,7 +13242,7 @@ class Notice_Archeomed_Pactols {
 			'commentaires', 'texte_notice', 'pactols_periods', 'pactols_subjects', 'pactols_places',
 			'rubrique_principale', 'rubrique_matiere', 'renvoi_1', 'renvoi_2', 'reprise_jeton',
 			'notice_archeomed_nonce', 'na_website', 'na_curseur', 'na_preuve', 'cf-turnstile-response',
-			'corrige_version', 'lieu_dit_forme',
+			'corrige_version', 'lieu_dit_forme', 'reponse_au_coordinateur', 'demande_ouverte',
 		) );
 		foreach ( $simples as $champ ) {
 			if ( isset( $_POST[ $champ ] ) && ! is_string( $_POST[ $champ ] ) ) {
@@ -13363,7 +13445,9 @@ class Notice_Archeomed_Pactols {
 		// notice, que personne n'a demandée.
 		if ( $this->correction_sans_lien() ) {
 			error_log( 'Notice Archeomed: correction en place sans réserve valable.' );
-			$this->redirect_result( false, Notice_Archeomed_Relecture::campagne_close() ? 'close' : 'perimee' );
+			// Le lien d'une demande close se dit expiré, comme un lien de
+			// correction : la campagne n'y est pour rien.
+			$this->redirect_result( false, ! empty( $_POST['demande_ouverte'] ) || ! Notice_Archeomed_Relecture::campagne_close() ? 'perimee' : 'close' );
 		}
 		if ( ! $redaction && ! $essai && ! $this->verifier_la_protection() ) {
 			$this->redirect_result( false, 'verification' );
@@ -15597,6 +15681,7 @@ class Notice_Archeomed_Pactols {
 		Notice_Archeomed_Rangement::desactiver();
 		Notice_Archeomed_Export::desactiver();
 		Notice_Archeomed_Relecture::desactiver();
+		Notice_Archeomed_Demande::desactiver();
 		wp_unschedule_hook( Notice_Archeomed_Settings::HOOK_DISQUE );
 	}
 
@@ -17008,6 +17093,8 @@ class Notice_Archeomed_Pactols {
 	private function corriger_en_place( $contexte, $d ) {
 		$id        = (int) $contexte['id'];
 		$redaction = $contexte['par_la_redaction'] > 0;
+		// Le responsable d'opération qu'un coordinateur a sollicité.
+		$demande   = ! empty( $contexte['demande'] );
 		// Une page ouverte sur une version dépassée ne se juge pas sur la
 		// notice d'aujourd'hui : ses figures ne sont plus celles qu'elle
 		// montrait, et elle était refusée pour « trop de fichiers » quand la
@@ -17285,8 +17372,9 @@ class Notice_Archeomed_Pactols {
 				$d[ $cle ] = $valeur;
 			}
 		}
-		if ( $redaction ) {
-			// La rédaction ne touche pas au lien que l'auteur a reçu.
+		if ( $redaction || $demande ) {
+			// Ni la rédaction ni la demande d'un coordinateur ne touchent au
+			// lien que l'auteur a reçu.
 			$d['correction_url'] = isset( $avant['correction_url'] ) ? (string) $avant['correction_url'] : '';
 			$vivant              = '';
 		} else {
@@ -17393,8 +17481,10 @@ class Notice_Archeomed_Pactols {
 		// ── La notice ──────────────────────────────────────────────────────
 		$this->file()->mettre_a_jour( $id, $d, $notice );
 		$utilisateur = wp_get_current_user();
-		$this->file()->noter_la_version( $id, $lue + 1,
-			$redaction && $utilisateur->exists() ? $utilisateur->display_name : 'l’auteur', $champs );
+		$sollicite   = $demande ? Notice_Archeomed_Demande::demande_de( $id ) : null;
+		$sollicite   = null !== $sollicite && '' !== $sollicite['nom'] ? $sollicite['nom'] : 'le responsable d’opération';
+		$this->file()->noter_la_version( $id, $lue + 1, $demande ? $sollicite
+			: ( $redaction && $utilisateur->exists() ? $utilisateur->display_name : 'l’auteur' ), $champs );
 		// Le thésaurus se relit sur les termes d'aujourd'hui.
 		delete_post_meta( $id, '_na_pactols_essais' );
 		delete_post_meta( $id, '_na_pactols_apres' );
@@ -17431,6 +17521,45 @@ class Notice_Archeomed_Pactols {
 
 		$a_signaler = get_post_meta( $id, '_na_corrigee', true );
 		$a_signaler = is_array( $a_signaler ) ? $a_signaler : null;
+
+		if ( $demande ) {
+			// Le responsable qu'un coordinateur a sollicité : la notice
+			// revient à la relecture, non à la rédaction par courriel, et
+			// part sur sDrive en Word à suivi. Le lien ne sert qu'une fois.
+			delete_transient( 'na_reprise_' . $contexte['jeton'] );
+			if ( '' !== $contexte['jeton_vivant'] && $contexte['jeton_vivant'] !== $contexte['jeton'] ) {
+				delete_transient( 'na_reprise_' . $contexte['jeton_vivant'] );
+			}
+			if ( null !== $a_signaler ) {
+				update_post_meta( $id, '_na_corrigee', array_values( array_unique( array_merge( $a_signaler, $champs ) ) ) );
+			}
+			if ( 'echec' === $etat_avant ) {
+				$this->file()->remettre_en_file( $id );
+			} elseif ( 'en_attente' === $etat_avant ) {
+				$this->file()->programmer( $id );
+			}
+			delete_post_meta( $id, '_na_preparation' );
+			$this->programmer_les_apercus( $id );
+			Notice_Archeomed_Relecture::garder_la_version( $id, $lue, $avant, '', 0, array() );
+			Notice_Archeomed_Relecture::garder_la_version( $id, $lue + 1, $d, $sollicite, 0, $champs );
+			$reponse = isset( $_POST['reponse_au_coordinateur'] ) && is_string( $_POST['reponse_au_coordinateur'] )
+				? sanitize_textarea_field( wp_unslash( $_POST['reponse_au_coordinateur'] ) ) : '';
+			$reponse = function_exists( 'mb_substr' ) ? mb_substr( $reponse, 0, Notice_Archeomed_Demande::LONGUEUR ) : substr( $reponse, 0, Notice_Archeomed_Demande::LONGUEUR );
+			// La correction est écrite : ce qui suit ne la défait pas.
+			try {
+				Notice_Archeomed_Demande::conclure( $id, $lue + 1, $champs, $reponse );
+			} catch ( Throwable $e ) {
+				error_log( 'Notice Archeomed: demande de la notice ' . $id . ' non close après la correction (' . $e->getMessage() . ').' );
+			}
+			wp_safe_redirect( add_query_arg( array_filter( array(
+				'notice_envoyee'       => '1',
+				'notice_corrigee'      => '1',
+				'notice_demande'       => '1',
+				'notice_ref'           => $d['reference'],
+				'notice_sans_fichiers' => $this->fichiers_refuses ? '1' : '',
+			) ), $this->url_du_formulaire() ) );
+			exit;
+		}
 
 		if ( $redaction ) {
 			// La rédaction corrige pour elle-même : personne n'est prévenu.
