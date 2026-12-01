@@ -1556,6 +1556,28 @@ jobs:
             if ( $echecs ) { exit( 1 ); }
             echo "Word de relecture déposé : ", basename( $fichier ), "\n";'
 
+      - name: Le responsable corrige sa notice par le lien du coordinateur, campagne close, et ce lien ne sert qu'une fois
+        working-directory: /tmp/wp
+        run: |
+          set -eo pipefail
+          # Chaque courriel tel qu'il partirait, pièces jointes comprises,
+          # noté avant que le bouchon ne l'arrête.
+          cat > wp-content/mu-plugins/capter-les-courriels.php <<'PHP'
+          <?php
+          add_filter( 'pre_wp_mail', function ( $court, $atts ) {
+              file_put_contents( '/tmp/courriels-demande.jsonl', wp_json_encode( array(
+                  'to' => $atts['to'], 'subject' => $atts['subject'], 'message' => $atts['message'],
+                  'attachments' => $atts['attachments'],
+              ) ) . "\n", FILE_APPEND | LOCK_EX );
+              return $court;
+          }, 5, 2 );
+          PHP
+          export NA_INSTANTANE=/tmp/demande.json NA_COURRIELS=/tmp/courriels-demande.jsonl
+          NA_ETAPE=preparer wp eval-file "$GITHUB_WORKSPACE/.github/essais/demande-responsable.php"
+          php "$GITHUB_WORKSPACE/.github/essais/demande-http.php" http://127.0.0.1:8080 /tmp/demande.json
+          NA_ETAPE=verifier wp eval-file "$GITHUB_WORKSPACE/.github/essais/demande-responsable.php" | tee /tmp/demande.log
+          echo "::notice::$(tail -1 /tmp/demande.log)"
+
       - name: Ce qui reste en route, quand la charge n'a pas passé
         if: failure()
         working-directory: /tmp/wp
