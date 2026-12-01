@@ -4778,7 +4778,7 @@ $R::cocher_la_relecture( $rel_b, false, $coord_1 );
 $R::marquer_par_la_direction( $rel_b, false, $redac );
 
 // Le clic tel que le serveur le reçoit : jeton, droit relu, état réel en retour.
-$coche_par_ajax = function ( $compte, $notice, $quoi, $valeur, $jeton = '' ) use ( $ecran_rel ) {
+$coche_par_ajax = function ( $compte, $notice, $quoi, $valeur, $jeton = '', $champ = '' ) use ( $ecran_rel ) {
 	wp_set_current_user( $compte );
 	$mourir = function () {
 		return function () {
@@ -4789,6 +4789,9 @@ $coche_par_ajax = function ( $compte, $notice, $quoi, $valeur, $jeton = '' ) use
 	add_filter( 'wp_die_ajax_handler', $mourir );
 	$_POST    = array( 'action' => 'na_relecture_coche', 'notice' => (string) $notice, 'quoi' => $quoi, 'valeur' => $valeur ? '1' : '0',
 		'_ajax_nonce' => '' !== $jeton ? $jeton : wp_create_nonce( 'na_relecture_coche' ) );
+	if ( '' !== $champ ) {
+		$_POST['champ'] = $champ;
+	}
 	$_REQUEST = $_POST;
 	ob_start();
 	try {
@@ -5131,11 +5134,252 @@ na_verifier( 'enregistree' === $forme_rel2['issue'] && '<span class="na-pc">Vue<
 $R::liberer_le_verrou( $rel_e, $coord_1 );
 wp_set_current_user( 0 );
 
+// La marque « renvoi validé » : celle du coordinateur de la rubrique de
+// renvoi, et de lui seul. Elle ne touche ni l'état ni la coche.
+$coord_3 = $compte_rel( 'coord-trois', 'Luc Bernard', $R::ROLE );
+$R::regler( true, array( 0 => array( $coord_1 ), 1 => array( $coord_2 ), 2 => array( $coord_3 ) ) );
+$rel_f = $notice_rel( array( 'commune' => 'Domfront' ) );
+$_POST = wp_slash( array( 'renvoi_1' => $rubs_rel[1] ) );
+$renvoi_f = $R::enregistrer( $rel_f, 1, $coord_1 );
+$R::liberer_le_verrou( $rel_f, $coord_1 );
+$_POST     = array();
+$etat_f    = $R::etat_de( $rel_f );
+$journal_f = count( $R::journal_de( $rel_f ) );
+$pose_principal = $R::valider_le_renvoi( $rel_f, 'renvoi_1', true, $coord_1 );
+$pose_autre     = $R::valider_le_renvoi( $rel_f, 'renvoi_1', true, $coord_3 );
+$pose_absent    = $R::valider_le_renvoi( $rel_f, 'renvoi_2', true, $coord_2 );
+$ajax_principal = $coche_par_ajax( $coord_1, $rel_f, 'renvoi', true, '', 'renvoi_1' );
+na_verifier( 'enregistree' === $renvoi_f['issue'] && 'refus' === $pose_principal['issue'] && false !== strpos( $pose_principal['refus'], 'seul le coordinateur de la rubrique II' )
+	&& 'refus' === $pose_autre['issue'] && false !== strpos( $pose_autre['refus'], 'pas de vos rubriques' )
+	&& 'refus' === $pose_absent['issue'] && false !== strpos( $pose_absent['refus'], 'pas ce renvoi' ) && empty( $ajax_principal['success'] )
+	&& null === $R::marque_du_renvoi( $rel_f, 'renvoi_1' ) && $journal_f === count( $R::journal_de( $rel_f ) ),
+	'la marque « renvoi validé » est refusée au coordinateur de la rubrique principale, à celui d\'une autre rubrique, et pour un renvoi absent',
+	array( $renvoi_f, $pose_principal, $pose_autre, $pose_absent, $ajax_principal ) );
+$ajax_renvoi  = $coche_par_ajax( $coord_2, $rel_f, 'renvoi', true, '', 'renvoi_1' );
+$marque_f     = $R::marque_du_renvoi( $rel_f, 'renvoi_1' );
+$journal_pose = $R::journal_de( $rel_f );
+$ligne_pose   = end( $journal_pose );
+$redite_f     = $R::valider_le_renvoi( $rel_f, 'renvoi_1', true, $coord_2 );
+na_verifier( ! empty( $ajax_renvoi['success'] ) && ! empty( $ajax_renvoi['data']['renvois']['renvoi_1']['fait'] ) && 'Paul Durand' === $ajax_renvoi['data']['renvois']['renvoi_1']['par']
+	&& is_array( $marque_f ) && $coord_2 === (int) $marque_f['par_id'] && $rubs_rel[1] === $marque_f['rubrique']
+	&& 'renvoi_valide' === $ligne_pose['geste'] && $etat_f === $ligne_pose['etat_avant'] && $etat_f === $ligne_pose['etat_apres']
+	&& $etat_f === $R::etat_de( $rel_f ) && 'inchangee' === $redite_f['issue'] && $journal_f + 1 === count( $R::journal_de( $rel_f ) ),
+	'le coordinateur du renvoi pose la marque d\'un clic ; l\'état de la notice ne bouge pas, et le journal la note une fois', array( $ajax_renvoi, $ligne_pose ) );
+$ote_f       = $R::valider_le_renvoi( $rel_f, 'renvoi_1', false, $coord_2 );
+$journal_ote = $R::journal_de( $rel_f );
+$ligne_ote   = end( $journal_ote );
+na_verifier( 'faite' === $ote_f['issue'] && null === $ote_f['marque'] && null === $R::marque_du_renvoi( $rel_f, 'renvoi_1' )
+	&& 'renvoi_valide_ote' === $ligne_ote['geste'] && $etat_f === $R::etat_de( $rel_f ),
+	'le coordinateur du renvoi ôte sa marque, et le journal le note', $ote_f );
+$R::valider_le_renvoi( $rel_f, 'renvoi_1', true, $coord_2 );
+update_post_meta( $rel_f, '_na_relecture_etat', 'validee' );
+$fige_f   = $R::valider_le_renvoi( $rel_f, 'renvoi_1', false, $coord_2 );
+$fige_dir = $R::valider_le_renvoi( $rel_f, 'renvoi_1', false, $redac );
+update_post_meta( $rel_f, '_na_relecture_etat', $etat_f );
+na_verifier( 'refus' === $fige_f['issue'] && false !== strpos( $fige_f['refus'], 'validée par la direction' ) && 'refus' === $fige_dir['issue']
+	&& is_array( $R::marque_du_renvoi( $rel_f, 'renvoi_1' ) ),
+	'une notice validée garde sa marque de renvoi : ni le coordinateur ni la direction ne l\'ôtent', array( $fige_f, $fige_dir ) );
+$_POST     = wp_slash( array( 'retirer_renvoi' => array( 'renvoi_1' => '1' ) ) );
+$retrait_f = $R::enregistrer( $rel_f, $file_rel->version_de( $rel_f ), $coord_2 );
+$R::liberer_le_verrou( $rel_f, $coord_2 );
+$_POST     = array();
+$efface_f  = array_values( array_filter( $R::journal_de( $rel_f ), function ( $ligne ) {
+	return 'renvoi_valide_efface' === $ligne['geste'];
+} ) );
+na_verifier( 'enregistree' === $retrait_f['issue'] && '' === get_post_meta( $rel_f, '_na_relecture_renvoi_1', true ) && null === $R::marque_du_renvoi( $rel_f, 'renvoi_1' )
+	&& 1 === count( $efface_f ) && $efface_f[0]['etat_avant'] === $efface_f[0]['etat_apres'] && 'Paul Durand' === $efface_f[0]['par'],
+	'le renvoi retiré, sa marque s\'efface, et le journal dit pourquoi', array( $retrait_f, $efface_f ) );
+
+// Écrire au responsable d'opération : la notice attend sa correction, en
+// lecture seule ; le courriel part par la file, sans pièce jointe ; le lien
+// ne vaut qu'une fois, un mois au plus, et l'adresse ne se montre jamais.
+$D     = 'Notice_Archeomed_Demande';
+// Le budget de la file se compte depuis le début de la requête : ici,
+// celle des essais, commencée depuis des minutes, qui n'en laisserait rien.
+$passer_la_file = function () use ( $D ) {
+	$debut = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? $_SERVER['REQUEST_TIME_FLOAT'] : null;
+	$_SERVER['REQUEST_TIME_FLOAT'] = microtime( true );
+	$D::en_tache();
+	if ( null === $debut ) {
+		unset( $_SERVER['REQUEST_TIME_FLOAT'] );
+	} else {
+		$_SERVER['REQUEST_TIME_FLOAT'] = $debut;
+	}
+};
+$rel_g = $notice_rel( array( 'commune' => 'Mortain', 'resp_email' => 'aude.ferrand@exemple.test' ) );
+$_POST = wp_slash( array( 'renvoi_1' => $rubs_rel[1] ) );
+$R::enregistrer( $rel_g, 1, $coord_1 );
+$R::liberer_le_verrou( $rel_g, $coord_1 );
+$_POST       = array();
+$etat_g      = $R::etat_de( $rel_g );
+$file_g      = $D::en_attente();
+$garde_auteur_g = array( 'corrige_id' => $rel_g, 'vivant' => true, 'par_la_redaction' => 0 );
+$courriels_g = array();
+$capter_g    = function ( $rendu, $atts ) use ( &$courriels_g ) {
+	$courriels_g[] = $atts;
+	return true;
+};
+$jeton_de_g = function ( $atts ) {
+	return is_array( $atts ) && preg_match( '/notice_reprise=([a-z0-9]+)/', (string) $atts['message'], $j ) ? $j[1] : '';
+};
+$refus_renvoi_g = $D::envoyer( $rel_g, 'resp', 'Pouvez-vous préciser la datation ?', $coord_2 );
+$refus_autre_g  = $D::envoyer( $rel_g, 'resp', 'Pouvez-vous préciser la datation ?', $coord_3 );
+$refus_vide_g   = $D::envoyer( $rel_g, 'resp', '   ', $coord_1 );
+$refus_pour_g   = $D::envoyer( $rel_g, 'coresp', 'Un mot.', $coord_1 );
+na_verifier( false !== strpos( $refus_renvoi_g, 'seul le coordinateur de la rubrique de la notice' ) && false !== strpos( $refus_autre_g, 'pas de vos rubriques' )
+	&& 'le message est vide' === $refus_vide_g && false !== strpos( $refus_pour_g, 'adresse dans la notice' )
+	&& $etat_g === $R::etat_de( $rel_g ) && $file_g === $D::en_attente() && null === $D::demande_de( $rel_g ),
+	'ni le coordinateur d\'un renvoi ni celui d\'une autre rubrique n\'écrivent au responsable ; un message vide ou un destinataire sans adresse ne partent pas',
+	array( $refus_renvoi_g, $refus_autre_g, $refus_vide_g, $refus_pour_g ) );
+$ecran_g = $rendre_vue( $coord_1, $rel_g );
+$R::liberer_le_verrou( $rel_g, $coord_1 );
+na_verifier( false !== strpos( $ecran_g, 'Écrire au responsable d’opération' ) && false !== strpos( $ecran_g, 'Aude Ferrand' )
+	&& false !== strpos( $ecran_g, 'value="na_relecture_demande"' ) && false === strpos( $ecran_g, 'exemple.test' ),
+	'le coordinateur choisit le destinataire par son nom ; son adresse n\'est nulle part dans la page', substr( $ecran_g, (int) strpos( $ecran_g, 'na-rel-demande' ), 900 ) );
+
+$envoi_g     = $D::envoyer( $rel_g, 'resp', 'Pouvez-vous préciser la datation du four ?', $coord_1 );
+$demande_g   = $D::demande_de( $rel_g );
+$journal_g   = $R::journal_de( $rel_g );
+$ligne_g     = end( $journal_g );
+$redite_g    = $D::envoyer( $rel_g, 'resp', 'Encore un mot.', $redac );
+na_verifier( '' === $envoi_g && 'demande' === $R::etat_de( $rel_g ) && is_array( $demande_g ) && $coord_1 === (int) $demande_g['par_id']
+	&& 'Aude Ferrand' === $demande_g['nom'] && $etat_g === $demande_g['etat_avant'] && (int) $demande_g['echeance'] > time() + 27 * DAY_IN_SECONDS
+	&& 'demande_responsable' === $ligne_g['geste'] && 'demande' === $ligne_g['etat_apres'] && 'Jeanne Martin' === $ligne_g['par']
+	&& $file_g + 1 === $D::en_attente() && 64 === strlen( (string) get_post_meta( $rel_g, $D::META_EMPREINTE, true ) )
+	&& false !== strpos( $redite_g, 'déjà ouverte' ),
+	'le coordinateur écrit au responsable : la notice l\'attend, le journal le note, le courriel entre dans la file, et une seconde demande est refusée',
+	array( $envoi_g, $demande_g, $ligne_g, $redite_g ) );
+
+// L'attente : rien ne s'écrit par-dessus la correction qu'il prépare.
+$version_g = $file_rel->version_de( $rel_g );
+$journal_n = count( $R::journal_de( $rel_g ) );
+$coche_g   = $R::cocher_la_relecture( $rel_g, true, $coord_1 );
+$ajax_g    = $coche_par_ajax( $coord_1, $rel_g, 'coordinateur', true );
+$_POST     = wp_slash( array( 'texte_notice' => '<p>Récrit pendant l’attente.</p>', 'remarque' => 'Une remarque pendant l’attente.' ) );
+$ecrit_g   = $R::enregistrer( $rel_g, $version_g, $coord_1 );
+$ecrit_dir = $R::enregistrer( $rel_g, $version_g, $redac );
+$_POST     = array();
+$R::liberer_le_verrou( $rel_g, $coord_1 );
+$R::liberer_le_verrou( $rel_g, $redac );
+$d_g       = $lire_rel( $rel_g );
+na_verifier( 'refus' === $coche_g['issue'] && false !== strpos( $coche_g['refus'], 'en attente du responsable' ) && empty( $ajax_g['success'] )
+	&& 'en_demande' === $ecrit_g['issue'] && 'en_demande' === $ecrit_dir['issue'] && false === strpos( $d_g['texte_notice'], 'Récrit' )
+	&& $version_g === $file_rel->version_de( $rel_g ) && $journal_n === count( $R::journal_de( $rel_g ) ) && 'demande' === $R::etat_de( $rel_g ),
+	'en attente du responsable, ni la coche ni l\'enregistrement ne passent, pas même pour la direction ; le journal n\'en garde rien',
+	array( $coche_g, $ajax_g, $ecrit_g, $ecrit_dir ) );
+$marque_g = $R::valider_le_renvoi( $rel_g, 'renvoi_1', true, $coord_2 );
+$ecran_attente = $rendre_vue( $coord_1, $rel_g );
+$ecran_renvoi  = $rendre_vue( $coord_2, $rel_g );
+$R::liberer_le_verrou( $rel_g, $coord_1 );
+$R::liberer_le_verrou( $rel_g, $coord_2 );
+na_verifier( 'faite' === $marque_g['issue'] && 'demande' === $R::etat_de( $rel_g )
+	&& false !== strpos( $ecran_attente, 'En attente du responsable d’opération.' ) && false !== strpos( $ecran_attente, 'value="na_relecture_annuler"' )
+	&& false === strpos( $ecran_attente, 'value="na_relecture"' ) && false === strpos( $ecran_attente, 'exemple.test' )
+	&& false !== strpos( $ecran_renvoi, 'Seul Jeanne Martin, ou la direction, peut annuler la demande.' ) && false === strpos( $ecran_renvoi, 'value="na_relecture_annuler"' ),
+	'en attente, la page dit qui a écrit et ne propose plus d\'enregistrer ; seul l\'auteur de la demande l\'annule ; la marque du renvoi se pose encore',
+	substr( $ecran_attente, (int) strpos( $ecran_attente, 'na-rel-demande' ), 900 ) );
+
+add_filter( 'pre_wp_mail', $capter_g, 10, 2 );
+$passer_la_file();
+remove_filter( 'pre_wp_mail', $capter_g, 10 );
+$parti_g = isset( $courriels_g[0] ) ? $courriels_g[0] : array();
+$jeton_g = $jeton_de_g( $parti_g );
+$garde_g = '' !== $jeton_g ? get_transient( 'na_reprise_' . $jeton_g ) : false;
+na_verifier( 1 === count( $courriels_g ) && false !== strpos( implode( ',', (array) $parti_g['to'] ), 'aude.ferrand@exemple.test' )
+	&& array_key_exists( 'attachments', $parti_g ) && empty( $parti_g['attachments'] )
+	&& false !== strpos( (string) $parti_g['message'], 'Pouvez-vous préciser la datation du four ?' ) && '' !== $jeton_g
+	&& is_array( $garde_g ) && $garde_g['demande'] === get_post_meta( $rel_g, $D::META_EMPREINTE, true ) && $file_g === $D::en_attente(),
+	'la file envoie le courriel au responsable, avec son lien et sans aucune pièce jointe',
+	array( count( $courriels_g ), isset( $parti_g['attachments'] ) ? $parti_g['attachments'] : null, $jeton_g ) );
+wp_set_current_user( 0 );
+$ouvre_g  = na_appel( $plugin, 'contexte_valide', array( $garde_g ) );
+$auteur_g = na_appel( $plugin, 'contexte_valide', array( $garde_auteur_g ) );
+wp_set_current_user( $admin_rel );
+$redac_g  = na_appel( $plugin, 'contexte_valide', array( array( 'corrige_id' => $rel_g, 'vivant' => true, 'par_la_redaction' => $admin_rel ) ) );
+wp_set_current_user( 0 );
+na_verifier( $rel_g === $ouvre_g && 0 === $auteur_g && 0 === $redac_g,
+	'campagne close, le lien du responsable ouvre sa notice ; l\'ancien lien de l\'auteur, ni celui de la rédaction, ne la rouvrent', array( $ouvre_g, $auteur_g, $redac_g ) );
+
+// L'annulation : par qui a écrit, ou la direction ; le lien meurt.
+$annule_renvoi = $D::annuler( $rel_g, $coord_2 );
+$annule_g      = $D::annuler( $rel_g, $coord_1 );
+$journal_an    = $R::journal_de( $rel_g );
+$ligne_an      = end( $journal_an );
+$apres_an      = na_appel( $plugin, 'contexte_valide', array( $garde_g ) );
+na_verifier( false !== strpos( $annule_renvoi, 'seul qui a écrit' ) && '' === $annule_g && $etat_g === $R::etat_de( $rel_g ) && null === $D::demande_de( $rel_g )
+	&& '' === get_post_meta( $rel_g, $D::META_EMPREINTE, true ) && 'demande_annulee' === $ligne_an['geste'] && 0 === $apres_an
+	&& '' !== $D::annuler( $rel_g, $coord_1 ),
+	'qui a écrit annule la demande : la notice reprend son état, le lien ne vaut plus, le journal le note', array( $annule_renvoi, $annule_g, $ligne_an ) );
+// Une demande annulée avant le départ de son courriel : il ne part pas.
+$courriels_g = array();
+$D::envoyer( $rel_g, 'resp', 'Un second message, aussitôt repris.', $coord_1 );
+$D::annuler( $rel_g, $redac );
+add_filter( 'pre_wp_mail', $capter_g, 10, 2 );
+$passer_la_file();
+remove_filter( 'pre_wp_mail', $capter_g, 10 );
+na_verifier( 0 === count( $courriels_g ) && $file_g === $D::en_attente() && $etat_g === $R::etat_de( $rel_g ),
+	'le courriel d\'une demande annulée avant son départ ne part pas : son lien ne vaudrait rien', count( $courriels_g ) );
+
+// La correction du responsable : elle clôt la demande, et le lien ne sert qu'une fois.
+$courriels_g = array();
+$D::envoyer( $rel_g, 'resp', 'Pouvez-vous ajouter le plan ?', $coord_1 );
+add_filter( 'pre_wp_mail', $capter_g, 10, 2 );
+$passer_la_file();
+$jeton_g = $jeton_de_g( isset( $courriels_g[0] ) ? $courriels_g[0] : array() );
+$garde_g = '' !== $jeton_g ? get_transient( 'na_reprise_' . $jeton_g ) : false;
+$ouvre_g = na_appel( $plugin, 'contexte_valide', array( $garde_g ) );
+$courriels_g = array();
+$D::conclure( $rel_g, $file_rel->version_de( $rel_g ) + 1, array( 'Texte' ), 'Le plan est ajouté.' );
+$journal_co = $R::journal_de( $rel_g );
+$ligne_co   = end( $journal_co );
+$reponse_g  = $D::derniere_reponse( $rel_g );
+$file_co    = $D::en_attente();
+$second_g   = na_appel( $plugin, 'contexte_valide', array( $garde_g ) );
+$passer_la_file();
+remove_filter( 'pre_wp_mail', $capter_g, 10 );
+delete_transient( 'na_reprise_' . $jeton_g );
+$parti_co = isset( $courriels_g[0] ) ? $courriels_g[0] : array();
+na_verifier( $rel_g === $ouvre_g && 'corrigee' === $R::etat_de( $rel_g ) && null === $D::demande_de( $rel_g ) && 0 === $second_g
+	&& 'correction_responsable' === $ligne_co['geste'] && 'Aude Ferrand' === $ligne_co['par'] && 'corrigee' === $ligne_co['etat_apres']
+	&& is_array( $reponse_g ) && 'Le plan est ajouté.' === $reponse_g['reponse'] && 'Pouvez-vous ajouter le plan ?' === $reponse_g['message']
+	&& $file_g + 1 === $file_co && $file_g === $D::en_attente(),
+	'la correction validée, la notice revient « corrigée par le responsable » ; un second usage du lien est refusé',
+	array( $ouvre_g, $second_g, $ligne_co, $reponse_g ) );
+na_verifier( 1 === count( $courriels_g ) && false !== strpos( implode( ',', (array) $parti_co['to'] ), 'coord-un@example.org' )
+	&& array_key_exists( 'attachments', $parti_co ) && empty( $parti_co['attachments'] ) && false !== strpos( (string) $parti_co['message'], 'Le plan est ajouté.' ),
+	'le coordinateur en est averti par la file, sans pièce jointe', array( count( $courriels_g ), isset( $parti_co['attachments'] ) ? $parti_co['attachments'] : null ) );
+$ecran_co = $rendre_vue( $coord_1, $rel_g );
+$R::liberer_le_verrou( $rel_g, $coord_1 );
+$auteur_g = na_appel( $plugin, 'contexte_valide', array( $garde_auteur_g ) );
+na_verifier( false !== strpos( $ecran_co, 'Corrigée par Aude Ferrand' ) && false !== strpos( $ecran_co, 'Le plan est ajouté.' )
+	&& false !== strpos( $ecran_co, 'value="na_relecture"' ) && false === strpos( $ecran_co, 'exemple.test' ) && 0 === $auteur_g,
+	'la page montre la réponse et se corrige de nouveau ; l\'ancien lien de l\'auteur reste refusé, campagne close', $auteur_g );
+
+// L'échéance : un mois passé, la demande s'annule d'elle-même, et son courriel ne part plus.
+$courriels_g = array();
+$D::envoyer( $rel_g, 'resp', 'Un dernier point.', $redac );
+$garde_echue = array( 'corrige_id' => $rel_g, 'vivant' => true, 'par_la_redaction' => 0, 'demande' => (string) get_post_meta( $rel_g, $D::META_EMPREINTE, true ) );
+$echue       = get_post_meta( $rel_g, $D::META_DEMANDE, true );
+$echue['echeance'] = time() - 60;
+update_post_meta( $rel_g, $D::META_DEMANDE, wp_slash( $echue ) );
+$ouvre_echue = na_appel( $plugin, 'contexte_valide', array( $garde_echue ) );
+$journal_ec  = $R::journal_de( $rel_g );
+$ligne_ec    = end( $journal_ec );
+add_filter( 'pre_wp_mail', $capter_g, 10, 2 );
+$passer_la_file();
+remove_filter( 'pre_wp_mail', $capter_g, 10 );
+na_verifier( 0 === $ouvre_echue && 'corrigee' === $R::etat_de( $rel_g ) && 'demande_echue' === $ligne_ec['geste'] && 0 === (int) $ligne_ec['par_id']
+	&& null === $D::demande_de( $rel_g ) && 0 === count( $courriels_g ) && $file_g === $D::en_attente(),
+	'un lien échu ne rouvre rien : la demande s\'annule à sa première lecture, la notice reprend son état, le courriel resté en file ne part pas',
+	array( $ouvre_echue, $ligne_ec ) );
+wp_clear_scheduled_hook( $D::HOOK );
+
+wp_set_current_user( 0 );
 $_POST = array();
-foreach ( array( $rel_a, $rel_b, $rel_c, $rel_d, $rel_e ) as $id ) {
+foreach ( array( $rel_a, $rel_b, $rel_c, $rel_d, $rel_e, $rel_f, $rel_g ) as $id ) {
 	wp_delete_post( $id, true );
 }
-foreach ( array( $coord_1, $coord_2, $redac ) as $compte ) {
+foreach ( array( $coord_1, $coord_2, $coord_3, $redac ) as $compte ) {
 	wp_delete_user( $compte );
 }
 delete_option( $R::OPTION );
