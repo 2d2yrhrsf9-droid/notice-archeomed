@@ -4351,14 +4351,34 @@ $coord_valide = $R::enregistrer( $rel_a, 2, $coord_1 );
 $d_coord      = $lire_rel( $rel_a );
 na_verifier( 'relue' === $R::etat_de( $rel_a ) && null !== Notice_Archeomed_Pactols::figure_masquee( $d_coord['illustrations'][1] ) && 'inchangee' === $coord_valide['issue'],
 	'le coordinateur ne valide pas une notice et ne rétablit pas une figure : ce sont les gestes de la direction', $coord_valide );
+// Le circuit de l'accord de l'auteur est retiré : une notice restée
+// « à soumettre », « soumise » ou « accord reçu » se lit « à relire », sans
+// erreur, et la coche du coordinateur l'en sort comme les autres.
 $_POST = wp_slash( array( 'fond' => '1' ) );
-$R::enregistrer( $rel_a, 2, $coord_1 );
-na_verifier( 'a_soumettre' === $R::etat_de( $rel_a ), 'la case « modification de fond » fait passer la notice à « à soumettre à l\'auteur »', $R::etat_de( $rel_a ) );
-$decoche_fond = $R::cocher_la_relecture( $rel_a, false, $coord_1 );
-na_verifier( 'refus' === $decoche_fond['issue'] && 'a_soumettre' === $R::etat_de( $rel_a )
-	&& false !== strpos( $decoche_fond['refus'], 'modification de fond' ) && false !== strpos( $decoche_fond['refus'], 'la direction décide' )
-	&& false === strpos( $decoche_fond['refus'], 'auteur' ),
-	'signalée pour une modification de fond, la notice ne se décoche plus ; le refus ne dit pas qu\'elle est partie vers l\'auteur', $decoche_fond );
+$fond_ignore = $R::enregistrer( $rel_a, 2, $coord_1 );
+$R::liberer_le_verrou( $rel_a, $coord_1 );
+$_POST = array();
+na_verifier( 'relue' === $R::etat_de( $rel_a ) && 'relue' === $fond_ignore['etat'],
+	'la case « modification de fond » d\'un ancien formulaire ne change plus rien', $fond_ignore );
+$migrees = array();
+wp_set_current_user( $coord_1 );
+foreach ( array( 'a_soumettre', 'soumise', 'accord', 'n_importe_quoi' ) as $ancien ) {
+	update_post_meta( $rel_a, '_na_relecture_etat', $ancien );
+	$migrees[ $ancien ] = array( $R::etat_de( $rel_a ), $R::pourquoi_la_coche_reste( $R::etat_de( $rel_a ) ), $R::etat_des_coches( $rel_a ) );
+}
+wp_set_current_user( 0 );
+$coche_migree   = $R::cocher_la_relecture( $rel_a, true, $coord_1 );
+$journal_migree = $R::journal_de( $rel_a );
+$ligne_migree   = end( $journal_migree );
+$bien_lues      = true;
+foreach ( $migrees as $lu ) {
+	$bien_lues = $bien_lues && 'a_relire' === $lu[0] && '' === $lu[1] && false === $lu[2]['coordinateur'] && 'À relire' === $lu[2]['libelle_etat'];
+}
+na_verifier( $bien_lues && 'faite' === $coche_migree['issue'] && 'relue' === $R::etat_de( $rel_a )
+	&& 'relue' === get_post_meta( $rel_a, '_na_relecture_etat', true ) && 'coche_coordinateur' === $ligne_migree['geste']
+	&& 3 === count( $journal_migree ) && ! method_exists( $R, 'soumettre_la_notice' ) && ! method_exists( $plugin, 'soumettre_a_l_auteur' )
+	&& ! isset( $R::ETATS['a_soumettre'] ) && ! isset( $R::ETATS['soumise'] ) && ! isset( $R::ETATS['accord'] ),
+	'un état retiré ou inconnu se lit « à relire », sans erreur, et la coche l\'en sort ; rien ne soumet plus à l\'auteur', array( $migrees, $coche_migree ) );
 
 // Le Word de relecture, et le fascicule.
 $erreur_word = '';
@@ -4421,40 +4441,16 @@ na_verifier( false !== strpos( $page_coord, 'Vous pouvez retirer une illustratio
 	&& false === strpos( $page_redac, '<option value="validee"' ),
 	'le formulaire dit qu\'on peut retirer une illustration, sans champ pour en ajouter, avec ses deux boutons' );
 
-// La direction : soumettre à l'auteur, rétablir, valider, rouvrir.
+// La direction : rétablir, valider, rouvrir.
 $R::liberer_le_verrou( $rel_a, $coord_1 );
-$courriel_rel = array( 'part' => false, 'vu' => array() );
-$poste_rel    = function ( $rendu, $atts ) use ( &$courriel_rel ) {
-	$courriel_rel['vu'] = $atts;
-	return $courriel_rel['part'];
-};
-add_filter( 'pre_wp_mail', $poste_rel, 10, 2 );
-$refus_envoi = $R::soumettre_la_notice( $rel_a, $redac );
-$etat_refus  = $R::etat_de( $rel_a );
-$courriel_rel['part'] = true;
-$envoi_rel   = $R::soumettre_la_notice( $rel_a, $redac );
-$vu_envoi           = $courriel_rel['vu'];
-$courriel_rel['vu'] = array();
-$envoi_rejoue       = $R::soumettre_la_notice( $rel_a, $redac );
-$vu_rejoue          = $courriel_rel['vu'];
-$courriel_rel['vu'] = $vu_envoi;
-remove_filter( 'pre_wp_mail', $poste_rel, 10 );
-na_verifier( '' !== $refus_envoi && 'a_soumettre' === $etat_refus && 2 === $file_rel->version_de( $rel_a ),
-	'un courriel à l\'auteur qui ne part pas ne change ni l\'état ni la notice', $refus_envoi );
-na_verifier( '' === $envoi_rel && 'soumise' === $R::etat_de( $rel_a ) && 'a@example.org' === $courriel_rel['vu']['to']
-	&& 1 === count( (array) $courriel_rel['vu']['attachments'] ),
-	'la direction soumet la notice à l\'auteur d\'un geste : un courriel au responsable, le Word joint, l\'état « soumise »', $envoi_rel );
-na_verifier( '' !== $envoi_rejoue && array() === $vu_rejoue && false !== strpos( $envoi_rejoue, 'à soumettre' ) && 'soumise' === $R::etat_de( $rel_a ),
-	'le serveur refuse de soumettre une notice qui n\'est pas « à soumettre à l\'auteur » : aucun courriel ne part', $envoi_rejoue );
-$_POST = wp_slash( array( 'texte_notice' => '<p>Le coordinateur revient après coup.</p>' ) );
-$trop_tard = $R::enregistrer( $rel_a, 2, $coord_1 );
-$d_tard    = $lire_rel( $rel_a );
-na_verifier( 'inchangee' === $trop_tard['issue'] && false === strpos( $d_tard['texte_notice'], 'après coup' ),
-	'une notice soumise à l\'auteur ne se corrige plus par le coordinateur', $trop_tard );
 $_POST = wp_slash( array( 'etat' => 'validee', 'rubrique_principale' => $rubs_rel[0] ) );
 $par_le_menu = $R::enregistrer( $rel_a, 2, $redac );
 $R::liberer_le_verrou( $rel_a, $redac );
-na_verifier( 'inchangee' === $par_le_menu['issue'] && 'soumise' === $R::etat_de( $rel_a ), 'la validation ne passe pas par la liste des états', $par_le_menu );
+$_POST = wp_slash( array( 'etat' => 'a_soumettre', 'etat_vu' => 'relue', 'rubrique_principale' => $rubs_rel[0] ) );
+$par_l_ancien = $R::enregistrer( $rel_a, 2, $redac );
+$R::liberer_le_verrou( $rel_a, $redac );
+na_verifier( 'inchangee' === $par_le_menu['issue'] && 'relue' === $par_l_ancien['etat'] && 'relue' === $R::etat_de( $rel_a ),
+	'la validation ne passe pas par la liste des états, et un état retiré, posté par un ancien formulaire, ne s\'écrit pas', array( $par_le_menu, $par_l_ancien ) );
 $_POST = wp_slash( array( 'suite' => 'valider', 'garde_action' => array( 2 => 'retablir' ), 'rubrique_principale' => $rubs_rel[0] ) );
 $retabli   = $R::enregistrer( $rel_a, 2, $redac );
 $d_retabli = $lire_rel( $rel_a );
@@ -4484,7 +4480,7 @@ $reouv       = $R::rouvrir_la_notice( $rel_a, $redac, 'Une coquille dans le titr
 $journal_reouv = $R::journal_de( $rel_a );
 $ligne_reouv   = end( $journal_reouv );
 $rejoue_reouv  = $R::rouvrir_la_notice( $rel_a, $redac, '' );
-na_verifier( '' !== $refus_reouv && '' === $reouv && 'soumise' === $R::etat_de( $rel_a ) && '' !== $rejoue_reouv
+na_verifier( '' !== $refus_reouv && '' === $reouv && 'relue' === $R::etat_de( $rel_a ) && '' !== $rejoue_reouv
 	&& in_array( 'rouverte après validation', (array) $ligne_reouv['quoi'], true ) && 'Une coquille dans le titre.' === $ligne_reouv['remarque']
 	&& 'Direction Essai' === $ligne_reouv['par'],
 	'seule la direction rouvre une notice validée : elle reprend son état d\'avant, et le journal garde qui, quand et pourquoi', array( $refus_reouv, $reouv, $ligne_reouv ) );
@@ -4927,14 +4923,25 @@ na_verifier( 1 === preg_match( '#na-rel-coche--direction"[^>]*data-notice="' . $
 	&& false !== strpos( $form_dir, 'name="etat_vu" value="relue"' ) && false !== strpos( $form_dir, 'data-marque-de="' . $rel_b . '">par Direction Essai, le ' ),
 	'au formulaire de la direction, le témoin du coordinateur, sa marque avec qui et quand, et l\'état qu\'elle a vu', $form_dir );
 
-// Signalée pour un changement de fond, la coche reste, inactive, et dit pourquoi.
-$_POST = wp_slash( array( 'fond' => '1' ) );
-$R::enregistrer( $rel_b, $file_rel->version_de( $rel_b ), $coord_1 );
-$R::liberer_le_verrou( $rel_b, $coord_1 );
-$_POST    = array();
+// Une notice restée dans un état retiré se montre « à relire » au
+// sommaire, coche libre, et le menu de la direction ne la déplace pas.
+update_post_meta( $rel_b, '_na_relecture_etat', 'accord' );
+$li_ancien  = $ligne_de( $sommaire_par( $coord_1 ), $rel_b );
+$form_ancien = $formulaire_b( $redac );
+$R::liberer_le_verrou( $rel_b, $redac );
+wp_set_current_user( 0 );
+na_verifier( false !== strpos( $li_ancien, 'na-rel-etat--a_relire' ) && false === strpos( $li_ancien, 'na-rel-coche--verrouillee' )
+	&& 1 === preg_match( '#na-rel-coche--coordinateur"[^>]*aria-pressed="false"#', $li_ancien ) && false === strpos( $li_ancien, 'Accord reçu' )
+	&& false !== strpos( $form_ancien, 'name="etat_vu" value="a_relire"' ) && false === strpos( $form_ancien, 'value="accord"' )
+	&& false === strpos( $form_ancien, 'name="fond"' ),
+	'un état retiré se montre « à relire » au sommaire, coche libre, et ni le formulaire ni le menu ne le proposent', array( $li_ancien, $form_ancien ) );
+$R::cocher_la_relecture( $rel_b, true, $coord_1 );
+// Validée, la coche reste cochée et inactive, garde le focus, et dit pourquoi.
+update_post_meta( $rel_b, '_na_relecture_etat', 'validee' );
 $li_fond  = $ligne_de( $sommaire_par( $coord_1 ), $rel_b );
-na_verifier( 'a_soumettre' === $R::etat_de( $rel_b ) && 1 === preg_match( '#na-rel-coche--verrouillee"[^>]*aria-pressed="true" aria-disabled="true"#', $li_fond )
-	&& false !== strpos( $li_fond, 'Signalée pour une modification de fond : la direction décide de la suite.' ) && false === strpos( $li_fond, ' disabled' ),
+update_post_meta( $rel_b, '_na_relecture_etat', 'relue' );
+na_verifier( 1 === preg_match( '#na-rel-coche--verrouillee"[^>]*aria-pressed="true" aria-disabled="true"#', $li_fond )
+	&& false !== strpos( $li_fond, 'Validée par la direction : la coche ne se retire plus.' ) && false === strpos( $li_fond, ' disabled' ),
 	'au-delà de « relue », la coche reste cochée et inactive, garde le focus, et son explication se lit', $li_fond );
 wp_set_current_user( 0 );
 na_verifier( false === strpos( $ecran_coord, 'a@example.org' ) && false === strpos( $ecran_coord, 'example.org' ) && false !== strpos( $ecran_redac, 'a@example.org' ),
@@ -4984,13 +4991,12 @@ na_verifier( isset( $possibles_vue['comptes'][ 'compte:' . $coord_1 ], $possible
 $_POST       = wp_slash( array( 'texte_notice' => '<p>Le regard récrit la notice.</p>', 'remarque' => 'Remarque du regard.' ) );
 $ecrit_vue   = $R::enregistrer( $rel_a, $version_vue, $regard_1 );
 $R::noter_au_journal( $rel_a, $regard_1, array( 'essai' ), 'a_relire', 'a_relire', 'Trace du regard.' );
-$soumis_vue  = $R::soumettre_la_notice( $rel_a, $regard_1 );
 $_POST       = array();
 $d_vue       = $lire_rel( $rel_a );
 $verrou_vue  = $R::verrou_de( $rel_a );
 na_verifier( 'interdit' === $ecrit_vue['issue'] && $version_vue === $file_rel->version_de( $rel_a ) && false === strpos( $d_vue['texte_notice'], 'Le regard récrit' )
-	&& $journal_vue === count( $R::journal_de( $rel_a ) ) && 0 === $verrou_vue['par'] && '' !== $soumis_vue,
-	'le regard n\'enregistre rien, ne note rien au journal, ne prend pas le verrou et n\'envoie rien à l\'auteur', array( $ecrit_vue, $soumis_vue ) );
+	&& $journal_vue === count( $R::journal_de( $rel_a ) ) && 0 === $verrou_vue['par'],
+	'le regard n\'enregistre rien, ne note rien au journal et ne prend pas le verrou', $ecrit_vue );
 $coche_vue  = $R::cocher_la_relecture( $rel_a, true, $regard_1 );
 $marque_vue = $R::marquer_par_la_direction( $rel_a, true, $regard_1 );
 na_verifier( 'refus' === $coche_vue['issue'] && 'refus' === $marque_vue['issue'] && false !== strpos( $coche_vue['refus'], 'n’enregistre rien' )

@@ -18211,10 +18211,10 @@ class Notice_Archeomed_Pactols {
 	 * précédente, signé de son nom. Rend son chemin au répertoire
 	 * temporaire, ou une chaîne vide avec l'erreur.
 	 *
-	 * « $depuis » compare à une version plus ancienne que la précédente :
-	 * c'est le Word qu'on soumet à l'auteur, toutes relectures réunies,
-	 * signé alors de « $signature ». « $sans_courriels » ôte les adresses
-	 * des responsables : le coordinateur ne les lit nulle part.
+	 * « $depuis » compare à une version plus ancienne que la précédente,
+	 * toutes relectures réunies, signé alors de « $signature ».
+	 * « $sans_courriels » ôte les adresses des responsables : le
+	 * coordinateur ne les lit nulle part.
 	 *
 	 * Il se tire des versions gardées, et se refait donc à volonté : le
 	 * dépôt sur sDrive peut attendre, échouer et reprendre sans que rien ne
@@ -18269,60 +18269,6 @@ class Notice_Archeomed_Pactols {
 			return '';
 		}
 		return $chemin;
-	}
-
-	/**
-	 * Soumet à l'auteur une notice dont la relecture a touché le fond : un
-	 * courriel au responsable de l'opération, avec le Word où se lisent
-	 * toutes les modifications depuis sa version. Rend une chaîne vide, ou
-	 * ce qui a empêché l'envoi.
-	 *
-	 * Rien ne part de soi-même : c'est la rédaction qui le demande, d'un
-	 * bouton. Un courriel refusé ne change rien à la notice — on recommence.
-	 */
-	public function soumettre_a_l_auteur( $id ) {
-		$id = (int) $id;
-		$d  = get_post_meta( $id, '_na_donnees', true );
-		if ( ! is_array( $d ) || empty( $d['resp_email'] ) || ! is_email( $d['resp_email'] ) ) {
-			return 'le responsable de l’opération n’a pas d’adresse valide';
-		}
-		$versions = Notice_Archeomed_Relecture::versions_gardees( $id );
-		if ( count( $versions ) < 2 ) {
-			return 'aucune relecture n’est enregistrée pour cette notice';
-		}
-		$numeros = array_keys( $versions );
-		$erreur  = '';
-		$word    = $this->word_de_relecture( $id, max( $numeros ), $erreur, min( $numeros ), false, 'Relecture de la revue' );
-		if ( '' === $word ) {
-			return 'le Word de relecture ne se fabrique pas (' . $erreur . ')';
-		}
-		$reference = (string) get_post_meta( $id, '_na_reference', true );
-		$titre     = $this->titre_de_liste( self::figures_lisibles( $d ) );
-		$contact   = $this->adresse_de_contact();
-		$corps     = '<p>Bonjour,</p>'
-			. '<p>' . esc_html( 'Votre notice « ' . $titre . ' »' . ( '' !== $reference ? ' (référence ' . $reference . ')' : '' )
-				. ' a été relue pour la Chronique d’Archéologie médiévale. La relecture en a modifié le fond : votre accord écrit est nécessaire avant publication.' ) . '</p>'
-			. '<p>' . esc_html( 'Le document joint montre chaque modification en suivi : ce qui a été ajouté, ce qui a été retiré.'
-				. ' Répondez à ce courriel pour donner votre accord, ou pour dire ce que vous souhaitez reprendre.' ) . '</p>'
-			. '<p>' . esc_html( 'La rédaction' ) . '</p>';
-		$entetes = array( 'Content-Type: text/html; charset=UTF-8' );
-		if ( '' !== $contact && is_email( $contact ) ) {
-			$entetes[] = 'Reply-To: ' . $contact;
-		}
-		$this->derniere_erreur_mail = '';
-		$parti = false;
-		try {
-			$parti = self::courriel( $d['resp_email'], 'Votre notice relue : accord demandé — ' . $titre, $corps, $entetes,
-				array( Notice_Archeomed_Relecture::nom_du_word( $id, max( $numeros ), 'pour accord' ) => $word ) );
-		} catch ( Throwable $e ) {
-			$this->derniere_erreur_mail = $e->getMessage();
-		}
-		@unlink( $word );
-		if ( ! $parti ) {
-			return 'le courriel n’est pas parti' . ( '' !== $this->derniere_erreur_mail
-				? ' (' . Notice_Archeomed_File::expliquer_l_erreur( $this->derniere_erreur_mail ) . ')' : '' );
-		}
-		return '';
 	}
 
 	private function purge_old_tmp_files( $tmp_dir ) {

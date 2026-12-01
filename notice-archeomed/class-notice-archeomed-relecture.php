@@ -126,14 +126,17 @@ class Notice_Archeomed_Relecture {
 	const ETATS = array(
 		'a_relire'    => 'À relire',
 		'relue'       => 'Relue par le coordinateur',
-		'a_soumettre' => 'À soumettre à l’auteur',
-		'soumise'     => 'Soumise à l’auteur',
-		'accord'      => 'Accord reçu',
 		'validee'     => 'Validée par la direction',
 	);
 
+	/**
+	 * Les états que la direction choisit dans son menu. Valider passe par
+	 * son bouton ; un état d'un ancien formulaire, ou forgé, ne s'écrit pas.
+	 */
+	const ETATS_DE_LA_DIRECTION = array( 'a_relire', 'relue' );
+
 	/** Les états où le coordinateur de la rubrique corrige encore. */
-	const ETATS_DU_COORDINATEUR = array( 'a_relire', 'relue', 'a_soumettre' );
+	const ETATS_DU_COORDINATEUR = array( 'a_relire', 'relue' );
 
 	/**
 	 * La marque « relue par la direction », dans les métadonnées de la
@@ -160,7 +163,6 @@ class Notice_Archeomed_Relecture {
 		add_action( 'admin_post_na_relecture_word', array( $this, 'rendre_le_word' ) );
 		add_action( 'admin_post_na_relecture_apercu', array( $this, 'rendre_l_apercu' ) );
 		add_action( 'admin_post_na_relecture_lire', array( $this, 'rendre_la_lecture' ) );
-		add_action( 'admin_post_na_relecture_soumettre', array( $this, 'soumettre' ) );
 		add_action( 'admin_post_na_relecture_rouvrir', array( $this, 'recevoir_la_reouverture' ) );
 		add_action( 'admin_post_na_relecture_vue', array( $this, 'choisir_la_vue' ) );
 		add_action( 'admin_post_na_relecture_vue_quitter', array( $this, 'quitter_la_vue' ) );
@@ -332,17 +334,41 @@ class Notice_Archeomed_Relecture {
 		return null;
 	}
 
-	/** L'état de relecture d'une notice ; « à relire » tant que rien n'est dit. */
+	/**
+	 * L'état de relecture d'une notice ; « à relire » tant que rien n'est
+	 * dit. Un état que le plugin ne connaît plus — ceux du circuit de
+	 * l'accord de l'auteur, retiré — se lit « à relire » : la notice revient
+	 * au coordinateur, et ni le sommaire ni les coches ne trébuchent dessus.
+	 */
 	public static function etat_de( $id ) {
 		$etat = (string) get_post_meta( (int) $id, '_na_relecture_etat', true );
 		return array_key_exists( $etat, self::ETATS ) ? $etat : 'a_relire';
 	}
 
 	/**
+	 * Récrit « à relire » l'état qu'une notice garde d'un circuit retiré.
+	 * La lecture le tient déjà pour tel ; mais les écritures sont
+	 * conditionnelles, sur la valeur en base, et ne trouveraient jamais
+	 * « a_relire » là où dort « soumise » : la coche resterait refusée sans
+	 * motif. Conditionnelle elle aussi, elle ne défait rien d'un geste fait
+	 * entre-temps.
+	 */
+	private static function relever_l_etat_ancien( $id ) {
+		global $wpdb;
+		$brut = (string) get_post_meta( (int) $id, '_na_relecture_etat', true );
+		if ( '' === $brut || array_key_exists( $brut, self::ETATS ) ) {
+			return;
+		}
+		$wpdb->query( $wpdb->prepare(
+			"UPDATE {$wpdb->postmeta} SET meta_value = 'a_relire' WHERE post_id = %d AND meta_key = '_na_relecture_etat' AND meta_value = %s",
+			(int) $id, $brut ) );
+		wp_cache_delete( (int) $id, 'post_meta' );
+	}
+
+	/**
 	 * Ce droit permet-il de corriger la notice dans cet état ? La direction
 	 * tant qu'elle ne l'a pas validée ; le coordinateur de la rubrique tant
-	 * que la notice n'est pas partie vers l'auteur ni validée ; celui d'un
-	 * renvoi jamais. Une notice validée ne se corrige plus : il faut la
+	 * qu'elle n'est pas validée ; celui d'un renvoi jamais. Une notice validée ne se corrige plus : il faut la
 	 * rouvrir.
 	 */
 	public static function peut_corriger( $droit, $etat ) {
@@ -365,8 +391,7 @@ class Notice_Archeomed_Relecture {
 	 * « à relire ». Seul le coordinateur de la rubrique la pose ; celui d'un
 	 * renvoi lit sans cocher, et la direction pose l'état par son menu et
 	 * sa propre marque. Décocher ne ramène qu'une notice « relue » à « à
-	 * relire » : signalée pour un changement de fond, soumise à l'auteur ou
-	 * validée, elle a quitté les mains du coordinateur.
+	 * relire » : validée, elle a quitté les mains du coordinateur.
 	 *
 	 * L'écriture est conditionnelle, comme la prise du verrou : la base ne
 	 * change la ligne que si l'état est encore celui d'avant le clic. Deux
@@ -388,6 +413,7 @@ class Notice_Archeomed_Relecture {
 			$rendu['refus'] = 'cette notice n’est pas de vos rubriques';
 			return $rendu;
 		}
+		self::relever_l_etat_ancien( $id );
 		if ( 'principale' !== $droit['sorte'] ) {
 			$rendu['refus'] = 'renvoi' === $droit['sorte']
 				? 'une notice en renvoi se lit sans se cocher : seul le coordinateur de sa rubrique la coche'
@@ -427,20 +453,9 @@ class Notice_Archeomed_Relecture {
 		return $rendu;
 	}
 
-	/**
-	 * Pourquoi la coche du coordinateur ne se retire plus, dans l'état où
-	 * est la notice. « À soumettre » ne dit pas que la notice est partie :
-	 * rien n'est envoyé tant que la direction ne l'a pas décidé, et c'est
-	 * elle seule qui écrit à l'auteur.
-	 */
+	/** Pourquoi la coche du coordinateur ne bouge plus, dans l'état où est la notice. */
 	public static function pourquoi_la_coche_reste( $etat ) {
 		switch ( $etat ) {
-			case 'a_soumettre':
-				return 'signalée pour une modification de fond : la direction décide de la suite';
-			case 'soumise':
-				return 'soumise à l’auteur par la direction : la coche ne se retire plus';
-			case 'accord':
-				return 'l’accord de l’auteur est reçu : la coche ne se retire plus';
 			case 'validee':
 				return 'validée par la direction : la coche ne se retire plus';
 		}
@@ -817,10 +832,9 @@ class Notice_Archeomed_Relecture {
 	 *
 	 * Le droit se relit ici, sur la notice : un identifiant forgé ne donne
 	 * rien. Le coordinateur d'un renvoi ne peut que retirer le renvoi vers
-	 * sa rubrique et laisser une remarque ; celui de la rubrique ne peut
-	 * faire passer l'état qu'à « à soumettre à l'auteur » — « relue » est sa
-	 * coche, qui s'enregistre seule, d'un clic, et qu'un enregistrement du
-	 * formulaire ne touche pas. La direction ne change l'état que si elle a
+	 * sa rubrique et laisser une remarque ; celui de la rubrique ne change
+	 * pas l'état — « relue » est sa coche, qui s'enregistre seule, d'un clic,
+	 * et qu'un enregistrement du formulaire ne touche pas. La direction ne change l'état que si elle a
 	 * changé son menu : posté tel qu'il s'était ouvert, il ne défait pas la
 	 * coche qu'un coordinateur a posée entre-temps.
 	 * La direction valide par « suite = valider » : la notice est alors
@@ -873,8 +887,8 @@ class Notice_Archeomed_Relecture {
 			}
 		}
 
-		// ── L'état. Le coordinateur ne le fait qu'avancer ; la direction le
-		// pose où elle veut avant de valider. Valider ne se fait que par son
+		// ── L'état. La direction le pose où elle veut avant de valider ; le
+		// coordinateur ne le change que par sa coche. Valider ne se fait que par son
 		// bouton, et une notice validée ne se rouvre que par le sien. ─────
 		$nouvel = $etat;
 		if ( 'tout' === $droit['sorte'] && ! $fige ) {
@@ -882,14 +896,9 @@ class Notice_Archeomed_Relecture {
 			$vu      = isset( $_POST['etat_vu'] ) && is_string( $_POST['etat_vu'] ) ? sanitize_key( wp_unslash( $_POST['etat_vu'] ) ) : null;
 			if ( $valider ) {
 				$nouvel = 'validee';
-			} elseif ( array_key_exists( $demande, self::ETATS ) && 'validee' !== $demande && $demande !== $vu ) {
+			} elseif ( in_array( $demande, self::ETATS_DE_LA_DIRECTION, true ) && $demande !== $vu ) {
 				$nouvel = $demande;
 			}
-		} elseif ( 'principale' === $droit['sorte'] && $corrige && ! empty( $_POST['fond'] ) ) {
-			// « Relue » n'est plus un champ du formulaire : c'est la coche,
-			// enregistrée à part. Un formulaire ancien qui la posterait
-			// encore ne change rien.
-			$nouvel = 'a_soumettre';
 		}
 		if ( $nouvel !== $etat ) {
 			update_post_meta( $id, '_na_relecture_etat', $nouvel );
@@ -2555,12 +2564,6 @@ class Notice_Archeomed_Relecture {
 		if ( $tenant ) {
 			echo '<div class="na-rel-message na-rel-message--warning"><p>' . esc_html( sprintf(
 				'Cette notice est ouverte par %s : elle se lit, mais ne se corrige pas tant qu’elle ne l’a pas rendue.', $tenant->display_name ) ) . '</p></div>';
-		} elseif ( 'a_soumettre' === $etat && 'tout' === $droit['sorte'] ) {
-			echo '<div class="na-rel-message na-rel-message--warning"><p>' . esc_html__( 'Modification de fond : un accord écrit de l’auteur est nécessaire. Le Word à suivi de modifications lui part quand vous le demandez.', 'notice-archeomed' ) . '</p>';
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="na_relecture_soumettre">'
-				. '<input type="hidden" name="notice" value="' . (int) $id . '"><input type="hidden" name="rubrique" value="' . esc_attr( (string) ( array_search( $rubrique, $plugin->rubriques(), true ) + 1 ) ) . '">';
-			wp_nonce_field( 'na_relecture_soumettre_' . (int) $id );
-			echo '<p><button type="submit" class="na-rel-bouton">' . esc_html__( 'Soumettre à l’auteur', 'notice-archeomed' ) . '</button></p></form></div>';
 		}
 		if ( 'validee' === $etat ) {
 			echo '<div class="na-rel-message na-rel-message--success"><p><strong>' . esc_html__( 'Validée — version définitive.', 'notice-archeomed' ) . '</strong> ';
@@ -2821,12 +2824,13 @@ class Notice_Archeomed_Relecture {
 		echo '<fieldset><legend>' . esc_html__( 'Relecture', 'notice-archeomed' ) . '</legend>';
 		if ( $tout ) {
 			echo '<p class="na-rel-champ"><label for="na-rel-etat">' . esc_html__( 'État', 'notice-archeomed' ) . '</label><select id="na-rel-etat" name="etat">';
-			foreach ( self::ETATS as $cle => $libelle ) {
-				// « Validée » ne se choisit pas : elle a son bouton.
-				if ( 'validee' === $cle ) {
-					continue;
-				}
-				echo '<option value="' . esc_attr( $cle ) . '"' . selected( $cle, $etat, false ) . '>' . esc_html( $libelle ) . '</option>';
+			// « Validée » ne se choisit pas : elle a son bouton. Un état qui
+			// n'est pas au menu s'y montre quand même, en tête : sans lui, le
+			// menu s'ouvrirait sur « À relire » et l'enregistrement, voyant
+			// un changement, ramènerait la notice en arrière.
+			$choix = in_array( $etat, self::ETATS_DE_LA_DIRECTION, true ) ? self::ETATS_DE_LA_DIRECTION : array_merge( array( $etat ), self::ETATS_DE_LA_DIRECTION );
+			foreach ( $choix as $cle ) {
+				echo '<option value="' . esc_attr( $cle ) . '"' . selected( $cle, $etat, false ) . '>' . esc_html( self::ETATS[ $cle ] ) . '</option>';
 			}
 			// L'état tel que le menu s'est ouvert : posté sans changement, il
 			// ne défait pas la coche qu'un coordinateur a posée entre-temps.
@@ -2835,7 +2839,6 @@ class Notice_Archeomed_Relecture {
 		} else {
 			// « Relue » est la coche : elle s'enregistre d'un clic, à part.
 			self::afficher_les_coches( $id, $droit );
-			echo '<p><label><input type="checkbox" name="fond" value="1"' . checked( 'a_soumettre' === $etat, true, false ) . ( 'a_soumettre' === $etat ? ' disabled' : '' ) . '> ' . esc_html__( 'Modification de fond (accord de l’auteur nécessaire)', 'notice-archeomed' ) . '</label></p>';
 		}
 		echo self::champ_du_commentaire( $tout );
 		echo '</fieldset>';
@@ -3057,8 +3060,7 @@ class Notice_Archeomed_Relecture {
 			. '.na-rel-message p{margin:.4em 0}.na-rel-message--success{border-left-color:#007017}'
 			. '.na-rel-message--warning{border-left-color:#bd8600}.na-rel-message--error{border-left-color:#b32d2e}'
 			. '.na-rel-etat{display:inline-block;font-size:.85em;padding:0 .5em;border:1px solid #8c8f94;border-radius:2px;background:#f6f7f7;color:#1d2327;white-space:nowrap}'
-			. '.na-rel-etat--relue,.na-rel-etat--accord{border-color:#007017;color:#007017}'
-			. '.na-rel-etat--a_soumettre,.na-rel-etat--soumise{border-color:#825900;color:#825900}'
+			. '.na-rel-etat--relue{border-color:#007017;color:#007017}'
 			. '.na-rel-etat--validee{background:#007017;border-color:#007017;color:#fff}'
 			. '.na-rel-verrou{font-size:.85em;color:#b32d2e}.na-rel-note{font-size:.9em;color:#50575e}'
 			. '.na-rel-form fieldset{background:#fff;border:1px solid #c3c4c7;padding:8px 16px 12px;margin:0 0 16px;min-width:0}'
@@ -3649,65 +3651,6 @@ class Notice_Archeomed_Relecture {
 		self::dire( $bon ? 'success' : 'error', $lignes );
 		wp_safe_redirect( self::url( $rubrique, null === self::droit_sur( $vers ) ? 0 : $vers ) );
 		exit;
-	}
-
-	/**
-	 * Le bouton « Soumettre à l'auteur » de la direction : le courriel part
-	 * avec le Word à suivi de modifications, et la notice passe à « soumise
-	 * à l'auteur ». Un courriel refusé laisse tout en l'état, et se dit.
-	 */
-	public function soumettre() {
-		$id = isset( $_POST['notice'] ) ? absint( $_POST['notice'] ) : 0;
-		if ( ! self::peut_tout() ) {
-			wp_die( esc_html__( 'Droits insuffisants.', 'notice-archeomed' ) );
-		}
-		check_admin_referer( 'na_relecture_soumettre_' . $id );
-		// Vu comme un coordinateur, rien ne s'enregistre, d'où que vienne
-		// la demande.
-		$vue = self::vue();
-		if ( null !== $vue ) {
-			self::refuser_pendant_la_vue( $vue, $id );
-		}
-		$plugin = self::plugin();
-		$droit  = self::droit_sur( $id );
-		if ( null === $plugin || null === $droit ) {
-			wp_die( esc_html__( 'Notice inconnue.', 'notice-archeomed' ) );
-		}
-		$refus = self::soumettre_la_notice( $id );
-		self::dire( '' === $refus ? 'success' : 'error', '' === $refus
-			? 'Le courriel est parti vers l’auteur, avec le Word à suivi de modifications.'
-			: 'Rien n’est parti : ' . $refus . '.' );
-		wp_safe_redirect( self::url( self::rubrique_demandee( self::rubriques_de(), $_POST ), $id ) );
-		exit;
-	}
-
-	/**
-	 * Soumet une notice à son auteur et note l'envoi ; rend une chaîne vide,
-	 * ou ce qui l'a empêché. L'état ne change que si le courriel est parti.
-	 */
-	public static function soumettre_la_notice( $id, $utilisateur = null ) {
-		$plugin = self::plugin();
-		if ( null === $plugin ) {
-			return 'le plugin n’est pas chargé';
-		}
-		if ( self::compte( $utilisateur ) instanceof Notice_Archeomed_Regard ) {
-			return 'la relecture vue comme un coordinateur n’envoie rien';
-		}
-		// Rien ne part à l'auteur sans modification de fond : le bouton ne
-		// se montre que pour une notice « à soumettre », et le serveur le
-		// vérifie — une requête rejouée ou forgée n'envoie rien.
-		$etat = self::etat_de( $id );
-		if ( 'a_soumettre' !== $etat ) {
-			return 'la notice n’est pas « à soumettre à l’auteur » (elle est « ' . self::ETATS[ $etat ] . ' »)';
-		}
-		$refus = $plugin->soumettre_a_l_auteur( $id );
-		if ( '' !== $refus ) {
-			return $refus;
-		}
-		update_post_meta( (int) $id, '_na_relecture_etat', 'soumise' );
-		self::noter_au_journal( $id, $utilisateur, array( 'courriel à l’auteur, avec le Word à suivi de modifications',
-			'état : ' . self::ETATS[ $etat ] . ' → ' . self::ETATS['soumise'] ), $etat, 'soumise' );
-		return '';
 	}
 
 	/**

@@ -1726,23 +1726,16 @@ quitte, et expire seul au bout de cinq minutes sans nouvelles. Le dernier
 rempart reste le numéro de version : deux enregistrements partis de la même
 version ne s'écrasent pas, le second est rendu au conflit.
 
-**Les états.** À relire ; relue par le coordinateur ; à soumettre à
-l'auteur ; soumise à l'auteur ; accord reçu ; validée par la direction. Le
-coordinateur marque une notice « relue » par sa coche, ou coche
-« modification de fond » dans le formulaire, qui la fait passer à « à
-soumettre à l'auteur » : une correction de forme
-passe sans accord, une modification de fond demande l'accord écrit de
-l'auteur. Tout le reste relève de la direction ; la validation ne se fait
-que par le bouton « Valider », et la réouverture que par « Rouvrir la
-notice ». À partir de « soumise à l'auteur », le coordinateur ne corrige plus.
+**Les états.** À relire ; relue par le coordinateur ; validée par la
+direction. Le coordinateur marque une notice « relue » par sa coche ; la
+direction pose l'un ou l'autre par son menu. La validation ne se fait que
+par le bouton « Valider », et la réouverture que par « Rouvrir la notice ».
 
-**Aucun courriel ne part de lui-même vers l'auteur.** La direction voit la
-notice « à soumettre », et un bouton « Soumettre à l'auteur » envoie au
-responsable un courriel avec le Word où se lisent toutes les modifications
-depuis sa version. Un courriel refusé ne change ni la notice ni son état : on
-recommence. Le serveur refuse l'envoi pour toute notice qui n'est pas « à
-soumettre à l'auteur » : rien ne part sans modification de fond, même par
-une requête rejouée.
+Le circuit de l'accord de l'auteur (« à soumettre », « soumise », « accord
+reçu », la case « modification de fond » et le bouton « Soumettre à
+l'auteur ») est retiré depuis la 3.124. Une notice restée dans l'un de ces
+états se lit « à relire » : elle revient au coordinateur, et sa coche l'en
+sort comme les autres.
 
 **Les coches de relecture.** Chaque notice porte, au bout de sa ligne dans
 le sommaire et en double dans le formulaire, la coche du coordinateur : un
@@ -1750,9 +1743,8 @@ carré vert. Cochée, la notice est « relue par le coordinateur » ;
 décochée, elle revient « à relire ». Elle s'enregistre d'un clic, sans
 enregistrer le formulaire, et un enregistrement du formulaire ne la défait
 pas. Seul le coordinateur de la rubrique la coche : ni celui d'un renvoi,
-qui n'en voit aucune, ni la direction. Au-delà de « relue », elle reste
-cochée et inactive, et dit pourquoi au survol comme au lecteur d'écran —
-pour une modification de fond : « la direction décide de la suite ».
+qui n'en voit aucune, ni la direction. Validée, la notice garde sa coche
+cochée et inactive, qui dit pourquoi au survol comme au lecteur d'écran.
 
 La direction a sa propre marque, « relue par la direction » : un rond bleu,
 indépendant des états. Elle ne fige rien, ne valide rien — « Valider »
