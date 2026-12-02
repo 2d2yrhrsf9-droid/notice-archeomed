@@ -2290,6 +2290,8 @@ $S::oublier_la_demande();
 WP_CLI::log( 'Le dépôt, en envoi différé puis immédiat' );
 // La requête de l'auteur se joue entière : la redirection finale, qui
 // sortirait du script, est interceptée et rendue.
+// Les interceptions passent avant celle de WP-CLI, qui depuis sa 3.0 rend
+// « false » au lieu de l'adresse : elles se posent au rang 1, non au 10.
 $reglages_avant = get_option( Notice_Archeomed_Settings::OPTION_NAME, array() );
 $sortir = function ( $vers ) {
 	throw new RuntimeException( (string) $vers );
@@ -2303,7 +2305,7 @@ $capter_depot = function ( $rendu, $atts ) use ( &$deposes ) {
 	$deposes[] = array( 'objet' => $atts['subject'], 'pieces' => $pieces, 'corps' => $atts['message'] );
 	return true;
 };
-add_filter( 'wp_redirect', $sortir );
+add_filter( 'wp_redirect', $sortir, 1 );
 add_filter( 'pre_wp_mail', $capter_depot, 10, 2 );
 $jouer_un_depot = function ( $mode ) use ( $plugin, $reglages_avant ) {
 	update_option( Notice_Archeomed_Settings::OPTION_NAME, array_merge( (array) $reglages_avant, array(
@@ -2360,7 +2362,7 @@ $deposes_immediat = $deposes;
 // le refait d'après la saisie gardée, et le courriel le joint comme avant.
 $differe_issue    = $differe['id'] ? $plugin->expedier_de_la_file( $differe['id'] ) : '';
 $differe_courriel = array_slice( $deposes, count( $deposes_immediat ) );
-remove_filter( 'wp_redirect', $sortir );
+remove_filter( 'wp_redirect', $sortir, 1 );
 remove_filter( 'pre_wp_mail', $capter_depot, 10 );
 update_option( Notice_Archeomed_Settings::OPTION_NAME, $reglages_avant );
 foreach ( array( $differe, $immediat ) as $depot ) {
@@ -2691,7 +2693,7 @@ na_verifier( ! isset( $entrees['resp_email'] ) && ! isset( $entrees['texte_notic
 $forger = function ( $vers ) {
 	throw new RuntimeException( (string) $vers );
 };
-add_filter( 'wp_redirect', $forger );
+add_filter( 'wp_redirect', $forger, 1 );
 $cible_vieille = 50;
 $ts_vieux     = time() - 22 * HOUR_IN_SECONDS;
 $ts_perime    = time() - 30 * HOUR_IN_SECONDS;
@@ -2764,7 +2766,7 @@ foreach ( array( 'absente' => null, 'dans le futur' => (string) ( time() + 7200 
 }
 $sans_heure_ok = array_filter( $sans_heure, function ( $vers ) { return false !== strpos( $vers, 'notice_erreur=securite' ); } );
 $_POST = array();
-remove_filter( 'wp_redirect', $forger );
+remove_filter( 'wp_redirect', $forger, 1 );
 parse_str( (string) wp_parse_url( $vers_forge, PHP_URL_QUERY ), $retour_forge );
 foreach ( array( 'na_reprise_' ) as $prefixe ) {
 	if ( preg_match( '/notice_reprise=([a-z0-9]+)/', $vers_forge, $j_forge ) ) {
@@ -3320,7 +3322,7 @@ $mourir_fiche = function () {
 		throw new RuntimeException( 'wp_die' );
 	};
 };
-add_filter( 'wp_redirect', $sortie_fiche );
+add_filter( 'wp_redirect', $sortie_fiche, 1 );
 add_filter( 'wp_die_handler', $mourir_fiche );
 $jouer_la_fiche = function ( $post ) use ( $encart ) {
 	$_POST = $_REQUEST = $post;
@@ -3352,7 +3354,7 @@ $vers_devancee = $jouer_la_fiche( array( 'post' => $fiche_a11y, '_wpnonce' => $n
 	'na_alt' => array( 1 => 'Valeur d\'une fiche restée ouverte' ) ) );
 $apres_devancee = get_post_meta( $fiche_a11y, '_na_donnees', true );
 $_POST = $_REQUEST = array();
-remove_filter( 'wp_redirect', $sortie_fiche );
+remove_filter( 'wp_redirect', $sortie_fiche, 1 );
 remove_filter( 'wp_die_handler', $mourir_fiche );
 $sans_les_figures = function ( $d ) {
 	unset( $d['illustrations'] );
@@ -3563,7 +3565,7 @@ $mourir_a11y = function () {
 		throw new RuntimeException( 'wp_die' );
 	};
 };
-add_filter( 'wp_redirect', $sortie_a11y );
+add_filter( 'wp_redirect', $sortie_a11y, 1 );
 add_filter( 'wp_doing_ajax', '__return_true' );
 add_filter( 'wp_die_ajax_handler', $mourir_a11y );
 $_POST = $_REQUEST = array( '_ajax_nonce' => wp_create_nonce( $A::ACTION ), 'resultat' => wp_slash( wp_json_encode( $controle_brut ) ) );
@@ -3600,7 +3602,7 @@ try {
 }
 $garde_ara = $A::lire();
 $_POST = $_REQUEST = array();
-remove_filter( 'wp_redirect', $sortie_a11y );
+remove_filter( 'wp_redirect', $sortie_a11y, 1 );
 remove_filter( 'wp_doing_ajax', '__return_true' );
 remove_filter( 'wp_die_ajax_handler', $mourir_a11y );
 ob_start();
@@ -3742,7 +3744,7 @@ $ann_mourir = function () {
 		throw new RuntimeException( 'wp_die' );
 	};
 };
-add_filter( 'wp_redirect', $ann_sortie );
+add_filter( 'wp_redirect', $ann_sortie, 1 );
 add_filter( 'wp_die_handler', $ann_mourir );
 $ann_jouer = function ( $post ) {
 	$_POST = $_REQUEST = $post;
@@ -3816,7 +3818,7 @@ na_verifier( false !== strpos( $ann_vers, 'na_annuaire=supprime' ) && array() ==
 	&& 'jeanne@annuaire.test' === get_post_meta( $ann_ids[2], '_na_donnees', true )['coresp_email'],
 	'une adresse supprimée quitte les retirées, ne revient pas avec une nouvelle notice, ne reste écrite nulle part, et ses notices ne changent pas',
 	array( $ann_vers, $ann_reste, $rendu_supprime ) );
-remove_filter( 'wp_redirect', $ann_sortie );
+remove_filter( 'wp_redirect', $ann_sortie, 1 );
 remove_filter( 'wp_die_handler', $ann_mourir );
 $_POST = $_REQUEST = array();
 wp_set_current_user( $ann_utilisateur );
@@ -5753,7 +5755,7 @@ $ap_rendu = function ( $donnees ) {
 	throw new RuntimeException( 'json:' . wp_json_encode( $donnees ) );
 };
 add_action( 'notice_archeomed_reponse_en_arriere_plan', $ap_rendu );
-add_filter( 'wp_redirect', $sortir );
+add_filter( 'wp_redirect', $sortir, 1 );
 add_filter( 'pre_wp_mail', '__return_true' );
 $ap_jouer = function ( array $post, $entete = true ) use ( $plugin ) {
 	$_SERVER['REQUEST_METHOD'] = 'POST';
@@ -5867,7 +5869,7 @@ na_verifier( isset( $ap_natif['sans_json'] ) && false !== strpos( $ap_natif['san
 	'envoyée par le navigateur, la page est redirigée comme avant', $ap_natif );
 
 remove_action( 'notice_archeomed_reponse_en_arriere_plan', $ap_rendu );
-remove_filter( 'wp_redirect', $sortir );
+remove_filter( 'wp_redirect', $sortir, 1 );
 remove_filter( 'pre_wp_mail', '__return_true' );
 update_option( Notice_Archeomed_Settings::OPTION_NAME, $ap_reglages );
 parse_str( (string) wp_parse_url( isset( $ap_depot['redirect'] ) ? $ap_depot['redirect'] : '', PHP_URL_QUERY ), $ap_retour );
