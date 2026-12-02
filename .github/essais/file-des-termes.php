@@ -5942,6 +5942,235 @@ na_verifier( false !== strpos( $message_800, "800\u{00A0}mots" ) && false !== st
 	&& false !== strpos( $message_1000, "1\u{00A0}000\u{00A0}mots" ),
 	'le refus dit le plafond et demande de raccourcir, sans renvoyer vers la rédaction', array( $message_800, $message_1000 ) );
 
+WP_CLI::log( 'La version de Métopes' );
+// Deux feuilles, une par version : la 3.2 nomme autrement les titres de
+// rubrique et de notice. Les choix des titres se rangent par version, les
+// autres sont communs ; chaque version retrouve les siens au retour.
+$ST = 'Notice_Archeomed_Styles';
+$PA = 'Notice_Archeomed_Pactols';
+$reglages_version = get_option( Notice_Archeomed_Settings::OPTION_NAME, array() );
+$base_version     = (array) $reglages_version;
+unset( $base_version[ $ST::OPTION_VERSION ], $base_version[ $ST::CLE ], $base_version[ $ST::CLE_32 ] );
+$poser_les_reglages = function ( $options ) {
+	update_option( Notice_Archeomed_Settings::OPTION_NAME, $options );
+	Notice_Archeomed_Styles::oublier();
+};
+$nettoie_version = ( new ReflectionClass( 'Notice_Archeomed_Settings' ) )->newInstanceWithoutConstructor();
+$soumettre = function ( $input ) use ( $nettoie_version, $poser_les_reglages ) {
+	$out = $nettoie_version->sanitize( $input );
+	$poser_les_reglages( $out );
+	return $out;
+};
+// Le formulaire de l'onglet « Styles Métopes » tel que la page le remplit.
+$formulaire_des_styles = function () {
+	$valeurs = array();
+	foreach ( array_keys( Notice_Archeomed_Styles::definitions() ) as $cle ) {
+		$absent          = Notice_Archeomed_Styles::choix_absent( $cle );
+		$valeurs[ $cle ] = '' !== $absent ? $absent : Notice_Archeomed_Styles::de( $cle );
+	}
+	return $valeurs;
+};
+// Les styles de paragraphe qu'un document applique, par leur nom.
+$styles_appliques = function ( $doc ) use ( $corps ) {
+	$r = new ReflectionProperty( $doc, 'styles' );
+	$r->setAccessible( true );
+	$noms = array_flip( $r->getValue( $doc ) );
+	preg_match_all( '#<w:pStyle w:val="([^"]+)"/>#', implode( '', $corps->getValue( $doc ) ), $m );
+	$appliques = array();
+	foreach ( array_unique( $m[1] ) as $id ) {
+		$appliques[] = isset( $noms[ $id ] ) ? $noms[ $id ] : $id;
+	}
+	return $appliques;
+};
+$notice_dans_la_version = function () use ( $plugin, $saisie_styles, $styles_appliques ) {
+	$doc = new Notice_Archeomed_DOCX( Notice_Archeomed_Pactols::feuille_de_style( 'docx' ) );
+	na_appel( $plugin, 'remplir_le_document', array( $doc, $saisie_styles ) );
+	return $styles_appliques( $doc );
+};
+$titres_31 = array( 'Title', 'TEI_Titre 1+rubrique', 'TEI_Titre 2+notice' );
+$titres_32 = array( 'Titre 2-rubrique', 'Titre 2-sous-rubrique', 'Titre 3-notice' );
+$porte = function ( $styles, $voulus, $exclus ) {
+	return array() === array_diff( $voulus, $styles ) && array() === array_intersect( $exclus, $styles );
+};
+
+$poser_les_reglages( $base_version );
+$styles_v31 = $notice_dans_la_version();
+na_verifier( '3.1' === $ST::version() && 'modele-metopes.docx' === basename( $PA::feuille_de_style( 'docx' ) )
+	&& 'modele-metopes.rtf' === $PA::nom_de_la_feuille( 'rtf', '3.2' ) && 'modele-metopes-3.2.docx' === $PA::nom_de_la_feuille( 'docx', '3.2' )
+	&& 'Title' === $ST::de( 'rubrique' ) && 'TEI_Titre 1+rubrique' === $ST::de( 'sous_rubrique' )
+	&& 'TEI_Titre 2+notice' === $ST::de( 'titre_notice' ) && 'TEI_Titre 2+notice' === $ST::de( 'renvoi' ),
+	'sans réglage, le plugin suit la 3.1, sa feuille et ses titres d’origine', array( $ST::version(), $PA::feuille_de_style( 'docx' ) ) );
+na_verifier( $porte( $styles_v31, $titres_31, $titres_32 ),
+	'en 3.1, la notice porte Title, TEI_Titre 1+rubrique et TEI_Titre 2+notice', $styles_v31 );
+
+// Le modèle de la 3.2 : un document ordinaire, tiré du modèle à macros.
+$modele_32 = plugin_dir_path( ( new ReflectionClass( $PA ) )->getFileName() ) . $PA::DOCX_TEMPLATE_32;
+$membres_32 = array();
+$parties_32 = array( 'manifeste' => '', 'paquet' => '', 'document' => '', 'reglages' => '' );
+if ( class_exists( 'ZipArchive' ) ) {
+	$zip_32 = new ZipArchive();
+	if ( true === $zip_32->open( $modele_32 ) ) {
+		for ( $i = 0; $i < $zip_32->numFiles; $i++ ) {
+			$membres_32[] = $zip_32->getNameIndex( $i );
+		}
+		$parties_32 = array(
+			'manifeste' => (string) $zip_32->getFromName( '[Content_Types].xml' ),
+			'paquet'    => (string) $zip_32->getFromName( '_rels/.rels' ),
+			'document'  => (string) $zip_32->getFromName( 'word/_rels/document.xml.rels' ),
+			'reglages'  => (string) $zip_32->getFromName( 'word/settings.xml' ),
+		);
+		$zip_32->close();
+	}
+}
+na_verifier( in_array( 'word/styles.xml', $membres_32, true ) && array() === preg_grep( '/vba|customui/i', $membres_32 )
+	&& false === stripos( $parties_32['manifeste'], 'macroEnabled' ) && false === stripos( $parties_32['manifeste'], 'vba' )
+	&& false === stripos( $parties_32['manifeste'], 'Extension="bin"' ) && false === stripos( $parties_32['manifeste'], 'template' )
+	&& false !== strpos( $parties_32['manifeste'], '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' )
+	&& false === stripos( $parties_32['paquet'] . $parties_32['document'], 'vba' ) && false === stripos( $parties_32['paquet'], 'customui' )
+	&& false === strpos( $parties_32['paquet'], 'extensibility' ) && 0 === strpos( $parties_32['paquet'], '<?xml' )
+	&& false === strpos( $parties_32['reglages'], 'attachedTemplate' ) && false === strpos( $parties_32['reglages'], 'docVar' ),
+	'le modèle 3.2 est un document ordinaire : ni macro, ni ruban, ni modèle attaché, et déclaré comme document', array( $membres_32, $parties_32['manifeste'] ) );
+$feuille_32 = new Notice_Archeomed_DOCX( $modele_32 );
+$paragraphes_32 = $feuille_32->is_ready() ? $feuille_32->noms_des_styles( 'paragraphe' ) : array();
+na_verifier( array() === array_diff( array_merge( $titres_32, array( 'TEI_figure_description', 'TEI_figure_caption', 'heading 3', 'List Paragraph' ) ), $paragraphes_32 )
+	&& in_array( 'Hyperlink', $feuille_32->is_ready() ? $feuille_32->noms_des_styles( 'caractere' ) : array(), true ),
+	'le modèle 3.2 s’ouvre et porte ses titres, la description de figure et les styles reportés de la 3.1', $feuille_32->get_error() );
+
+// La bascule : la 3.2, puis le retour.
+$poser_les_reglages( $base_version );
+$soumettre( array( 'styles_presents' => 1, $ST::CLE => array_merge( $formulaire_des_styles(), array(
+	'titre_notice' => 'TEI_Titre 1+rubrique', 'nature' => 'TEI_archeoCHR_holder', 'rubrique' => 'Title' ) ) ) );
+$apres_31 = get_option( Notice_Archeomed_Settings::OPTION_NAME );
+na_verifier( array( 'titre_notice' => 'TEI_Titre 1+rubrique', 'nature' => 'TEI_archeoCHR_holder' ) == $apres_31[ $ST::CLE ]
+	&& ! isset( $apres_31[ $ST::CLE_32 ] ) && ! isset( $apres_31[ $ST::OPTION_VERSION ] ),
+	'en 3.1, les choix se rangent où ils ont toujours été, sans la correspondance d’origine', $apres_31 );
+$apres_bascule = $soumettre( array( $ST::OPTION_VERSION => '3.2' ) );
+$styles_v32    = $notice_dans_la_version();
+na_verifier( '3.2' === $ST::version() && 'modele-metopes-3.2.docx' === basename( $PA::feuille_de_style( 'docx' ) )
+	&& 'Titre 2-rubrique' === $ST::de( 'rubrique' ) && 'Titre 2-sous-rubrique' === $ST::de( 'sous_rubrique' )
+	&& 'Titre 3-notice' === $ST::de( 'titre_notice' ) && 'Titre 3-notice' === $ST::de( 'renvoi' )
+	&& 'TEI_archeoCHR_holder' === $ST::de( 'nature' ) && $apres_31[ $ST::CLE ] == $apres_bascule[ $ST::CLE ],
+	'en 3.2, les titres prennent leur correspondance d’origine, les autres choix restent', $apres_bascule );
+na_verifier( $porte( $styles_v32, $titres_32, $titres_31 ),
+	'en 3.2, la notice porte Titre 2-rubrique, Titre 2-sous-rubrique et Titre 3-notice', $styles_v32 );
+$soumettre( array( 'styles_presents' => 1, $ST::CLE => array_merge( $formulaire_des_styles(), array( 'sous_rubrique' => 'Title' ) ) ) );
+$apres_32 = get_option( Notice_Archeomed_Settings::OPTION_NAME );
+na_verifier( array( 'sous_rubrique' => 'Title' ) == $apres_32[ $ST::CLE_32 ]
+	&& array( 'titre_notice' => 'TEI_Titre 1+rubrique', 'nature' => 'TEI_archeoCHR_holder' ) == $apres_32[ $ST::CLE ]
+	&& 'Title' === $ST::de( 'sous_rubrique' ),
+	'en 3.2, le formulaire enregistré tel quel ne retient que le choix délibéré, à part ; les titres de la 3.1 restent', $apres_32 );
+$soumettre( array( $ST::OPTION_VERSION => '3.1' ) );
+na_verifier( '3.1' === $ST::version() && 'TEI_Titre 1+rubrique' === $ST::de( 'titre_notice' ) && 'TEI_Titre 1+rubrique' === $ST::de( 'sous_rubrique' )
+	&& 'Title' === $ST::de( 'rubrique' ) && 'TEI_Titre 2+notice' === $ST::de( 'renvoi' ) && 'TEI_archeoCHR_holder' === $ST::de( 'nature' ),
+	'de retour en 3.1, chaque titre retrouve son choix ou sa correspondance d’origine, sans rien garder de la 3.2',
+	array( $ST::de( 'rubrique' ), $ST::de( 'sous_rubrique' ), $ST::de( 'titre_notice' ), $ST::de( 'renvoi' ) ) );
+$soumettre( array( $ST::OPTION_VERSION => '3.2' ) );
+na_verifier( 'Title' === $ST::de( 'sous_rubrique' ) && 'Titre 3-notice' === $ST::de( 'titre_notice' ) && 'Titre 2-rubrique' === $ST::de( 'rubrique' ),
+	'de retour en 3.2, son choix revient, et ses titres d’origine', array( $ST::de( 'sous_rubrique' ), $ST::de( 'titre_notice' ) ) );
+$apres_inconnue = $soumettre( array( $ST::OPTION_VERSION => '4.0' ) );
+$apres_tableau  = $soumettre( array( $ST::OPTION_VERSION => array( '3.1' ) ) );
+na_verifier( '3.2' === $apres_inconnue[ $ST::OPTION_VERSION ] && '3.2' === $apres_tableau[ $ST::OPTION_VERSION ] && '3.2' === $ST::version(),
+	'une version inconnue ne change rien', array( $apres_inconnue[ $ST::OPTION_VERSION ], $apres_tableau[ $ST::OPTION_VERSION ] ) );
+$apres_retablir = $soumettre( array( 'styles_retablir' => 1 ) );
+na_verifier( ! isset( $apres_retablir[ $ST::CLE_32 ] ) && array( 'titre_notice' => 'TEI_Titre 1+rubrique' ) == $apres_retablir[ $ST::CLE ]
+	&& 'Titre 2-sous-rubrique' === $ST::de( 'sous_rubrique' ) && 'TEI_archeoCHR_fieldwork_method' === $ST::de( 'nature' ),
+	'rétablir en 3.2 ne touche que la 3.2 : les titres choisis pour la 3.1 restent', $apres_retablir );
+$soumettre( array( $ST::OPTION_VERSION => '3.1' ) );
+na_verifier( 'TEI_Titre 1+rubrique' === $ST::de( 'titre_notice' ), 'et la 3.1 les retrouve', $ST::de( 'titre_notice' ) );
+$apres_retablir_31 = $soumettre( array( 'styles_retablir' => 1 ) );
+na_verifier( ! isset( $apres_retablir_31[ $ST::CLE ] ) && 'TEI_Titre 2+notice' === $ST::de( 'titre_notice' ),
+	'rétablir en 3.1 rend ses correspondances d’origine', $apres_retablir_31 );
+
+// Un choix absent de la feuille en service : la correspondance d'origine,
+// sans le perdre.
+$poser_les_reglages( array_merge( $base_version, array( $ST::CLE => array( 'figure_description' => 'TEI_figure_description' ) ) ) );
+list( $garde_absent, $refus_absent ) = $ST::nettoyer( array( 'figure_description' => 'TEI_figure_description' ),
+	array( 'figure_description' => 'TEI_figure_description' ) );
+list( , $refus_nouveau ) = $ST::nettoyer( array( 'figure_description' => 'TEI_figure_description' ) );
+na_verifier( 'TEI_figure_description' === $ST::choix_absent( 'figure_description' ) && 'TEI_figure_caption' === $ST::de( 'figure_description' )
+	&& array( 'figure_description' => 'TEI_figure_description' ) === $garde_absent && array() === $refus_absent && 1 === count( $refus_nouveau ),
+	'en 3.1, la description sous TEI_figure_description sort sous sa correspondance d’origine ; le choix, laissé tel quel, se garde ; neuf, il est refusé',
+	array( $ST::de( 'figure_description' ), $garde_absent, $refus_absent, $refus_nouveau ) );
+$doc_desc_31 = new Notice_Archeomed_DOCX( $PA::feuille_de_style( 'docx' ) );
+na_appel( $plugin, 'remplir_le_document', array( $doc_desc_31, $saisie_alt ) );
+$suite_desc_31 = $bloc_de_figure( implode( '', $corps->getValue( $doc_desc_31 ) ) );
+$poser_les_reglages( array_merge( $base_version, array( $ST::OPTION_VERSION => '3.2',
+	$ST::CLE => array( 'figure_description' => 'TEI_figure_description' ) ) ) );
+$doc_desc_32 = new Notice_Archeomed_DOCX( $PA::feuille_de_style( 'docx' ) );
+na_appel( $plugin, 'remplir_le_document', array( $doc_desc_32, $saisie_alt ) );
+$suite_desc_32 = $bloc_de_figure( implode( '', $corps->getValue( $doc_desc_32 ) ) );
+na_verifier( '' === $ST::choix_absent( 'figure_description' ) && 'TEI_figure_description' === $ST::de( 'figure_description' )
+	&& 1 === count( preg_grep( '/^TEIfigurecaption Description : Deux murs/u', $suite_desc_31 ) )
+	&& 1 === count( preg_grep( '/^TEIfiguredescription Deux murs/u', $suite_desc_32 ) )
+	&& 1 === count( preg_grep( '/^TEIfiguredescription Le fossé longe/u', $suite_desc_32 ) )
+	&& array() === preg_grep( '/Description :/u', $suite_desc_32 ),
+	'en 3.2, la description sous son style propre se passe de « Description : » ; sous la légende, elle le garde',
+	array( $suite_desc_31, $suite_desc_32 ) );
+
+// Une feuille déposée pour la 3.2 prime sur celle du plugin, sans toucher
+// à celle de la 3.1.
+$depot_32    = wp_upload_dir();
+$dossier_32  = trailingslashit( $depot_32['basedir'] ) . 'notice-archeomed/';
+$depose_32   = $dossier_32 . $PA::DOCX_TEMPLATE_32;
+$avant_32    = file_exists( $depose_32 ) ? file_get_contents( $depose_32 ) : null;
+wp_mkdir_p( $dossier_32 );
+copy( $modele_32, $depose_32 );
+$en_service_32 = $PA::feuille_de_style( 'docx' );
+$poser_les_reglages( $base_version );
+$en_service_31 = $PA::feuille_de_style( 'docx' );
+if ( null === $avant_32 ) {
+	@unlink( $depose_32 );
+} else {
+	file_put_contents( $depose_32, $avant_32 );
+}
+na_verifier( $depose_32 === $en_service_32 && $depose_32 !== $en_service_31 && 'modele-metopes.docx' === basename( $en_service_31 ),
+	'une feuille déposée pour la 3.2 sert en 3.2 seulement', array( $en_service_32, $en_service_31 ) );
+
+// Le RTF de repli, commun : il porte les titres des deux versions et la
+// description de la 3.2 ; un style absent sort en Normal, sans erreur.
+$rtf_commun = new Notice_Archeomed_RTF( plugin_dir_path( ( new ReflectionClass( $PA ) )->getFileName() ) . $PA::RTF_TEMPLATE );
+$codes_rtf  = array();
+foreach ( array_merge( $titres_31, $titres_32, array( 'TEI_figure_description' ) ) as $nom_rtf ) {
+	$codes_rtf[ $nom_rtf ] = na_appel( $rtf_commun, 'style_code', array( $nom_rtf ) );
+}
+$rtf_commun->add_paragraph( 'Style inventé', array( array( 'text' => 'Paragraphe sans style connu' ) ) );
+$rendu_rtf = $rtf_commun->render();
+na_verifier( $rtf_commun->is_ready() && array() === array_keys( $codes_rtf, '', true ) && count( array_unique( $codes_rtf ) ) >= 6
+	&& false !== strpos( $rendu_rtf, 'Paragraphe sans style connu' ) && '' === (string) $rtf_commun->get_error(),
+	'le RTF de repli porte les titres des deux versions et TEI_figure_description ; un style absent n’empêche rien', $codes_rtf );
+
+// Le fascicule, dans chaque version.
+$fascicule_de_la_version = function () use ( $plugin, $fasc_d ) {
+	$erreur = '';
+	$chemin = na_appel( $plugin, 'fabriquer_le_fascicule', array( 'II. Constructions et habitats ecclésiastiques', array(
+		$fasc_d( 'Bayeux', 'II. Constructions et habitats ecclésiastiques' ) ), &$erreur ) );
+	$xml = '';
+	if ( '' !== $chemin && class_exists( 'ZipArchive' ) ) {
+		$zip = new ZipArchive();
+		if ( true === $zip->open( $chemin ) ) {
+			$xml = (string) $zip->getFromName( 'word/document.xml' );
+			$zip->close();
+		}
+		@unlink( $chemin );
+	}
+	preg_match_all( '#<w:pStyle w:val="([^"]+)"/>#', $xml, $m );
+	return array( array_values( array_unique( $m[1] ) ), $erreur, $xml );
+};
+$renvoi_version = na_notice( $fasc_d( 'Caen', 'I. Constructions et habitats civils', 'II. Constructions et habitats ecclésiastiques' ) );
+$GLOBALS['notice_archeomed_file']->poser_le_classement( $renvoi_version, $fasc_d( 'Caen', 'I. Constructions et habitats civils' ) );
+$poser_les_reglages( $base_version );
+list( $fasc_31, $erreur_31 ) = $fascicule_de_la_version();
+$poser_les_reglages( array_merge( $base_version, array( $ST::OPTION_VERSION => '3.2' ) ) );
+list( $fasc_32, $erreur_32, $xml_fasc_32 ) = $fascicule_de_la_version();
+wp_delete_post( $renvoi_version, true );
+na_verifier( $porte( $fasc_31, array( 'Titre', 'TEITitre1rubrique', 'TEITitre2notice' ), array( 'Titre2-rubrique', 'Titre2-sous-rubrique', 'Titre3-notice' ) ),
+	'le fascicule en 3.1 : rubrique, sous-rubrique, notices et renvois sous les titres de la 3.1', array( $fasc_31, $erreur_31 ) );
+na_verifier( $porte( $fasc_32, array( 'Titre2-rubrique', 'Titre2-sous-rubrique', 'Titre3-notice' ), array( 'Titre', 'TEITitre1rubrique', 'TEITitre2notice' ) )
+	&& false !== strpos( $xml_fasc_32, 'Voir dans la rubrique' ),
+	'le fascicule en 3.2 : rubrique, sous-rubrique, notices et renvois sous les titres de la 3.2', array( $fasc_32, $erreur_32 ) );
+
+$poser_les_reglages( $reglages_version );
+
 WP_CLI::log( 'La désactivation' );
 Notice_Archeomed_Pactols::desactiver();
 na_verifier( false === wp_next_scheduled( Notice_Archeomed_Pactols::HOOK_TERMES ),

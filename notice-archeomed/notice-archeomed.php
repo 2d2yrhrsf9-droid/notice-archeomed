@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formulaire des notices d’archéologie médiévale
  * Description: Formulaire de soumission de notice d'opération archéologique pour la Chronique d'Archéologie médiévale. Le courriel adressé à la rédaction est accompagné d'un fichier DOCX stylé Métopes. Shortcode : [notice_archeomed_pactols]
- * Version:           3.124
+ * Version:           3.125
  * Author: Rédaction d'Archéologie médiévale
  * Requires at least: 5.6
  * Requires PHP: 7.2
@@ -128,9 +128,14 @@ add_action(
 		// forme. Le RTF ensuite, et son absence ne se signale pas de la même
 		// façon — elle ne se paie que sur un hébergement dépourvu de
 		// ZipArchive, où le DOCX ne peut pas se fabriquer.
-		if ( ! file_exists( plugin_dir_path( __FILE__ ) . 'modele-metopes.docx' ) ) {
+		// Celui de la version de Métopes suivie : la 3.2 a le sien.
+		$gabarit = Notice_Archeomed_Pactols::nom_de_la_feuille( 'docx' );
+		if ( ! file_exists( plugin_dir_path( __FILE__ ) . $gabarit ) ) {
 			echo '<div class="notice notice-error"><p><strong>Chronique&nbsp;:</strong> '
-				. esc_html__( 'le gabarit modele-metopes.docx est introuvable. Il porte la feuille de styles Métopes de référence : les notices partiront sans document mis en forme.', 'notice-archeomed' )
+				. esc_html( sprintf(
+					/* translators: %s : nom du fichier du gabarit */
+					__( 'le gabarit %s est introuvable. Il porte la feuille de styles Métopes de référence : les notices partiront sans document mis en forme.', 'notice-archeomed' ),
+					$gabarit ) )
 				. '</p></div>';
 		}
 		if ( ! file_exists( plugin_dir_path( __FILE__ ) . 'modele-metopes.rtf' ) && ! class_exists( 'ZipArchive' ) ) {
@@ -177,6 +182,12 @@ class Notice_Archeomed_Pactols {
 	// Modèle RTF portant la feuille de styles Métopes, livré avec le plugin.
 	const RTF_TEMPLATE        = 'modele-metopes.rtf';
 	const DOCX_TEMPLATE       = 'modele-metopes.docx';
+	// La feuille de Métopes 3.2, pour qui suit cette version (onglet
+	// « Feuille de styles ») : ses titres de rubrique et de notice ne sont
+	// pas ceux de la 3.1. Le RTF de repli porte les styles des deux.
+	const DOCX_TEMPLATE_32    = 'modele-metopes-3.2.docx';
+	// Le style propre de la description d'une figure, en 3.2.
+	const STYLE_DE_LA_DESCRIPTION = 'TEI_figure_description';
 	// Les illustrations d'une notice, toutes ensemble. Vingt méga-octets
 	// tant que PHP coupait à vingt-cinq ; quarante depuis que le serveur de la
 	// revue accepte soixante-quatre, sans aller jusque-là : une figure ne pèse
@@ -11986,8 +11997,10 @@ class Notice_Archeomed_Pactols {
 		// message s'affiche, et non sur le premier onglet de la page.
 		$retour = Notice_Archeomed_Settings::url( 'feuille' );
 
+		// Le dépôt et le retrait valent pour la version de Métopes suivie : le
+		// gabarit de l'autre version, s'il a été déposé, reste en place.
 		if ( ! empty( $_POST['na_feuille_retirer'] ) ) {
-			foreach ( array( self::DOCX_TEMPLATE, self::RTF_TEMPLATE ) as $nom ) {
+			foreach ( array( self::nom_de_la_feuille( 'docx' ), self::RTF_TEMPLATE ) as $nom ) {
 				$depot = wp_upload_dir();
 				if ( empty( $depot['error'] ) ) {
 					@unlink( trailingslashit( $depot['basedir'] ) . 'notice-archeomed/' . $nom );
@@ -12019,8 +12032,7 @@ class Notice_Archeomed_Pactols {
 		}
 		$dossier = trailingslashit( $depot['basedir'] ) . 'notice-archeomed';
 		wp_mkdir_p( $dossier );
-		$cible = trailingslashit( $dossier )
-			. ( 'docx' === $ext ? self::DOCX_TEMPLATE : self::RTF_TEMPLATE );
+		$cible = trailingslashit( $dossier ) . self::nom_de_la_feuille( $ext );
 		if ( ! @move_uploaded_file( $source, $cible ) ) {
 			wp_safe_redirect( add_query_arg( 'na_feuille', 'ecriture', $retour ) );
 			exit;
@@ -12055,7 +12067,7 @@ class Notice_Archeomed_Pactols {
 	 * doit pas priver la revue de ses styles.
 	 */
 	public static function feuille_de_style( $format ) {
-		$nom = ( 'docx' === $format ) ? self::DOCX_TEMPLATE : self::RTF_TEMPLATE;
+		$nom   = self::nom_de_la_feuille( $format );
 		$depot = wp_upload_dir();
 		if ( empty( $depot['error'] ) ) {
 			$depose = trailingslashit( $depot['basedir'] ) . 'notice-archeomed/' . $nom;
@@ -12064,6 +12076,19 @@ class Notice_Archeomed_Pactols {
 			}
 		}
 		return plugin_dir_path( __FILE__ ) . $nom;
+	}
+
+	/**
+	 * Le nom du fichier de la feuille, livrée ou déposée, pour la version de
+	 * Métopes suivie : chaque version a son DOCX, et le RTF de repli est
+	 * commun.
+	 */
+	public static function nom_de_la_feuille( $format, $version = null ) {
+		if ( 'docx' !== $format ) {
+			return self::RTF_TEMPLATE;
+		}
+		$version = null === $version ? Notice_Archeomed_Styles::version() : $version;
+		return '3.2' === $version ? self::DOCX_TEMPLATE_32 : self::DOCX_TEMPLATE;
 	}
 
 	/**
@@ -12318,6 +12343,11 @@ class Notice_Archeomed_Pactols {
 	 * alternatif suivant l'image. Elle s'ouvre sur « Description : », pour
 	 * que le lecteur sache ce qu'il lit et que la mise en page la retrouve ;
 	 * le bloc « figure_description » des styles en décide le style.
+	 *
+	 * Sous « TEI_figure_description », le style propre que la feuille 3.2
+	 * donne à la description, l'annonce se tait : le style dit déjà ce
+	 * qu'est le paragraphe, et le mot finirait dans le texte de la
+	 * description elle-même.
 	 */
 	private function poser_la_description( $doc, $item ) {
 		$description = isset( $item['description'] ) && is_scalar( $item['description'] ) ? trim( (string) $item['description'] ) : '';
@@ -12326,10 +12356,11 @@ class Notice_Archeomed_Pactols {
 		}
 		// Les paragraphes sont ceux de « paragraphes_simples », chacun avec la
 		// mise en forme de l'auteur quand elle dit encore le même texte.
-		$forme = isset( $item['description_forme'] ) ? $item['description_forme'] : '';
+		$forme    = isset( $item['description_forme'] ) ? $item['description_forme'] : '';
+		$style    = Notice_Archeomed_Styles::de( 'figure_description' );
+		$annonce  = self::STYLE_DE_LA_DESCRIPTION === $style ? '' : "Description\u{00A0}: ";
 		foreach ( Notice_Archeomed_Forme::paragraphes( $forme, $description ) as $i => $runs ) {
-			$doc->add_paragraph( Notice_Archeomed_Styles::de( 'figure_description' ),
-				Notice_Archeomed_Forme::precede( 0 === $i ? "Description\u{00A0}: " : '', $runs ) );
+			$doc->add_paragraph( $style, Notice_Archeomed_Forme::precede( 0 === $i ? $annonce : '', $runs ) );
 		}
 	}
 
@@ -12339,10 +12370,9 @@ class Notice_Archeomed_Pactols {
 	 *
 	 * Le texte alternatif est toujours dans le texte de remplacement de
 	 * l'image : c'est là que Métopes le lit et le convertit en « figDesc ».
-	 * Il n'a son paragraphe que si la rédaction donne un style au bloc
-	 * « figure_alttext » ; un document stylé pour Métopes perd à la
-	 * conversion le paragraphe « TEI_figure_alttext », et Métopes n'affiche
-	 * le sien, sous l'image, qu'à la relecture.
+	 * Un paragraphe sous l'image le doublerait ; il n'en a donc un que si la
+	 * rédaction donne un style au bloc « figure_alttext », et « aucun » est
+	 * la correspondance d'origine comme le choix conseillé.
 	 *
 	 * C'est du texte simple, en romain : ni siècles en petites capitales ni
 	 * exposant, que le lecteur d'écran lirait de travers ; les insécables

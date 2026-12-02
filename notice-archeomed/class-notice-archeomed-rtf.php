@@ -9,9 +9,14 @@
  * est une archive zip — ne peut pas se fabriquer. Le RTF permet alors de
  * livrer tout de même un document stylé plutôt que rien.
  *
- * « modele-metopes.rtf » est donc l'exact pendant du gabarit DOCX, enregistré
- * dans l'autre format : mêmes styles, mêmes noms. Les deux se remplacent
- * ensemble quand Métopes fait évoluer sa feuille.
+ * « modele-metopes.rtf » est donc le pendant du gabarit DOCX, enregistré
+ * dans l'autre format : mêmes styles, mêmes noms. Il sert aux deux versions
+ * de Métopes que le plugin suit : il porte déjà les titres de la 3.2
+ * (« Titre 2-rubrique », « Titre 2-sous-rubrique », « Titre 3-notice »), et
+ * l'on y a ajouté « TEI_figure_description » (\s235), le seul style de la
+ * 3.2 que le plugin peut demander et qui lui manquait. Un style absent de la
+ * table sort en Normal, sans erreur : un document moins bien stylé vaut
+ * mieux qu'une notice sans document.
  *
  * Principe : on ne réinvente pas la feuille de styles. On lit le fichier
  * modèle « modele-metopes.rtf » livré avec le plugin, on en extrait l'en-tête

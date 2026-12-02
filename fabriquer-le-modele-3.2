@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Fabrique « modele-metopes-3.2.docx » à partir du gabarit Word de Métopes 3.2.
+
+Métopes livre sa feuille de styles dans un modèle à macros (.dotm) : un
+projet VBA d'un mégaoctet, un ruban à lui, et le type de contenu d'un modèle,
+non d'un document. Le plugin n'a besoin que de la feuille de styles, de la
+numérotation et de la mise en page. Ce script en tire un document ordinaire :
+
+- il retire le projet VBA (« vbaProject.bin », « vbaData.xml » et leurs
+  relations) et le ruban (« customUI/ ») ;
+- il déclare le document principal comme un document, non comme un modèle ;
+- il vide le corps en gardant la mise en page (« sectPr ») ;
+- il ôte tout rattachement à un modèle et rend les propriétés neutres : ni
+  nom de personne, ni chemin, ni compteur ;
+- il reporte de la feuille 3.1 livrée les styles que le plugin ou les
+  documents déjà reçus emploient et que la 3.2 ne déclare plus, avec leur
+  définition exacte et leurs styles liés « Car ».
+
+Rien n'est exécuté du gabarit : il est lu comme une archive, membre par
+membre. On le lance hors du dossier du gabarit, l'interpréteur isolé :
+
+    python3 -I ./fabriquer-le-modele-3.2 chemin/vers/Commons-publishing-Metopes.dotm
+
+Le résultat s'écrit dans « notice-archeomed/modele-metopes-3.2.docx ». Le
+même gabarit donne le même fichier, à l'octet près : dates des membres
+fixées, ordre fixé.
+"""
+
+import re
+import sys
+import zipfile
+from pathlib import Path
+from xml.dom import minidom
+
+RACINE = Path(__file__).resolve().parent
+MODELE_31 = RACINE / "notice-archeomed" / "modele-metopes.docx"
+CIBLE = RACINE / "notice-archeomed" / "modele-metopes-3.2.docx"
+
+# Les styles de la feuille 3.1 que la 3.2 n'a plus, par leur identifiant
+# interne : le nom affiché suit, et c'est lui que le plugin cherche.
+#
+# - « Hyperlink » porte les liens (ARK, rapport, données) ;
+# - « Emphasis », « Strong », « Normal (Web) » et « apple-converted-space »
+#   arrivent dans les textes collés depuis le Web ou un traitement de texte ;
+# - les « TEI_Titre … » et « TEI_Normal+notice » sont les titres et le texte
+#   des notices produites en 3.1, qu'on doit pouvoir rouvrir et choisir ;
+# - « adCAArcheocoordinateur » et « adlocalcommune » sont posés par la
+#   rédaction dans les fascicules déjà montés.
+A_REPORTER = [
+    "Accentuation",
+    "Lienhypertexte",
+    "NormalWeb",
+    "lev",
+    "apple-converted-space",
+    "TEINormalnotice",
+    "TEINormalnoticeCar",
+    "TEITitre1rubrique",
+    "TEITitre1rubriqueCar",
+    "TEITitre2notice",
+    "TEITitre2noticeCar",
+    "TEITitre3notice",
+    "TEITitre3noticeCar",
+    "adCAArcheocoordinateur",
+    "adlocalcommune",
+]
+
+# Les styles propres à la 3.2 que le plugin emploie : leur absence voudrait
+# dire que le gabarit fourni n'est pas celui qu'on croit.
+ATTENDUS_32 = [
+    "Titre 2-rubrique",
+    "Titre 2-sous-rubrique",
+    "Titre 3-notice",
+    "TEI_figure_description",
+    "TEI_desc_start",
+    "TEI_desc_end",
+]
+
+# Ce qui ne passe pas dans le document : le projet VBA et le ruban.
+RETIRES = {
+    "word/vbaProject.bin",
+    "word/vbaData.xml",
+    "word/_rels/vbaProject.bin.rels",
+}
+PREFIXES_RETIRES = ("customUI/",)
+
+TYPE_DOCUMENT = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+DATE = (2026, 11, 30, 10, 32, 0)
+DATE_W3C = "2026-11-30T10:32:00Z"
+
+MOTIF_STYLE = re.compile(r'<w:style\b([^>]*)>(.*?)</w:style>', re.S)
+
+
+def echec(message):
+    print(f"Échec : {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def styles_par_id(xml):
+    """Identifiant => (nom affiché, type, définition XML exacte)."""
+    styles = {}
+    for m in MOTIF_STYLE.finditer(xml):
+        ident = re.search(r'w:styleId="([^"]+)"', m.group(1))
+        nom = re.search(r'<w:name w:val="([^"]*)"', m.group(2))
+        sorte = re.search(r'w:type="([^"]+)"', m.group(1))
+        if ident and nom:
+            styles[ident.group(1)] = (nom.group(1), sorte.group(1) if sorte else "paragraph", m.group(0))
+    return styles
+
+
+def references(definition):
+    return re.findall(r'<w:(basedOn|link|next) w:val="([^"]+)"', definition)
+
+
+def feuille_32(styles_xml_32, styles_xml_31):
+    """La feuille 3.2, augmentée des styles 3.1 à reporter."""
+    de_32 = styles_par_id(styles_xml_32)
+    de_31 = styles_par_id(styles_xml_31)
+    noms_32 = {nom for nom, _, _ in de_32.values()}
+
+    for nom in ATTENDUS_32:
+        if nom not in noms_32:
+            echec(f"le gabarit fourni ne déclare pas « {nom} » : ce n'est pas la feuille 3.2 attendue.")
+
+    ajouts = []
+    for ident in A_REPORTER:
+        if ident not in de_31:
+            echec(f"la feuille 3.1 ne déclare pas l'identifiant {ident}.")
+        if ident in de_32:
+            echec(f"l'identifiant {ident} existe déjà en 3.2 : le reporter ferait un doublon.")
+        nom = de_31[ident][0]
+        if nom in noms_32:
+            echec(f"le nom « {nom} » existe déjà en 3.2 sous un autre identifiant.")
+        ajouts.append(de_31[ident][2])
+
+    fin = styles_xml_32.rfind("</w:styles>")
+    if fin < 0:
+        echec("la feuille 3.2 n'a pas de balise fermante.")
+    resultat = styles_xml_32[:fin] + "".join(ajouts) + styles_xml_32[fin:]
+
+    # Chaque renvoi d'un style à un autre doit aboutir.
+    tous = styles_par_id(resultat)
+    if len(tous) != len(de_32) + len(A_REPORTER):
+        echec("le compte des styles ne tombe pas juste après le report.")
+    for ident in A_REPORTER:
+        for sorte, cible in references(tous[ident][2]):
+            if cible not in tous:
+                echec(f"{ident} renvoie par « {sorte} » à {cible}, absent de la feuille.")
+    noms = [nom for nom, _, _ in tous.values()]
+    doublons = sorted({n for n in noms if noms.count(n) > 1})
+    if doublons:
+        echec(f"noms de style en double : {', '.join(doublons)}.")
+    return resultat
+
+
+def sans_bom(octets):
+    return octets[3:] if octets.startswith(b"\xef\xbb\xbf") else octets
+
+
+def relations_du_paquet(xml):
+    """Les relations de la racine, sans le ruban."""
+    gardees = [r for r in re.findall(r"<Relationship\b[^>]*/>", xml)
+               if "ui/extensibility" not in r and "customUI" not in r]
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            + "".join(re.sub(r"\s*/>$", "/>", r) for r in gardees) + "</Relationships>")
+
+
+def relations_du_document(xml):
+    """Les relations du document, sans le projet VBA."""
+    return re.sub(r'<Relationship\b[^>]*vbaProject[^>]*/>', "", xml)
+
+
+def types_de_contenu(xml):
+    xml = re.sub(r'<Default Extension="bin"[^>]*/>', "", xml)
+    xml = re.sub(r'<Override PartName="/word/vbaData.xml"[^>]*/>', "", xml)
+    xml = re.sub(r'<Override PartName="/customUI/[^"]*"[^>]*/>', "", xml)
+    xml, n = re.subn(r'(<Override PartName="/word/document.xml" ContentType=")[^"]*(")',
+                     r"\g<1>" + TYPE_DOCUMENT + r"\g<2>", xml)
+    if 1 != n:
+        echec("le manifeste ne déclare pas le document principal.")
+    return xml
+
+
+def corps_vide(xml):
+    """Le corps sans contenu, la mise en page gardée."""
+    sect = re.search(r"<w:sectPr\b.*?</w:sectPr>", xml, re.S)
+    if not sect:
+        echec("le gabarit n'a pas de mise en page (sectPr).")
+    xml, n = re.subn(r"<w:body>.*</w:body>", lambda _: "<w:body>" + sect.group(0) + "</w:body>", xml, flags=re.S)
+    if 1 != n:
+        echec("le corps du gabarit est introuvable.")
+    return xml
+
+
+def proprietes_neutres(xml):
+    """Ni auteur, ni dernier modificateur, ni compte de révisions."""
+    for balise in ("dc:title", "dc:subject", "dc:creator", "cp:keywords", "dc:description", "cp:lastModifiedBy"):
+        xml = re.sub(rf"<{balise}>[^<]*</{balise}>|<{balise}\s*/>", f"<{balise}></{balise}>", xml)
+    xml = re.sub(r"<cp:revision>[^<]*</cp:revision>", "<cp:revision>1</cp:revision>", xml)
+    xml = re.sub(r"(<dcterms:(created|modified)\b[^>]*>)[^<]*(</dcterms:\2>)", r"\g<1>" + DATE_W3C + r"\g<3>", xml)
+    return xml
+
+
+def application_neutre(xml):
+    """Le modèle d'origine se nomme ; les compteurs et la société partent."""
+    xml = re.sub(r"<(TotalTime|Pages|Words|Characters|Lines|Paragraphs|CharactersWithSpaces)>[^<]*</\1>", "", xml)
+    xml = re.sub(r"<HeadingPairs>.*?</HeadingPairs>|<TitlesOfParts>.*?</TitlesOfParts>", "", xml, flags=re.S)
+    xml = re.sub(r"<(Company|Manager)>[^<]*</\1>", r"<\1></\1>", xml)
+    return xml
+
+
+def reglages(xml):
+    xml = re.sub(r"<w:attachedTemplate\b[^>]*/>", "", xml)
+    if "vba" in xml.lower() or "docVar" in xml:
+        echec("les réglages du gabarit portent encore des macros ou des variables.")
+    return xml
+
+
+def main():
+    if len(sys.argv) != 2:
+        print(__doc__, file=sys.stderr)
+        return 2
+    gabarit = Path(sys.argv[1]).resolve()
+    if not gabarit.is_file():
+        echec(f"gabarit introuvable : {gabarit}")
+    if not MODELE_31.is_file():
+        echec(f"feuille 3.1 introuvable : {MODELE_31}")
+
+    with zipfile.ZipFile(MODELE_31) as z31:
+        styles_31 = z31.read("word/styles.xml").decode("utf-8")
+
+    pieces = {}
+    with zipfile.ZipFile(gabarit) as source:
+        for info in source.infolist():
+            nom = info.filename
+            if nom.startswith("/") or ".." in nom.split("/") or "\\" in nom:
+                echec(f"membre au chemin suspect : {nom!r}")
+            if info.is_dir() or nom in RETIRES or nom.startswith(PREFIXES_RETIRES):
+                continue
+            pieces[nom] = source.read(nom)
+
+    texte = lambda nom: sans_bom(pieces[nom]).decode("utf-8")
+    pieces["[Content_Types].xml"] = types_de_contenu(texte("[Content_Types].xml")).encode()
+    pieces["_rels/.rels"] = relations_du_paquet(texte("_rels/.rels")).encode()
+    pieces["word/_rels/document.xml.rels"] = relations_du_document(texte("word/_rels/document.xml.rels")).encode()
+    pieces["word/document.xml"] = corps_vide(texte("word/document.xml")).encode()
+    pieces["word/settings.xml"] = reglages(texte("word/settings.xml")).encode()
+    pieces["docProps/core.xml"] = proprietes_neutres(texte("docProps/core.xml")).encode()
+    pieces["docProps/app.xml"] = application_neutre(texte("docProps/app.xml")).encode()
+    pieces["word/styles.xml"] = feuille_32(texte("word/styles.xml"), styles_31).encode()
+    if "word/_rels/settings.xml.rels" in pieces:
+        pieces["word/_rels/settings.xml.rels"] = re.sub(
+            r"<Relationship\b[^>]*attachedTemplate[^>]*/>", "", texte("word/_rels/settings.xml.rels")).encode()
+
+    # Contrôles : XML bien formé, aucune trace de macro, chaque relation et
+    # chaque partie déclarée aboutit.
+    for nom, octets in pieces.items():
+        if nom.endswith((".xml", ".rels")):
+            try:
+                minidom.parseString(octets)
+            except Exception as erreur:  # noqa: BLE001 — on veut le nom du membre
+                echec(f"{nom} n'est pas du XML bien formé : {erreur}")
+    manifeste = pieces["[Content_Types].xml"].decode()
+    if "macroEnabled" in manifeste or "vba" in manifeste.lower() or 'Extension="bin"' in manifeste:
+        echec("le manifeste parle encore de macros.")
+    for partie in re.findall(r'<Override PartName="/([^"]+)"', manifeste):
+        if partie not in pieces:
+            echec(f"le manifeste déclare {partie}, absent de l'archive.")
+    for nom in ("_rels/.rels", "word/_rels/document.xml.rels"):
+        base = "" if nom.startswith("_rels/") else "word/"
+        for cible in re.findall(r'Target="([^"]+)"(?![^>]*TargetMode="External")', pieces[nom].decode()):
+            chemin = cible.lstrip("/") if cible.startswith("/") else base + cible
+            if chemin not in pieces:
+                echec(f"{nom} désigne {cible}, absent de l'archive.")
+    if any("vba" in n.lower() or n.startswith("customUI") for n in pieces):
+        echec("un membre de macro est resté.")
+
+    ordre = ["[Content_Types].xml", "_rels/.rels"] + [n for n in pieces if n not in ("[Content_Types].xml", "_rels/.rels")]
+    with zipfile.ZipFile(CIBLE, "w") as sortie:
+        for nom in ordre:
+            info = zipfile.ZipInfo(nom, DATE)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            sortie.writestr(info, pieces[nom])
+
+    styles = styles_par_id(pieces["word/styles.xml"].decode())
+    print(f"Écrit : {CIBLE.relative_to(RACINE)} — {len(styles)} styles, dont {len(A_REPORTER)} reportés de la 3.1.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

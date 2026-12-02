@@ -1,4 +1,4 @@
-# Formulaire des notices d’archéologie médiévale — version 3.124
+# Formulaire des notices d’archéologie médiévale — version 3.125
 
 Formulaire de soumission des notices d'opération pour la Chronique
 d'*Archéologie médiévale*. La rédaction reçoit le courriel habituel,
@@ -32,14 +32,17 @@ de contenu. Une manœuvre inutilement inquiétante.
 Les réglages et les notices vivent dans la base, jamais dans les fichiers de
 l'extension : une mise à jour ne les touche pas.
 
-**La feuille de styles de référence est `modele-metopes.docx`.** C'est elle
-que le plugin emploie, et le document joint à chaque notice est un DOCX.
+**La feuille de styles de référence est `modele-metopes.docx`**, celle de
+Métopes 3.1. C'est elle que le plugin emploie d'origine, et le document joint
+à chaque notice est un DOCX. `modele-metopes-3.2.docx` porte la feuille de
+Métopes 3.2 : elle sert quand on choisit cette version (voir « Les deux
+versions de Métopes »).
 
-Le plugin refuse de s'activer si ce gabarit manque : sans lui, aucun document
-ne peut être mis en forme.
+Le plugin refuse de s'activer si `modele-metopes.docx` manque : sans lui,
+aucun document ne peut être mis en forme.
 
 `modele-metopes.rtf` en est le pendant dans l'autre format — mêmes styles,
-mêmes noms. Il ne sert que sur un hébergement dépourvu de l'extension
+mêmes noms, et ceux de la 3.2 en plus : il sert aux deux versions. Il ne sert que sur un hébergement dépourvu de l'extension
 ZipArchive, sans laquelle un DOCX, qui est une archive zip, ne peut pas se
 fabriquer. Son absence ne se signale donc que là où il servirait.
 
@@ -316,13 +319,14 @@ de réglages et laisser la constante indéfinie.
 |---|---|
 | `notice-archeomed.php` | Plugin principal : formulaire, contrôles, envoi |
 | `class-notice-archeomed-docx.php` | Générateur du DOCX stylé |
-| `modele-metopes.docx` | Gabarit Métopes au format DOCX (styles + mise en page) |
+| `modele-metopes.docx` | Gabarit Métopes 3.1 au format DOCX (styles + mise en page) |
+| `modele-metopes-3.2.docx` | Gabarit Métopes 3.2, tiré du modèle à macros de Métopes, sans macro |
 | `class-notice-archeomed-settings.php` | Page de réglages (Réglages > Notice Archéomed) |
 | `class-notice-archeomed-file.php` | La file d'attente : inscription, expédition différée, reprises |
 | `class-notice-archeomed-rtf.php` | Générateur du RTF stylé — le repli |
 | `class-notice-archeomed-accessibilite.php` | L'onglet Accessibilité : contrôle axe-core du formulaire, trace de l'audit Ara |
-| `modele-metopes.docx` | **Feuille de styles Métopes de référence** |
-| `modele-metopes.rtf` | La même feuille dans l'autre format, pour le repli |
+| `modele-metopes.docx` | **Feuille de styles Métopes de référence** (3.1) |
+| `modele-metopes.rtf` | La même feuille dans l'autre format, pour le repli, commune aux deux versions |
 | `class-notice-archeomed-relecture.php` | La relecture sur le site : rôles, verrou, états, journal, versions, Word à suivi de modifications |
 | `.htaccess`, `index.php` | Empêchent le téléchargement direct et le listage du dossier |
 
@@ -363,6 +367,62 @@ et enregistrez-le au format RTF.
 
 Un style qui aurait disparu du modèle ne provoque pas d'erreur : le
 paragraphe concerné sort en Normal et se repère à la relecture.
+
+## Les deux versions de Métopes
+
+**Réglages ▸ Feuille de styles ▸ Version de Métopes** choisit la feuille que
+suivent les documents : **3.1**, d'origine, ou **3.2**. Rien ne change tant
+qu'on ne touche pas à ce réglage : en 3.1, les documents sont ceux d'avant.
+
+Le choix vaut pour tout document fabriqué ensuite, quel qu'il soit : le Word
+joint au courriel d'une notice, celui qu'on retélécharge depuis sa fiche, le
+Word de relecture, le fascicule, le dossier Métopes, et le RTF de repli. Une
+notice acceptée et pas encore expédiée prend la version en service au moment
+de son envoi. Les documents déjà partis ne changent pas, et la saisie des
+notices n'est pas touchée : tout se refabrique.
+
+Ce qui change en 3.2 :
+
+- **les titres** : la rubrique sort en `Titre 2-rubrique`, la sous-rubrique
+  en `Titre 2-sous-rubrique`, le titre de notice et les renvois en
+  `Titre 3-notice`, à la place de `Title`, `TEI_Titre 1+rubrique` et
+  `TEI_Titre 2+notice` ;
+- **la feuille** : `modele-metopes-3.2.docx`, avec les styles de la revue que
+  la 3.2 n'a pas, reportés de la 3.1 ; une feuille déposée dans l'onglet vaut
+  pour la version en service seulement ;
+- **la description détaillée d'une figure** peut prendre
+  `TEI_figure_description`, que la 3.2 apporte : elle se pose alors sans
+  « Description : » devant, le style disant déjà ce qu'elle est. Elle reste
+  d'origine en `TEI_figure_caption`, ouverte par « Description : », la seule
+  place que la publication reprend aujourd'hui.
+
+Tout le reste — métadonnées, texte, figures, crédits, style « à supprimer » —
+garde les mêmes styles.
+
+**Les choix de l'onglet Styles Métopes suivent la version.** Les titres ont
+une correspondance d'origine par version, et ce qu'on en choisit se range à
+part pour chacune : en passant en 3.2 puis en revenant à la 3.1, chaque
+version retrouve ses titres. Les autres blocs ont un seul choix, commun. Un
+choix qui serait absent de la feuille en service ne laisse pas le paragraphe
+en Normal : le bloc sort sous sa correspondance d'origine, l'onglet le dit en
+rouge, et le choix revient avec la feuille qui le porte. « Rétablir les
+correspondances d'origine » ne touche que la version en service.
+
+**Refaire un fascicule dans chaque version.** Le fascicule n'est pas archivé :
+il se refabrique à chaque téléchargement. Pour l'avoir en 3.2, choisir
+« Métopes 3.2 » dans **Feuille de styles ▸ Version de Métopes**, enregistrer,
+puis télécharger le fascicule de la rubrique depuis « Notices reçues » ; pour
+revenir à la 3.1, rechoisir « Métopes 3.1 » et le télécharger de nouveau. Le
+réglage valant pour tout le site, mieux vaut ne pas le laisser en 3.2 pendant
+une campagne si les documents des notices doivent rester en 3.1.
+
+**Deux points à surveiller en 3.2.** Le style `Titre 2-sous-rubrique` de la
+feuille ne porte pas de niveau de plan et ne dérive d'aucun titre : la
+conversion le reconnaît par son nom, mais Word ne le met pas dans le volet de
+navigation. Et l'intertitre du texte reste d'origine en `heading 3`, au même
+niveau que `Titre 3-notice` : s'il doit descendre d'un cran, c'est un choix
+de l'onglet Styles Métopes. Un essai de conversion par Métopes, sur un site
+d'essai, reste à faire avant d'adopter la 3.2.
 
 ## Les métadonnées dans la notice imprimée
 
@@ -635,7 +695,13 @@ un ou plusieurs paragraphes `TEI_figure_caption` qui suivent la légende et
 précèdent les crédits, le premier ouvert par « Description : ». C'est la
 seule place qui passe aujourd'hui à la publication ; le bloc « Description
 détaillée » de l'onglet Styles en change le style (« à supprimer », par
-exemple, pour la tenir hors de l'imprimé).
+exemple, pour la tenir hors de l'imprimé). En Métopes 3.2, il peut prendre
+`TEI_figure_description` : la description s'y pose sans « Description : ».
+
+La table ci-dessous vaut pour Métopes 3.1. En 3.2, les quatre titres ont leur
+correspondance à eux — rubrique `Titre 2-rubrique`, sous-rubrique
+`Titre 2-sous-rubrique`, titre de notice et renvoi `Titre 3-notice` — ; le
+reste ne change pas.
 
 | Bloc de la notice | Style Métopes |
 |---|---|
@@ -912,6 +978,16 @@ numérotée sous sa rubrique.
 Dans un fascicule, la rubrique se pose une fois en tête et la sous-rubrique
 une fois par groupe ; les notices s'y rangent par commune, dans l'ordre
 alphabétique.
+
+En Métopes 3.2, la même hiérarchie prend les titres de cette version :
+
+```
+[Titre 2-rubrique]                 IV. – Sépultures et nécropoles
+[Titre 2-sous-rubrique]            IV. 1. – Opérations de terrain
+[Titre 3-notice]                   Beneuvre, Vanvey (Côte-d'Or), Mont Aigu
+[TEI_archeoCHR_fieldwork_method]   Fouille programmée
+…
+```
 
 ## Les illustrations
 

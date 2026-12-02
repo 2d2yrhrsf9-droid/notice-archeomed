@@ -12,18 +12,34 @@ Ce contrôle rapproche donc trois choses : ce que le code demande, ce que le
 modèle livré contient, et ce que porte le fichier de stylage de référence.
 À passer chaque fois qu'on remplace le modèle.
 
+Le plugin suit deux versions de Métopes, chacune avec son modèle :
+« modele-metopes.docx » pour la 3.1, « modele-metopes-3.2.docx » pour la
+3.2. Chacun est confronté à ce que le code demande dans sa version — les
+titres d'origine n'y sont pas les mêmes —, et le RTF de repli, commun, aux
+deux. Le stylage de référence, tiré de documents produits en 3.1, ne se
+compare qu'à la 3.1. Le modèle 3.2 doit en outre rester un document sans
+macro : ni projet VBA, ni ruban, ni type de modèle.
+
     ./verifier-les-styles
 """
 
+import os
 import re
 import sys
 import zipfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
-MODELE = RACINE / "notice-archeomed" / "modele-metopes.docx"
-REFERENCE = RACINE / "reference" / "stylage_notice.docx"
+MODELES = {
+    "3.1": RACINE / "notice-archeomed" / "modele-metopes.docx",
+    "3.2": RACINE / "notice-archeomed" / "modele-metopes-3.2.docx",
+}
+RTF = RACINE / "notice-archeomed" / "modele-metopes.rtf"
+# Le stylage de référence ne suit pas le dépôt : une copie de travail
+# placée ailleurs le désigne par la variable NA_REFERENCE.
+REFERENCE = Path(os.environ.get("NA_REFERENCE") or RACINE / "reference" / "stylage_notice.docx")
 CODE = RACINE / "notice-archeomed" / "notice-archeomed.php"
+TYPE_DOCUMENT = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
 
 
 def styles_dun_docx(chemin):
@@ -71,11 +87,36 @@ def styles_poses(chemin):
 CATALOGUE = RACINE / "notice-archeomed" / "class-notice-archeomed-styles.php"
 
 
-def styles_demandes(chemin):
-    """Ce que le générateur applique : les styles encore écrits dans le code,
-    et la correspondance d'origine de chaque bloc, qui vit dans le catalogue
-    des styles. Une correspondance changée dans les réglages se contrôle, elle,
-    dans l'onglet « Styles Métopes », qui ne propose que des styles présents."""
+def defauts_du_catalogue(catalogue):
+    """La correspondance d'origine de chaque bloc, version 3.1 : celle du
+    catalogue. Un bloc qui n'a pas de paragraphe à lui (« collé au texte »,
+    « aucun ») ne demande rien."""
+    defauts = {}
+    for cle, defaut in re.findall(
+        r"'(\w+)'\s*=>\s*array\(\s*'libelle'.*?'defaut'\s*=>\s*(?:'([^']*)'|self::\w+)",
+        catalogue,
+    ):
+        defauts[cle] = defaut
+    return defauts
+
+
+def defauts_par_version(catalogue):
+    """Les correspondances d'origine qui changent avec la version."""
+    bloc = re.search(r"const DEFAUTS_PAR_VERSION = array\((.*?)\n\t\);", catalogue, re.S)
+    if not bloc:
+        return {}
+    versions = {}
+    for version, corps in re.findall(r"'(\d+\.\d+)'\s*=>\s*array\((.*?)\)", bloc.group(1), re.S):
+        versions[version] = dict(re.findall(r"'(\w+)'\s*=>\s*'([^']+)'", corps))
+    return versions
+
+
+def styles_demandes(chemin, version):
+    """Ce que le générateur applique dans une version : les styles encore
+    écrits dans le code, et la correspondance d'origine de chaque bloc, qui
+    vit dans le catalogue des styles, avec celles propres à la version. Une
+    correspondance changée dans les réglages se contrôle, elle, dans l'onglet
+    « Styles Métopes », qui ne propose que des styles présents."""
     code = chemin.read_text(encoding="utf-8")
     demandes = set(
         re.findall(r"add_(?:raw_)?paragraph\(\s*'([^']+)'", code)
@@ -83,34 +124,104 @@ def styles_demandes(chemin):
     )
     if CATALOGUE.is_file():
         catalogue = CATALOGUE.read_text(encoding="utf-8")
-        demandes |= {s for s in re.findall(r"'defaut'\s*=>\s*'([^']+)'", catalogue) if s}
+        defauts = defauts_du_catalogue(catalogue)
+        defauts.update(defauts_par_version(catalogue).get(version, {}))
+        demandes |= {s for s in defauts.values() if s}
+    if version != "3.1":
+        # Le style propre de la description, choisissable dès la 3.2, et que
+        # le code reconnaît par son nom.
+        demandes |= set(re.findall(r"const STYLE_DE_LA_DESCRIPTION\s*=\s*'([^']+)'", code))
     return demandes
 
 
+def styles_dun_rtf(chemin):
+    """Les noms de style que déclare la table des styles d'un RTF."""
+    texte = chemin.read_bytes().decode("latin-1")
+    debut = texte.find("{\\stylesheet")
+    if debut < 0:
+        return set()
+    profondeur = 0
+    for fin in range(debut, len(texte)):
+        if texte[fin] == "{":
+            profondeur += 1
+        elif texte[fin] == "}":
+            profondeur -= 1
+            if profondeur == 0:
+                break
+    table = texte[debut:fin + 1]
+    return {nom.strip() for nom in re.findall(r"\\[a-z]+-?\d* ?([^\\{};]*);\}", table) if nom.strip()}
+
+
+def defauts_du_modele_sans_macro(chemin):
+    """Ce qui ferait du modèle autre chose qu'un document ordinaire."""
+    fautes = []
+    with zipfile.ZipFile(chemin) as archive:
+        noms = archive.namelist()
+        manifeste = archive.read("[Content_Types].xml").decode("utf-8")
+        relations = archive.read("_rels/.rels").decode("utf-8-sig")
+        reglages = archive.read("word/settings.xml").decode("utf-8")
+    if any("vba" in n.lower() or n.startswith("customUI") for n in noms):
+        fautes.append("un membre de macro ou de ruban est resté")
+    if "macroEnabled" in manifeste or "vba" in manifeste.lower() or 'Extension="bin"' in manifeste:
+        fautes.append("le manifeste parle de macros")
+    if f'PartName="/word/document.xml" ContentType="{TYPE_DOCUMENT}"' not in manifeste:
+        fautes.append("le document principal n'est pas déclaré comme un document")
+    if "customUI" in relations or "extensibility" in relations:
+        fautes.append("le paquet renvoie encore au ruban")
+    if "attachedTemplate" in reglages:
+        fautes.append("le document se rattache encore à un modèle")
+    return fautes
+
+
+def controler_une_version(version, modele, rtf):
+    """Rend la liste des styles demandés dans la version, et le nombre de
+    fautes trouvées."""
+    print(f"Métopes {version} — {modele.name}")
+    styles = styles_dun_docx(modele)
+    demandes = sorted(styles_demandes(CODE, version))
+    fautes = 0
+    for style in demandes:
+        if style in styles:
+            print(f"  ✓  {style}")
+        else:
+            fautes += 1
+            print(f"  ✗  {style}   ABSENT DU MODÈLE")
+    if rtf:
+        absents_rtf = [s for s in demandes if s not in rtf]
+        for style in absents_rtf:
+            print(f"  ✗  {style}   ABSENT DU RTF DE REPLI")
+        fautes += len(absents_rtf)
+    if version != "3.1":
+        for faute in defauts_du_modele_sans_macro(modele):
+            fautes += 1
+            print(f"  ✗  {faute}")
+    print()
+    if fautes:
+        print(f"{fautes} défaut(s) en {version} : les paragraphes concernés sortiront en Normal, "
+              f"ou le modèle n'est pas un document ordinaire.")
+    else:
+        print(f"Les {len(demandes)} styles demandés en {version} sont dans le modèle"
+              + (" et dans le RTF de repli." if rtf else "."))
+    print()
+    return demandes, fautes
+
+
 def main():
-    for chemin in (MODELE, CODE):
+    for chemin in (*MODELES.values(), CODE):
         if not chemin.is_file():
             print(f"Introuvable : {chemin}", file=sys.stderr)
             return 2
 
-    modele = styles_dun_docx(MODELE)
-    reference = styles_poses(REFERENCE) if REFERENCE.is_file() else set()
-    demandes = sorted(styles_demandes(CODE))
-
-    manquants = []
-    for style in demandes:
-        if style in modele:
-            print(f"  ✓  {style}")
-        else:
-            manquants.append(style)
-            print(f"  ✗  {style}   ABSENT DU MODÈLE")
-
-    print()
-    if manquants:
-        print(f"{len(manquants)} style(s) demandé(s) par le code mais absent(s) du "
-              f"modèle : les paragraphes concernés sortiront en Normal.")
+    rtf = styles_dun_rtf(RTF) if RTF.is_file() else set()
+    fautes = 0
+    demandes_31 = []
+    for version, modele in MODELES.items():
+        demandes, nombre = controler_une_version(version, modele, rtf)
+        fautes += nombre
+        if version == "3.1":
+            demandes_31 = demandes
+    if fautes:
         return 1
-    print(f"Les {len(demandes)} styles demandés sont dans le modèle.")
 
     # Le stylage de référence, et l'écart qui s'y creuse.
     #
@@ -119,29 +230,30 @@ def main():
     # où l'on est allé lui demander où va l'image d'une figure, pour
     # s'apercevoir qu'il ignorait jusqu'au bloc de figure. L'écart se voit
     # donc ici, et il fait échouer le contrôle : un filet qu'on laisse
-    # vieillir ne rattrape plus rien.
+    # vieillir ne rattrape plus rien. Il a été produit en 3.1 : c'est à la
+    # 3.1 seule qu'il se compare.
+    reference = styles_poses(REFERENCE) if REFERENCE.is_file() else set()
     if not reference:
-        print()
         print("Pas de fichier de stylage de référence : l'écart n'est pas mesuré.")
         return 0
 
+    demandes = demandes_31
     en_avance = sorted(set(demandes) - reference)
     inemployes = sorted(reference - set(demandes))
     if inemployes:
-        print()
-        print("Styles du stylage de référence que le code n'applique jamais :")
+        print("Styles du stylage de référence que le code n'applique jamais en 3.1 :")
         for style in inemployes:
             print(f"  ·  {style}")
-    if en_avance:
         print()
-        print("Styles appliqués par le code et absents du stylage de référence :")
+    if en_avance:
+        print("Styles appliqués par le code en 3.1 et absents du stylage de référence :")
         for style in en_avance:
             print(f"  !  {style}")
         print()
         print(f"Le stylage de référence a {len(en_avance)} style(s) de retard sur le")
         print("code. Pour le remettre à jour : dans « Notices reçues », téléchargez")
         print("le document d'une notice qui porte une illustration, et remplacez")
-        print(f"{REFERENCE.relative_to(RACINE)} par ce fichier.")
+        print(f"{REFERENCE} par ce fichier.")
         return 1
 
     print("Le stylage de référence est à jour.")

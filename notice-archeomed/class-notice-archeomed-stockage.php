@@ -102,7 +102,8 @@ class Notice_Archeomed_Stockage {
 					if ( isset( $fichiers[ $chemin ] ) ) {
 						$categorie = $fichiers[ $chemin ]['categorie'];
 						self::ajouter_a_la_notice( $mesure, $fichiers[ $chemin ]['id'], 'serveur', $poids );
-					} elseif ( 0 === strpos( $nom, 'modele-metopes.' ) ) {
+					} elseif ( 1 === preg_match( '/^modele-metopes[.-]/', $nom ) ) {
+						// Les feuilles déposées, celle de la 3.2 comprise.
 						$categorie = 'styles';
 					} else {
 						$categorie = 'orphelins';

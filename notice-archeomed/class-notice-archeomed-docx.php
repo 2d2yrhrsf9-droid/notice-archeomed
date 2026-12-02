@@ -3,8 +3,8 @@
  * Générateur de fichier DOCX stylé Métopes (chaîne d'édition XML créée par le Pôle document numérique et l'infrastructure Métopes de l'université de Caen Normandie, https://www.metopes.fr) pour les notices Archéomed.
  *
  * Même principe que le générateur RTF : on ne recrée pas la feuille de
- * styles. On lit le modèle « modele-metopes.docx » livré avec le plugin,
- * on en recopie toutes les pièces (styles.xml, fontTable.xml, thème,
+ * styles. On lit le modèle livré avec le plugin — « modele-metopes.docx »
+ * pour Métopes 3.1, « modele-metopes-3.2.docx » pour la 3.2 —, on en recopie toutes les pièces (styles.xml, fontTable.xml, thème,
  * numérotation…) et l'on remplace uniquement word/document.xml par un corps
  * de document construit paragraphe par paragraphe.
  *

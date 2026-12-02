@@ -52,15 +52,17 @@ notice-archeomed/                     le dossier de l'extension, tel qu'il est i
   class-notice-archeomed-maj.php      les mises à jour depuis GitHub
   uninstall.php                       ce que la suppression de l'extension efface
   index.php                           page vide, contre le listage du dossier
-  modele-metopes.docx                 le gabarit Métopes livré (feuille de styles de référence)
-  modele-metopes.rtf                  son pendant RTF
+  modele-metopes.docx                 le gabarit Métopes 3.1 livré (feuille de styles de référence)
+  modele-metopes-3.2.docx             le gabarit Métopes 3.2, sans macro
+  modele-metopes.rtf                  le pendant RTF, commun aux deux versions
   assets/                             icônes, Quill, UTIF.js, Little CMS, pdf.js, profil sRGB
   doc/                                la présentation et cette notice
   README.md                           les choix éditoriaux et fonctionnels, détaillés
 .github/workflows/publier.yml         intégration continue et publication des versions
 .github/essais/                       les essais de non-régression, et un faux sDrive
 verifier-la-syntaxe                   filet de syntaxe PHP sans PHP (Python)
-verifier-les-styles                   confronte les styles du code au stylage de référence
+verifier-les-styles                   confronte les styles du code aux deux gabarits et au stylage de référence
+fabriquer-le-modele-3.2               tire le gabarit 3.2 du modèle à macros de Métopes (Python)
 empaqueter                            fabrique l'archive à téléverser
 ```
 
@@ -284,6 +286,7 @@ Destinataires · Numéro et iconographie · Normes éditoriales · Styles Métop
 - **Mises à jour** : `maj_github`, `github_depot`, `github_jeton`.
 - **`normes`** : les choix éditoriaux, décrits par `Notice_Archeomed_Normes::catalogue()` — siècles (`siecle_mot`, `siecle_chiffres`, `siecle_ordinal`), typographie (`typographie`, `espace_ponctuation`, `annees`), composition (`titre_notice`, `lieu_dit_italique`, `figure_abreviation`, `figure_numero`), dépôt (`photo_largeur_cm`, `photo_hauteur_cm`, `photo_ppp`, `trait_ppp`, `mots_min`, `mots_max`, `mots_plafond` — depuis la 3.118, le plafond des mots, 0 pour aucun —, `alt_conseille`), `sigles` (liste « SIGLE = développement »), `avis` (les familles d'avis données au dépôt). Le code lit une norme par `Notice_Archeomed_Normes::valeur( 'cle' )`.
 - **`styles`** : la correspondance de chaque bloc de la notice avec un style de la feuille, décrite par `Notice_Archeomed_Styles::catalogue()`. Le code n'écrit jamais un nom de style en dur : il appelle `Notice_Archeomed_Styles::de( 'bloc' )`. Un choix est refusé s'il n'existe pas dans la feuille installée.
+- **`metopes_version`** : `3.1` (d'origine, quand la clé manque) ou `3.2`, lue par `Notice_Archeomed_Styles::version()`. Elle choisit la feuille (`Notice_Archeomed_Pactols::nom_de_la_feuille()`) et les correspondances d'origine des titres (`DEFAUTS_PAR_VERSION`, par `Notice_Archeomed_Styles::defaut()`). Les choix des blocs communs et ceux des titres en 3.1 vivent sous `styles` ; ceux des titres en 3.2 sous **`styles_32`** (`choix_de()`, `ranger()`, `retablir()`). Un choix absent de la feuille en service retombe sur la correspondance d'origine de la version (`de()`, `choix_absent()`).
 
 `sanitize()` ne repart pas de zéro : il complète l'option existante, onglet par onglet (les témoins `*_presents` disent qu'un onglet a été soumis), et se protège du double passage que WordPress fait quand l'option n'existe pas encore.
 
@@ -291,7 +294,7 @@ Destinataires · Numéro et iconographie · Normes éditoriales · Styles Métop
 
 ### Principe
 
-On ne recrée pas la feuille de styles : `Notice_Archeomed_DOCX` ouvre le gabarit (`modele-metopes.docx`, ou celui déposé dans l'onglet Feuille de styles), recopie toutes ses pièces et ne remplace que `word/document.xml`, les relations, le manifeste des types et les propriétés du document. Les styles sont désignés par leur **nom affiché** (« TEI_figure_caption ») et résolus vers l'identifiant interne en lisant `styles.xml`. Remplacer le gabarit suffit donc à suivre une évolution de Métopes. Le style « à supprimer » n'est pas dans la feuille : il est injecté à l'écriture ; il porte tout ce que la rédaction doit lire mais qui ne doit pas être publié (avis, termes non retenus, description d'une figure à placer…).
+On ne recrée pas la feuille de styles : `Notice_Archeomed_DOCX` ouvre le gabarit de la version suivie (`modele-metopes.docx` en 3.1, `modele-metopes-3.2.docx` en 3.2, ou celui déposé sous le même nom dans l'onglet Feuille de styles), recopie toutes ses pièces et ne remplace que `word/document.xml`, les relations, le manifeste des types et les propriétés du document. Les styles sont désignés par leur **nom affiché** (« TEI_figure_caption ») et résolus vers l'identifiant interne en lisant `styles.xml`. Remplacer le gabarit suffit donc à suivre une évolution de Métopes. Le style « à supprimer » n'est pas dans la feuille : il est injecté à l'écriture ; il porte tout ce que la rédaction doit lire mais qui ne doit pas être publié (avis, termes non retenus, description d'une figure à placer…).
 
 ### API du générateur
 
@@ -351,7 +354,7 @@ Accessibilité : chaque champ a son étiquette et son `aria-describedby`, les er
 
 ```sh
 ./verifier-la-syntaxe notice-archeomed/*.php   # syntaxe, doublons de classes, commentaires décrochés
-./verifier-les-styles                         # après un changement de modele-metopes.docx
+./verifier-les-styles                         # après un changement de l'un des gabarits
 ./empaqueter                                  # l'archive à téléverser
 ```
 
@@ -399,7 +402,8 @@ Sur un site dont l'environnement est `local` ou `development` (`WP_ENVIRONMENT_T
 - **Planificateur** : sans WP-Cron ni tâche système, rien ne part en différé, et rien ne se range sur sDrive.
 - **Temps d'exécution** : le rangement et l'export partagent un budget de soixante secondes compté depuis le début de la requête (`Notice_Archeomed_Rangement::echeance()`), parce que le planificateur peut les lancer l'un après l'autre dans la même requête ; chacun garde une marge avant de commencer un fichier (25 s pour le rangement, 30 s pour une figure de l'export). Un passage coupé par le serveur compte comme un essai manqué.
 - **Concurrence** : éprouvée à chaque envoi sur `main` par le travail `charger` de l'intégration continue : un WordPress sur MariaDB, servi par huit processus PHP, reçoit vingt-cinq dépôts de deux figures à la même seconde, puis quatre passages du planificateur se disputent les notices ; il doit rester vingt-cinq notices, chacune sa référence, toutes expédiées une seule fois (`.github/essais/charge.php` et `charge-verification.php`). Puis les vingt-cinq sont corrigées par leur lien à la même seconde, cinq d'entre elles deux fois depuis deux pages ouvertes sur la même version : une seule des deux doit passer, et chaque notice être récrite en place, une version de plus, et repartir une seule fois (`corrections.php` et `corrections-verification.php`). Ce n'est pas une mesure de charge de la production : les environnements en SQLite (Playground) ne reproduisent pas les écritures simultanées, et la vérification anti-robot est suspendue pour l'essai.
-- **Évolutions de Métopes** : remplacer le gabarit, lancer `verifier-les-styles`, ajuster la correspondance dans l'onglet Styles Métopes plutôt que le code.
+- **Évolutions de Métopes** : remplacer le gabarit, lancer `verifier-les-styles`, ajuster la correspondance dans l'onglet Styles Métopes plutôt que le code. Le gabarit 3.2 se refait depuis le `.dotm` de Métopes par `python3 -I ./fabriquer-le-modele-3.2 <dotm>` ; une version de plus s'ajoute à `VERSIONS`, `DEFAUTS_PAR_VERSION` et `nom_de_la_feuille()`.
+- **Version de Métopes** : elle vaut pour tout document fabriqué après le changement, y compris le Word d'une notice encore en file d'envoi ; le `Titre 2-sous-rubrique` de la 3.2 n'a ni niveau de plan ni style parent.
 - **Courriel** : le serveur de la revue refuse au-delà d'une dizaine de méga-octets ; l'essai de poids de l'onglet Courriel mesure la limite réelle. Les aperçus posés dans le corps comptent dans ce poids comme des pièces jointes ; les originaux, eux, ne voyagent plus.
 
 ## 15. Exploitation

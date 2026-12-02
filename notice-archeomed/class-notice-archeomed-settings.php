@@ -547,17 +547,28 @@ class Notice_Archeomed_Settings {
 			Notice_Archeomed_Normes::oublier();
 		}
 
+		// La version de Métopes suivie : elle choisit la feuille, donc les
+		// styles proposés et les titres d'origine. Une valeur inconnue ne
+		// change rien.
+		if ( isset( $input[ Notice_Archeomed_Styles::OPTION_VERSION ] ) && is_scalar( $input[ Notice_Archeomed_Styles::OPTION_VERSION ] ) ) {
+			$version = (string) $input[ Notice_Archeomed_Styles::OPTION_VERSION ];
+			if ( in_array( $version, Notice_Archeomed_Styles::VERSIONS, true ) ) {
+				$out[ Notice_Archeomed_Styles::OPTION_VERSION ] = $version;
+			}
+			Notice_Archeomed_Styles::oublier();
+		}
+
 		// La correspondance des styles Métopes : un style refusé — absent de
 		// la feuille, ou du mauvais type — garde la valeur d'avant et le dit.
+		// Les choix valent pour la version suivie ; ceux des titres de
+		// l'autre version restent en réserve.
 		if ( ! empty( $input['styles_retablir'] ) ) {
-			unset( $out[ Notice_Archeomed_Styles::CLE ] );
+			$out = Notice_Archeomed_Styles::retablir( $out, Notice_Archeomed_Styles::version( $out ) );
 			Notice_Archeomed_Styles::oublier();
 		} elseif ( ! empty( $input['styles_presents'] ) ) {
-			list( $styles, $refuses ) = Notice_Archeomed_Styles::nettoyer(
+			list( $out, $refuses ) = Notice_Archeomed_Styles::enregistrer( $out,
 				isset( $input[ Notice_Archeomed_Styles::CLE ] ) && is_array( $input[ Notice_Archeomed_Styles::CLE ] )
-					? $input[ Notice_Archeomed_Styles::CLE ] : array(),
-				isset( $out[ Notice_Archeomed_Styles::CLE ] ) ? $out[ Notice_Archeomed_Styles::CLE ] : array() );
-			$out[ Notice_Archeomed_Styles::CLE ] = $styles;
+					? $input[ Notice_Archeomed_Styles::CLE ] : array() );
 			Notice_Archeomed_Styles::oublier();
 			if ( ! empty( $refuses ) ) {
 				add_settings_error( self::OPTION_NAME, 'styles_refuses',
@@ -1940,6 +1951,14 @@ class Notice_Archeomed_Settings {
 			correspondance, comme les blocs d’index Pactols, qui nomment le
 			style du paragraphe où ils se collent.
 		</p>
+		<p style="max-width:46em">
+			<?php
+			echo esc_html( sprintf( 'Feuille de Métopes %s.', Notice_Archeomed_Styles::version() ) ) . ' ';
+			echo esc_html( 'Les titres de rubrique et de notice ont leurs choix à part pour chaque version : en changeant de version, à l’onglet ' )
+				. '<a href="' . esc_url( self::url( 'feuille' ) ) . '">' . esc_html( 'Feuille de styles' ) . '</a>'
+				. esc_html( ', on retrouve ceux de l’autre. Les autres blocs gardent les leurs dans les deux versions.' );
+			?>
+		</p>
 		<?php
 		if ( empty( $feuille['paragraphe'] ) ) {
 			echo '<div class="notice notice-warning inline"><p>'
@@ -1950,7 +1969,11 @@ class Notice_Archeomed_Settings {
 			echo '<h2>' . esc_html( $groupe['titre'] ) . '</h2>';
 			echo '<table class="form-table" role="presentation">';
 			foreach ( $groupe['blocs'] as $cle => $bloc ) {
-				$actuel = Notice_Archeomed_Styles::de( $cle );
+				// Le choix enregistré, même absent de la feuille : le menu le
+				// garde, et l'enregistrement ne le perd pas.
+				$absent = Notice_Archeomed_Styles::choix_absent( $cle );
+				$actuel = '' !== $absent ? $absent : Notice_Archeomed_Styles::de( $cle );
+				$defaut = Notice_Archeomed_Styles::defaut( $cle );
 				$id     = 'na_style_' . $cle;
 				$liste  = $feuille[ $bloc['type'] ];
 				echo '<tr><th scope="row"><label for="' . esc_attr( $id ) . '">' . esc_html( $bloc['libelle'] ) . '</label></th><td>';
@@ -1958,22 +1981,32 @@ class Notice_Archeomed_Settings {
 				$vide = Notice_Archeomed_Styles::libelle_du_vide( $bloc );
 				if ( '' !== $vide ) {
 					echo '<option value=""' . selected( $actuel, '', false ) . '>'
-						. esc_html( '— ' . $vide . ' —' . ( '' === $bloc['defaut'] ? ' (d’origine)' : '' ) ) . '</option>';
+						. esc_html( '— ' . $vide . ' —' . ( '' === $defaut ? ' (d’origine)' : '' ) ) . '</option>';
 				}
 				if ( '' !== $actuel && ! in_array( $actuel, $liste, true ) ) {
 					echo '<option value="' . esc_attr( $actuel ) . '" selected>' . esc_html( $actuel . ' — absent de la feuille' ) . '</option>';
 				}
 				foreach ( $liste as $style ) {
 					echo '<option value="' . esc_attr( $style ) . '"' . selected( $actuel, $style, false ) . '>'
-						. esc_html( $style . ( $style === $bloc['defaut'] ? ' (d’origine)' : '' ) ) . '</option>';
+						. esc_html( $style . ( $style === $defaut ? ' (d’origine)' : '' ) ) . '</option>';
 				}
 				echo '</select> <span class="description">'
 					. esc_html( 'caractere' === $bloc['type'] ? 'style de caractère' : 'style de paragraphe' ) . '</span>';
-				if ( '' !== $actuel && ! empty( $liste ) && ! in_array( $actuel, $liste, true ) ) {
+				if ( '' !== $absent ) {
+					// Le bloc sort sous sa correspondance d'origine ; si la
+					// feuille ne la porte pas non plus, en Normal.
+					if ( '' === $defaut ) {
+						$repli = $vide;
+					} elseif ( in_array( $defaut, $liste, true ) ) {
+						$repli = '« ' . $defaut . ' »';
+					} else {
+						$repli = '« ' . $defaut . ' », absente elle aussi : en Normal';
+					}
 					echo '<p class="description" style="color:#b32d2e">' . Notice_Archeomed_File::verdict( false ) . ' '
-						. esc_html__( 'Ce style n’est plus dans la feuille installée : le bloc sort en Normal. Choisissez-en un autre.', 'notice-archeomed' ) . '</p>';
-				} elseif ( $actuel !== $bloc['defaut'] ) {
-					echo '<p class="description">' . esc_html( 'D’origine : ' . ( '' === $bloc['defaut'] ? $vide : $bloc['defaut'] ) ) . '</p>';
+						. esc_html( sprintf( 'Ce style n’est pas dans la feuille de Métopes %1$s installée : le bloc sort sous sa correspondance d’origine, %2$s. Le choix est gardé pour une feuille qui le porte ; choisissez-en un autre pour celle-ci.',
+							Notice_Archeomed_Styles::version(), $repli ) ) . '</p>';
+				} elseif ( $actuel !== $defaut ) {
+					echo '<p class="description">' . esc_html( 'D’origine : ' . ( '' === $defaut ? $vide : $defaut ) ) . '</p>';
 				}
 				echo '</td></tr>';
 			}
@@ -1982,7 +2015,7 @@ class Notice_Archeomed_Settings {
 		submit_button( __( 'Enregistrer', 'notice-archeomed' ), 'primary', 'submit', false );
 		echo ' ';
 		echo '<button type="submit" class="button" name="' . esc_attr( self::OPTION_NAME ) . '[styles_retablir]" value="1"'
-			. ' onclick="return confirm(\'Rétablir toutes les correspondances d’origine ? Les choix faits ici seront oubliés.\');">'
+			. ' onclick="return confirm(\'Rétablir toutes les correspondances d’origine de cette version ? Les choix faits ici seront oubliés.\');">'
 			. esc_html__( 'Rétablir les correspondances d’origine', 'notice-archeomed' ) . '</button>';
 		echo '</form>';
 	}
@@ -2719,12 +2752,46 @@ class Notice_Archeomed_Settings {
 			Métopes de l’université de Caen Normandie. Sa feuille de styles donne leur
 			forme aux notices et aux fascicules.
 		</p>
+
+		<h3>Version de Métopes</h3>
+		<?php
+		$version = Notice_Archeomed_Styles::version();
+		self::ouvrir_les_reglages();
+		?>
+		<p class="description" style="max-width:46em">
+			La version de la chaîne Métopes à laquelle la revue confie ses documents.
+			Tout document Word produit après le changement — notice, fascicule,
+			export — suit la feuille de cette version ; ceux déjà produits ne
+			changent pas. La 3.2 nomme autrement les titres : «&nbsp;Titre
+			2-rubrique&nbsp;» pour la rubrique, «&nbsp;Titre 2-sous-rubrique&nbsp;»
+			pour la famille d’opérations, «&nbsp;Titre 3-notice&nbsp;» pour le titre
+			de la notice et les renvois. Les correspondances choisies pour ces titres,
+			à l’onglet <a href="<?php echo esc_url( self::url( 'styles' ) ); ?>">Styles Métopes</a>,
+			sont gardées à part pour chaque version.
+		</p>
+		<fieldset>
+			<legend class="screen-reader-text">Version de Métopes</legend>
+			<?php foreach ( Notice_Archeomed_Styles::VERSIONS as $possible ) : ?>
+				<label style="margin-right:2em">
+					<input type="radio" name="<?php echo esc_attr( self::OPTION_NAME . '[' . Notice_Archeomed_Styles::OPTION_VERSION . ']' ); ?>"
+						value="<?php echo esc_attr( $possible ); ?>" <?php checked( $version, $possible ); ?>>
+					<?php echo esc_html( 'Métopes ' . $possible . ( Notice_Archeomed_Styles::VERSION_PAR_DEFAUT === $possible ? ' (d’origine)' : '' ) ); ?>
+				</label>
+			<?php endforeach; ?>
+		</fieldset>
+		<?php
+		submit_button( __( 'Enregistrer la version', 'notice-archeomed' ), 'primary', 'submit', false );
+		echo '</form>';
+		?>
+
+		<h3>Feuille en service</h3>
 		<table class="widefat striped" style="max-width:46em">
 			<tbody>
 				<tr><th scope="row" style="width:36%">En service</th>
-					<td><?php echo $feuille['deposee']
+					<td><?php echo esc_html( ( $feuille['deposee']
 						? 'la feuille déposée depuis cette page'
-						: 'la feuille livrée avec le plugin'; ?></td></tr>
+						: 'la feuille livrée avec le plugin' ) . ', pour Métopes ' . $version ); ?>
+						<br><code><?php echo esc_html( basename( $feuille['chemin'] ) ); ?></code></td></tr>
 				<?php if ( $feuille['presente'] ) : ?>
 					<tr><th scope="row">Date du document</th>
 						<td><?php echo '' !== $feuille['modifiee']
@@ -2750,7 +2817,10 @@ class Notice_Archeomed_Settings {
 			(<code>.docx</code>) : inutile d’aller dans le dossier du plugin. Les
 			styles sont reconnus par leur nom, aucune modification du code n’est
 			nécessaire. La feuille déposée vit dans les téléversements du site : une
-			mise à jour de l’extension ne l’efface pas.
+			mise à jour de l’extension ne l’efface pas. Elle vaut pour la version
+			choisie ci-dessus, Métopes <?php echo esc_html( $version ); ?> : celle
+			de l’autre version reste à sa place. Un gabarit <code>.rtf</code> sert
+			aux deux.
 		</p>
 		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="na_feuille">
@@ -2782,8 +2852,11 @@ class Notice_Archeomed_Settings {
 			<summary>Pour la maintenance</summary>
 			<p>
 				Depuis le dépôt du plugin, passez <code>./verifier-les-styles</code>
-				après tout changement de <code>modele-metopes.docx</code> : il liste
-				les styles qu’emploie le code et que le gabarit ne déclare plus.
+				après tout changement de <code>modele-metopes.docx</code> ou de
+				<code>modele-metopes-3.2.docx</code> : il liste, pour chaque version,
+				les styles qu’emploie le code et que le gabarit ne déclare plus. Le
+				second se refait depuis le gabarit Word de Métopes 3.2 par
+				<code>./fabriquer-le-modele-3.2</code>.
 			</p>
 		</details>
 		<?php
