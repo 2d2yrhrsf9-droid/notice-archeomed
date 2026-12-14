@@ -48,17 +48,27 @@ class Notice_Archeomed_Styles {
 	const VERSION_PAR_DEFAUT = '3.1';
 
 	/**
-	 * Les correspondances d'origine qui changent avec la version : celles du
-	 * catalogue valent pour la 3.1. La 3.2 a ses titres à elle — « Titre
-	 * 2-rubrique », « Titre 2-sous-rubrique », « Titre 3-notice » —, que sa
-	 * conversion lit comme la tête du fascicule et le titre de la notice.
+	 * Les correspondances d'origine des titres pour chaque version autre que
+	 * la 3.1, dont celles du catalogue font foi. Les titres se rangent à part
+	 * par version (`a_part`), même quand leur correspondance d'origine est
+	 * la même.
+	 *
+	 * La 3.2 garde les titres de la 3.1. Son modèle porte bien « Titre
+	 * 2-rubrique », « Titre 2-sous-rubrique » et « Titre 3-notice », mais sa
+	 * conversion ne les lit pas comme rubrique et notice : la division ne
+	 * prend de sous-type que d'un style « +surcharge », et la rubrique sous
+	 * « Titre 2 » saute un niveau. Essayé le 14 décembre 2026 sur la
+	 * conversion Word de Métopes 3.2.1 : ni rubrique ni notice, et le XML est
+	 * refusé. Or la chaîne OpenEdition des chroniques exige ces deux
+	 * divisions. Avec « TEI_Titre 1+rubrique » et « TEI_Titre 2+notice », que
+	 * le modèle 3.2 porte aussi, elles y sont.
 	 */
 	const DEFAUTS_PAR_VERSION = array(
 		'3.2' => array(
-			'rubrique'      => 'Titre 2-rubrique',
-			'sous_rubrique' => 'Titre 2-sous-rubrique',
-			'titre_notice'  => 'Titre 3-notice',
-			'renvoi'        => 'Titre 3-notice',
+			'rubrique'      => 'Title',
+			'sous_rubrique' => 'TEI_Titre 1+rubrique',
+			'titre_notice'  => 'TEI_Titre 2+notice',
+			'renvoi'        => 'TEI_Titre 2+notice',
 		),
 	);
 

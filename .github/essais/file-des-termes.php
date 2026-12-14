@@ -5990,6 +5990,8 @@ $notice_dans_la_version = function () use ( $plugin, $saisie_styles, $styles_app
 	return $styles_appliques( $doc );
 };
 $titres_31 = array( 'Title', 'TEI_Titre 1+rubrique', 'TEI_Titre 2+notice' );
+// Les titres propres au modèle 3.2 : la conversion de Métopes 3.2.1 n'en
+// tire ni rubrique ni notice, ils ne sortent donc jamais d'origine.
 $titres_32 = array( 'Titre 2-rubrique', 'Titre 2-sous-rubrique', 'Titre 3-notice' );
 $porte = function ( $styles, $voulus, $exclus ) {
 	return array() === array_diff( $voulus, $styles ) && array() === array_intersect( $exclus, $styles );
@@ -6034,9 +6036,9 @@ na_verifier( in_array( 'word/styles.xml', $membres_32, true ) && array() === pre
 	'le modèle 3.2 est un document ordinaire : ni macro, ni ruban, ni modèle attaché, et déclaré comme document', array( $membres_32, $parties_32['manifeste'] ) );
 $feuille_32 = new Notice_Archeomed_DOCX( $modele_32 );
 $paragraphes_32 = $feuille_32->is_ready() ? $feuille_32->noms_des_styles( 'paragraphe' ) : array();
-na_verifier( array() === array_diff( array_merge( $titres_32, array( 'TEI_figure_description', 'TEI_figure_caption', 'heading 3', 'List Paragraph' ) ), $paragraphes_32 )
+na_verifier( array() === array_diff( array_merge( $titres_31, array( 'TEI_figure_description', 'TEI_figure_caption', 'heading 3', 'List Paragraph' ) ), $paragraphes_32 )
 	&& in_array( 'Hyperlink', $feuille_32->is_ready() ? $feuille_32->noms_des_styles( 'caractere' ) : array(), true ),
-	'le modèle 3.2 s’ouvre et porte ses titres, la description de figure et les styles reportés de la 3.1', $feuille_32->get_error() );
+	'le modèle 3.2 s’ouvre et porte les titres de la 3.1, la description de figure et les styles reportés de la 3.1', $feuille_32->get_error() );
 
 // La bascule : la 3.2, puis le retour.
 $poser_les_reglages( $base_version );
@@ -6049,12 +6051,12 @@ na_verifier( array( 'titre_notice' => 'TEI_Titre 1+rubrique', 'nature' => 'TEI_a
 $apres_bascule = $soumettre( array( $ST::OPTION_VERSION => '3.2' ) );
 $styles_v32    = $notice_dans_la_version();
 na_verifier( '3.2' === $ST::version() && 'modele-metopes-3.2.docx' === basename( $PA::feuille_de_style( 'docx' ) )
-	&& 'Titre 2-rubrique' === $ST::de( 'rubrique' ) && 'Titre 2-sous-rubrique' === $ST::de( 'sous_rubrique' )
-	&& 'Titre 3-notice' === $ST::de( 'titre_notice' ) && 'Titre 3-notice' === $ST::de( 'renvoi' )
+	&& 'Title' === $ST::de( 'rubrique' ) && 'TEI_Titre 1+rubrique' === $ST::de( 'sous_rubrique' )
+	&& 'TEI_Titre 2+notice' === $ST::de( 'titre_notice' ) && 'TEI_Titre 2+notice' === $ST::de( 'renvoi' )
 	&& 'TEI_archeoCHR_holder' === $ST::de( 'nature' ) && $apres_31[ $ST::CLE ] == $apres_bascule[ $ST::CLE ],
-	'en 3.2, les titres prennent leur correspondance d’origine, les autres choix restent', $apres_bascule );
-na_verifier( $porte( $styles_v32, $titres_32, $titres_31 ),
-	'en 3.2, la notice porte Titre 2-rubrique, Titre 2-sous-rubrique et Titre 3-notice', $styles_v32 );
+	'en 3.2, les titres prennent leur correspondance d’origine, celle de la 3.1, sans les choix faits en 3.1 ; les autres choix restent', $apres_bascule );
+na_verifier( $porte( $styles_v32, $titres_31, $titres_32 ),
+	'en 3.2, la notice porte Title, TEI_Titre 1+rubrique et TEI_Titre 2+notice, jamais les titres propres à la 3.2', $styles_v32 );
 $soumettre( array( 'styles_presents' => 1, $ST::CLE => array_merge( $formulaire_des_styles(), array( 'sous_rubrique' => 'Title' ) ) ) );
 $apres_32 = get_option( Notice_Archeomed_Settings::OPTION_NAME );
 na_verifier( array( 'sous_rubrique' => 'Title' ) == $apres_32[ $ST::CLE_32 ]
@@ -6067,7 +6069,7 @@ na_verifier( '3.1' === $ST::version() && 'TEI_Titre 1+rubrique' === $ST::de( 'ti
 	'de retour en 3.1, chaque titre retrouve son choix ou sa correspondance d’origine, sans rien garder de la 3.2',
 	array( $ST::de( 'rubrique' ), $ST::de( 'sous_rubrique' ), $ST::de( 'titre_notice' ), $ST::de( 'renvoi' ) ) );
 $soumettre( array( $ST::OPTION_VERSION => '3.2' ) );
-na_verifier( 'Title' === $ST::de( 'sous_rubrique' ) && 'Titre 3-notice' === $ST::de( 'titre_notice' ) && 'Titre 2-rubrique' === $ST::de( 'rubrique' ),
+na_verifier( 'Title' === $ST::de( 'sous_rubrique' ) && 'TEI_Titre 2+notice' === $ST::de( 'titre_notice' ) && 'Title' === $ST::de( 'rubrique' ),
 	'de retour en 3.2, son choix revient, et ses titres d’origine', array( $ST::de( 'sous_rubrique' ), $ST::de( 'titre_notice' ) ) );
 $apres_inconnue = $soumettre( array( $ST::OPTION_VERSION => '4.0' ) );
 $apres_tableau  = $soumettre( array( $ST::OPTION_VERSION => array( '3.1' ) ) );
@@ -6075,7 +6077,8 @@ na_verifier( '3.2' === $apres_inconnue[ $ST::OPTION_VERSION ] && '3.2' === $apre
 	'une version inconnue ne change rien', array( $apres_inconnue[ $ST::OPTION_VERSION ], $apres_tableau[ $ST::OPTION_VERSION ] ) );
 $apres_retablir = $soumettre( array( 'styles_retablir' => 1 ) );
 na_verifier( ! isset( $apres_retablir[ $ST::CLE_32 ] ) && array( 'titre_notice' => 'TEI_Titre 1+rubrique' ) == $apres_retablir[ $ST::CLE ]
-	&& 'Titre 2-sous-rubrique' === $ST::de( 'sous_rubrique' ) && 'TEI_archeoCHR_fieldwork_method' === $ST::de( 'nature' ),
+	&& 'TEI_Titre 1+rubrique' === $ST::de( 'sous_rubrique' ) && 'TEI_Titre 2+notice' === $ST::de( 'titre_notice' )
+	&& 'TEI_archeoCHR_fieldwork_method' === $ST::de( 'nature' ),
 	'rétablir en 3.2 ne touche que la 3.2 : les titres choisis pour la 3.1 restent', $apres_retablir );
 $soumettre( array( $ST::OPTION_VERSION => '3.1' ) );
 na_verifier( 'TEI_Titre 1+rubrique' === $ST::de( 'titre_notice' ), 'et la 3.1 les retrouve', $ST::de( 'titre_notice' ) );
@@ -6167,9 +6170,9 @@ list( $fasc_32, $erreur_32, $xml_fasc_32 ) = $fascicule_de_la_version();
 wp_delete_post( $renvoi_version, true );
 na_verifier( $porte( $fasc_31, array( 'Titre', 'TEITitre1rubrique', 'TEITitre2notice' ), array( 'Titre2-rubrique', 'Titre2-sous-rubrique', 'Titre3-notice' ) ),
 	'le fascicule en 3.1 : rubrique, sous-rubrique, notices et renvois sous les titres de la 3.1', array( $fasc_31, $erreur_31 ) );
-na_verifier( $porte( $fasc_32, array( 'Titre2-rubrique', 'Titre2-sous-rubrique', 'Titre3-notice' ), array( 'Titre', 'TEITitre1rubrique', 'TEITitre2notice' ) )
+na_verifier( $porte( $fasc_32, array( 'Titre', 'TEITitre1rubrique', 'TEITitre2notice' ), array( 'Titre2-rubrique', 'Titre2-sous-rubrique', 'Titre3-notice' ) )
 	&& false !== strpos( $xml_fasc_32, 'Voir dans la rubrique' ),
-	'le fascicule en 3.2 : rubrique, sous-rubrique, notices et renvois sous les titres de la 3.2', array( $fasc_32, $erreur_32 ) );
+	'le fascicule en 3.2 : rubrique, sous-rubrique, notices et renvois sous les titres de la 3.1, que la conversion 3.2.1 lit comme rubrique et notice', array( $fasc_32, $erreur_32 ) );
 
 $poser_les_reglages( $reglages_version );
 

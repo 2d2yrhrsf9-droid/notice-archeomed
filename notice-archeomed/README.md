@@ -383,10 +383,14 @@ notices n'est pas touchée : tout se refabrique.
 
 Ce qui change en 3.2 :
 
-- **les titres** : la rubrique sort en `Titre 2-rubrique`, la sous-rubrique
-  en `Titre 2-sous-rubrique`, le titre de notice et les renvois en
-  `Titre 3-notice`, à la place de `Title`, `TEI_Titre 1+rubrique` et
-  `TEI_Titre 2+notice` ;
+- **les titres ne changent pas** : `Title`, `TEI_Titre 1+rubrique` et
+  `TEI_Titre 2+notice`, comme en 3.1. Le modèle 3.2 porte aussi
+  `Titre 2-rubrique`, `Titre 2-sous-rubrique` et `Titre 3-notice`, mais la
+  conversion Word de Métopes 3.2.1 n'en tire ni rubrique ni notice (seul un
+  style `+surcharge` donne son sous-type à la division), et le XML est refusé :
+  la rubrique sous `Titre 2` saute un niveau. Or la chaîne OpenEdition des
+  chroniques exige ces deux divisions. Essayé le 14 décembre 2026. On peut
+  toujours les choisir à l'onglet Styles Métopes, mais pas pour publier ;
 - **la feuille** : `modele-metopes-3.2.docx`, avec les styles de la revue que
   la 3.2 n'a pas, reportés de la 3.1 ; une feuille déposée dans l'onglet vaut
   pour la version en service seulement ;
@@ -416,13 +420,13 @@ revenir à la 3.1, rechoisir « Métopes 3.1 » et le télécharger de nouveau
 réglage valant pour tout le site, mieux vaut ne pas le laisser en 3.2 pendant
 une campagne si les documents des notices doivent rester en 3.1.
 
-**Deux points à surveiller en 3.2.** Le style `Titre 2-sous-rubrique` de la
-feuille ne porte pas de niveau de plan et ne dérive d'aucun titre : la
-conversion le reconnaît par son nom, mais Word ne le met pas dans le volet de
-navigation. Et l'intertitre du texte reste d'origine en `heading 3`, au même
-niveau que `Titre 3-notice` : s'il doit descendre d'un cran, c'est un choix
-de l'onglet Styles Métopes. Un essai de conversion par Métopes, sur un site
-d'essai, reste à faire avant d'adopter la 3.2.
+**Ce qui a été essayé en 3.2.** Un Word fait sur `modele-metopes-3.2.docx`,
+avec `Title`, `TEI_Titre 1+rubrique`, `TEI_Titre 2+notice` et l'en-tête
+`TEI_archeoCHR_*`, passe la conversion de Métopes 3.2.1. Il en sort une
+division `rubrique`, une division `notice` et les paragraphes `archeo_*`.
+L'ARK d'un terme lié y devient `<ref target="https://ark.frantiq.fr/…">`.
+Reste à faire, avant d'adopter la 3.2 : un essai sur un vrai fascicule
+fabriqué par le plugin.
 
 ## Les métadonnées dans la notice imprimée
 
@@ -698,10 +702,8 @@ détaillée » de l'onglet Styles en change le style (« à supprimer », par
 exemple, pour la tenir hors de l'imprimé). En Métopes 3.2, il peut prendre
 `TEI_figure_description` : la description s'y pose sans « Description : ».
 
-La table ci-dessous vaut pour Métopes 3.1. En 3.2, les quatre titres ont leur
-correspondance à eux — rubrique `Titre 2-rubrique`, sous-rubrique
-`Titre 2-sous-rubrique`, titre de notice et renvoi `Titre 3-notice` — ; le
-reste ne change pas.
+La table ci-dessous vaut pour les deux versions de Métopes. En 3.2, seule la
+description détaillée d'une figure peut changer de style (voir plus haut).
 
 | Bloc de la notice | Style Métopes |
 |---|---|
@@ -979,15 +981,9 @@ Dans un fascicule, la rubrique se pose une fois en tête et la sous-rubrique
 une fois par groupe ; les notices s'y rangent par commune, dans l'ordre
 alphabétique.
 
-En Métopes 3.2, la même hiérarchie prend les titres de cette version :
-
-```
-[Titre 2-rubrique]                 IV. – Sépultures et nécropoles
-[Titre 2-sous-rubrique]            IV. 1. – Opérations de terrain
-[Titre 3-notice]                   Beneuvre, Vanvey (Côte-d'Or), Mont Aigu
-[TEI_archeoCHR_fieldwork_method]   Fouille programmée
-…
-```
+En Métopes 3.2, la hiérarchie garde les mêmes styles. Les titres propres à
+la 3.2 (`Titre 2-rubrique`, `Titre 3-notice`) ne donneraient à la conversion
+ni rubrique ni notice (voir « Les deux versions de Métopes »).
 
 ## Les illustrations
 

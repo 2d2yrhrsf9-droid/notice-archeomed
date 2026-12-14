@@ -2762,10 +2762,10 @@ class Notice_Archeomed_Settings {
 			La version de la chaîne Métopes à laquelle la revue confie ses documents.
 			Tout document Word produit après le changement — notice, fascicule,
 			export — suit la feuille de cette version ; ceux déjà produits ne
-			changent pas. La 3.2 nomme autrement les titres : «&nbsp;Titre
-			2-rubrique&nbsp;» pour la rubrique, «&nbsp;Titre 2-sous-rubrique&nbsp;»
-			pour la famille d’opérations, «&nbsp;Titre 3-notice&nbsp;» pour le titre
-			de la notice et les renvois. Les correspondances choisies pour ces titres,
+			changent pas. Les titres gardent en 3.2 les styles de la 3.1
+			(«&nbsp;TEI_Titre 1+rubrique&nbsp;», «&nbsp;TEI_Titre 2+notice&nbsp;») :
+			ses «&nbsp;Titre 2-rubrique&nbsp;» et «&nbsp;Titre 3-notice&nbsp;» ne
+			donnent ni rubrique ni notice à la conversion. Les correspondances choisies pour ces titres,
 			à l’onglet <a href="<?php echo esc_url( self::url( 'styles' ) ); ?>">Styles Métopes</a>,
 			sont gardées à part pour chaque version.
 		</p>

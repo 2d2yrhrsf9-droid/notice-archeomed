@@ -11,8 +11,8 @@
  *
  * « modele-metopes.rtf » est donc le pendant du gabarit DOCX, enregistré
  * dans l'autre format : mêmes styles, mêmes noms. Il sert aux deux versions
- * de Métopes que le plugin suit : il porte déjà les titres de la 3.2
- * (« Titre 2-rubrique », « Titre 2-sous-rubrique », « Titre 3-notice »), et
+ * de Métopes que le plugin suit : il porte les titres des deux versions,
+ * qui sont les mêmes (« TEI_Titre 1+rubrique », « TEI_Titre 2+notice »), et
  * l'on y a ajouté « TEI_figure_description » (\s235), le seul style de la
  * 3.2 que le plugin peut demander et qui lui manquait. Un style absent de la
  * table sort en Normal, sans erreur : un document moins bien stylé vaut
