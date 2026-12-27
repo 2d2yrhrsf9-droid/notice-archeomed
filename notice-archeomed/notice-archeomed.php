@@ -1337,10 +1337,13 @@ class Notice_Archeomed_Pactols {
 				$description = self::description_en_html( $item );
 				$id_description = 'description-' . ( ++$descriptions );
 				if ( ! empty( $item['figure']['fichier'] ) ) {
-					// Le texte alternatif de l'auteur ; à défaut, pour une notice
-					// d'avant ce champ, le titre.
+					// La nature et le texte alternatif de l'auteur ; à défaut, pour
+					// une notice d'avant ce champ, le titre. Sans la description,
+					// que l'image désigne déjà par « aria-describedby » : elle
+					// serait lue deux fois.
+					$alt_img = Notice_Archeomed_Controles::texte_de_remplacement( $item, false );
 					$h .= '<img src="' . esc_attr( $item['figure']['fichier'] ) . '" alt="'
-						. esc_attr( Notice_Archeomed_Controles::texte_alternatif( $item ) ) . '"'
+						. esc_attr( '' !== $alt_img ? $alt_img : Notice_Archeomed_Controles::texte_alternatif( $item ) ) . '"'
 						. ( empty( $description ) ? '' : ' aria-describedby="' . esc_attr( $id_description ) . '"' ) . '>';
 				} elseif ( null !== self::figure_a_part( $item ) ) {
 					$a_part = self::figure_a_part( $item );
@@ -7309,10 +7312,12 @@ class Notice_Archeomed_Pactols {
 			var AIDES_ILLUS = {
 				titre: 'Ce qui s’imprimera après «' + NBSP + 'Fig.' + NBSP + '1' + NBSP + ':' + NBSP + '». Par exemple' + NBSP + ': Plan des vestiges de la chapelle et du cimetière. '
 					+ 'Ne tapez pas «' + NBSP + 'Fig.' + NBSP + '1' + NBSP + '»' + NBSP + ': la numérotation est automatique.',
-				alt: 'Une ou deux phrases qui disent ce qu’on voit, comme si vous décriviez l’image au téléphone' + NBSP + ': '
-					+ 'le lecteur d’écran des personnes aveugles ou malvoyantes lit ce texte à la place de l’image. '
-					+ 'Ce n’est pas la légende' + NBSP + '; ne commencez pas par «' + NBSP + 'Image de' + NBSP + '». '
-					+ 'Pour un plan ou une carte, poursuivez à la ligne' + NBSP + ': le détail est publié sous la légende.',
+				alt: 'Le lecteur d’écran des personnes aveugles ou malvoyantes lit ce texte à la place de l’image. '
+					+ 'Dites d’abord l’essentiel, puis les détails, au présent' + NBSP + ': le point de vue (vue aérienne, depuis le nord, en coupe), '
+					+ 'le nombre des éléments, seulement ce qui se voit. Ne répétez pas la légende. '
+					+ 'N’abrégez rien' + NBSP + ': siècles et mesures en toutes lettres («' + NBSP + 'douzième siècle' + NBSP + '», «' + NBSP + 'trois mètres' + NBSP + '»). '
+					+ 'La nature de la figure s’ajoute d’office en tête, sauf pour un plan, un relevé ou un dessin. '
+					+ 'Le détail se met à la ligne' + NBSP + ': le lecteur d’écran le lit à la suite, et il est imprimé sous la légende.',
 				legende: 'Seulement s’il faut expliquer ce que porte la figure' + NBSP + ': couleurs, numéros, abréviations, échelle, orientation.',
 				credits: 'Auteur et détenteur des droits' + NBSP + ': © Prénom Nom, organisme.'
 			};
@@ -7320,8 +7325,8 @@ class Notice_Archeomed_Pactols {
 			// alternatif : on les ouvre quand on hésite, ils ne s'imposent pas
 			// à chaque figure.
 			var EXEMPLES_ALT = [
-				['Fig. 12. Plan général des vestiges de la phase 2.', 'Deux bâtiments occupent l’ouest de l’enclos fossoyé, entourés de fosses et de silos.'],
-				['Fig. 8. Vue du foyer du bâtiment 1.', 'Foyer quadrangulaire installé contre la paroi nord du bâtiment.']
+				['Fig. 12. Plan général des vestiges de la phase 2.', 'Plan. Deux bâtiments occupent l’ouest de l’enclos fossoyé, entourés d’une trentaine de fosses et de silos.'],
+				['Fig. 8. Vue du foyer du bâtiment 1.', 'Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire s’appuie contre la paroi nord du bâtiment.']
 			];
 			function exemplesDuTexteAlternatif() {
 				var d = document.createElement('details');
@@ -7337,7 +7342,9 @@ class Notice_Archeomed_Pactols {
 					d.appendChild(p);
 				});
 				var rappel = document.createElement('p');
-				rappel.textContent = 'La description ne répète pas la légende' + NBSP + ': elle dit ce qu’on voit.';
+				rappel.textContent = 'La description ne répète pas la légende' + NBSP + ': elle dit ce qu’on voit, au présent, sans abréviation. '
+					+ 'Pour un plan, un relevé ou un dessin, commencez par dire lequel («' + NBSP + 'Plan.' + NBSP + '»)' + NBSP + '; '
+					+ 'pour les autres figures, la nature s’ajoute d’office si vous ne l’avez pas écrite.';
 				d.appendChild(rappel);
 				return d;
 			}
@@ -8004,6 +8011,59 @@ class Notice_Archeomed_Pactols {
 				if (!fichier || !plie) { return false; }
 				return plie === plierA11y(fichier) || plie === plierA11y(fichier.replace(/\.[A-Za-z0-9]{1,5}$/, ''));
 			}
+			// Les abréviations d'un texte, comme au serveur
+			// (Notice_Archeomed_Controles::abreviations) : mêmes motifs, joués
+			// sur le texte brut, chacune une fois, trois au plus, la plus longue
+			// quand deux commencent au même endroit.
+			function romainA11y(r) {
+				var v = { I: 1, V: 5, X: 10 }, n = 0, i;
+				for (i = 0; i < r.length; i++) {
+					if (!v[r.charAt(i)]) { return 0; }
+					n += v[r.charAt(i)] < (v[r.charAt(i + 1)] || 0) ? -v[r.charAt(i)] : v[r.charAt(i)];
+				}
+				return n;
+			}
+			function motPleinA11y(regle, g) {
+				var siecles = function (mot) { return mot === 'ss.' || mot === 'siècles' ? 'siècles' : 'siècle'; }, n;
+				if (regle.genre === 'mot') { return regle.plein; }
+				if (regle.genre === 'romain') {
+					n = romainA11y(g[3] || '');
+					if (!Object.prototype.hasOwnProperty.call(A11Y.ordinaux, n) || (!g[4] && !g[5])) { return ''; }
+					return (n === 1 && (g[4] === 're' || g[4] === 'ère') ? 'première' : A11Y.ordinaux[n]) + (g[5] ? ' ' + siecles(g[5]) : '');
+				}
+				if (regle.genre === 'arabe') {
+					n = parseInt(g[3], 10);
+					return (Object.prototype.hasOwnProperty.call(A11Y.ordinaux, n) ? A11Y.ordinaux[n] : n + (n === 1 ? 'er' : 'e')) + ' ' + siecles(g[5] || '');
+				}
+				if (regle.genre === 'unite' && Object.prototype.hasOwnProperty.call(A11Y.unites, g[4])) {
+					var valeur = parseFloat(String(g[3]).replace(/[^0-9,.]/g, '').replace(',', '.'));
+					var nombre = /^[0-9]+$/.test(g[3]) && A11Y.cardinaux[parseInt(g[3], 10)] !== undefined ? A11Y.cardinaux[parseInt(g[3], 10)] : g[3];
+					return nombre + ' ' + A11Y.unites[g[4]][valeur >= 2 ? 1 : 0];
+				}
+				return '';
+			}
+			function abreviationsA11y(texte) {
+				var trouves = [], avis = [], vues = {}, fin = -1;
+				texte = String(texte || '');
+				A11Y.abreviations.forEach(function (regle) {
+					var motif = new RegExp(regle.motif, 'g' + regle.drapeaux), m, plein, debut;
+					while ((m = motif.exec(texte)) !== null) {
+						plein = motPleinA11y(regle, m);
+						debut = m.index + m[1].length;
+						if (plein) { trouves.push({ debut: debut, fin: debut + m[2].length, forme: net(m[2]), plein: plein }); }
+						if (m[0] === '') { motif.lastIndex++; }
+					}
+				});
+				trouves.sort(function (x, y) { return x.debut === y.debut ? y.fin - x.fin : x.debut - y.debut; });
+				trouves.forEach(function (t) {
+					if (t.debut < fin) { return; }
+					fin = t.fin;
+					if (vues[t.forme] || avis.length >= A11Y.abreviationsMax) { return; }
+					vues[t.forme] = true;
+					avis.push({ forme: t.forme, plein: t.plein });
+				});
+				return avis;
+			}
 			function avisDAccessibilite(m, rang, vus, fichier, cles) {
 				if (!A11Y.actif) { return []; }
 				var alt = net(m.alt), titre = net(m.titre), legende = net(m.legende), phrases = [], trouve;
@@ -8015,10 +8075,15 @@ class Notice_Archeomed_Pactols {
 				if (vus.alt && longueur > A11Y.conseille) {
 					ajouter('longueur', { n: longueur, max: A11Y.conseille });
 				}
+				// Comme au serveur : un nom de fichier ou un « Fig. 2 » est à
+				// récrire en entier, on n'y cherche pas d'abréviation.
+				var aLire = alt;
 				if (alt) {
 					if (nomDeFichierA11y(alt, fichier)) {
+						aLire = '';
 						if (vus.alt) { ajouter('fichier', { texte: alt }); }
 					} else if (MOTIFS_A11Y.sansContenu.test(plierA11y(alt))) {
+						aLire = '';
 						if (vus.alt) { ajouter('sans_contenu', { texte: alt }); }
 					} else {
 						if ((vus.alt || vus.titre) && titre && reprendA11y(alt, titre)) { ajouter('titre'); }
@@ -8032,6 +8097,11 @@ class Notice_Archeomed_Pactols {
 				// ne voit pas l'image, ni à qui ne distingue pas les couleurs.
 				if ((vus.alt || vus.legende) && (trouve = COULEUR_SEULE.exec(alt + ' | ' + legende))) {
 					ajouter('couleur', { couleur: trouve[0] });
+				}
+				// Les abréviations et les chiffres romains, que la synthèse vocale
+				// lit de travers, dans le texte alternatif comme dans le détail.
+				if (vus.alt) {
+					abreviationsA11y(aLire + '\n' + net(m.description)).forEach(function (a) { ajouter('abreviation', a); });
 				}
 				// Comme au serveur : seules les figures qu'on ne comprend que par
 				// leurs données — un graphique, un tableau en image — demandent ces
@@ -12714,6 +12784,11 @@ class Notice_Archeomed_Pactols {
 			// Le texte alternatif de l'auteur. Une notice d'avant ce champ n'en
 			// a pas : l'image garde alors son titre en texte de remplacement.
 			$alt = isset( $item['alt'] ) && is_scalar( $item['alt'] ) ? Notice_Archeomed_Controles::une_ligne( $item['alt'] ) : '';
+			// Le texte de remplacement de l'image : la nature en tête, le texte
+			// alternatif, puis la description détaillée, que le lecteur
+			// d'écran lit d'une traite. Vide pour une notice d'avant le champ,
+			// qui garde son titre.
+			$descr = Notice_Archeomed_Controles::texte_de_remplacement( $item );
 			// L'image, appelée en lien depuis « icono/br », entre le repère
 			// d'ouverture et le titre. Elle n'est pas dans le document : le
 			// paquet la porte à côté, et la mise en page la remplace dans son
@@ -12736,7 +12811,7 @@ class Notice_Archeomed_Pactols {
 					$item['figure']['hauteur'],
 					$item['figure']['dpi'],
 					$titre,
-					$alt
+					$descr
 				) );
 			} elseif ( null !== self::figure_a_part( $item ) ) {
 				// Une figure envoyée à part n'a pas d'image sur le site : un
@@ -12756,7 +12831,7 @@ class Notice_Archeomed_Pactols {
 					$item['figure']['hauteur'],
 					$item['figure']['dpi'],
 					$titre,
-					$alt
+					$descr
 				);
 				if ( '' !== $dessin ) {
 					$doc->add_raw_paragraph( Notice_Archeomed_Styles::de( 'figure_image' ), $dessin );

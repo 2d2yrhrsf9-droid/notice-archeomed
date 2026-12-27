@@ -688,7 +688,9 @@ blocs d'index Pactols nomment le style réglé dans leur `rend`.
 
 Le **texte alternatif** d'une figure part toujours dans le texte de
 remplacement de l'image (`descr` de `wp:docPr`) : c'est là que Métopes le lit
-et le convertit en `figDesc`. Son paragraphe est facultatif et ne paraît pas
+et le convertit en `figDesc`. Il y est précédé de la nature de la figure
+(« Photographie. », « Carte. »…) et suivi de la description détaillée, sur
+une seule ligne (voir « Le texte alternatif »). Son paragraphe est facultatif et ne paraît pas
 d'origine (« — aucun paragraphe — »), et il vaut mieux l'y laisser : un
 document stylé pour Métopes perd à la conversion le paragraphe
 `TEI_figure_alttext`, et `TEI_figure-alttext` n'est pas reconnu. Si la
@@ -724,7 +726,7 @@ description détaillée d'une figure peut changer de style (voir plus haut).
 | Texte de la notice | Normal |
 | Intertitre du texte (T1) | `heading 3` (Titre 3) |
 | Élément de liste du texte (bouton Liste à puces) | `List Paragraph` (Paragraphe de liste), avec la puce de Word |
-| Image d'une illustration (texte alternatif dans son texte de remplacement, `descr`) | Normal |
+| Image d'une illustration (nature, texte alternatif et description détaillée dans son texte de remplacement, `descr`) | Normal |
 | Texte alternatif, à la fin du bloc de figure | aucun paragraphe (réglable) |
 | Description détaillée, en fin de légende (« Description : … ») | `TEI_figure_caption` |
 | Sous-rubrique de la rubrique V : « V. A1. – Céramique, terres cuites architecturales, verrerie : opération de terrain » | `TEI_Titre 1+rubrique` |
@@ -1059,15 +1061,25 @@ rappelle, figure par figure.
 Il est **obligatoire** pour toute figure déposée, dans le champ « Pour un public
 empêché de voir » : quelques mots qui disent ce que montre l'image, pour les
 personnes malvoyantes ou non voyantes, dans la
-démarche d'accessibilité de la revue. L'aide le dit en une ligne : il ne
-répète pas la légende, il restitue l'information visuelle utile, sans
-« Image de », que le lecteur d'écran annonce déjà. Deux exemples de la
-rédaction se déplient sous l'aide (« Exemples ») :
+démarche d'accessibilité de la revue. L'aide suit le guide d'écriture des
+textes alternatifs de la pépinière DeVisu, en phrases courtes : l'élément
+principal d'abord, puis les détails, au présent ; le point de vue (vue
+aérienne, depuis le nord, en coupe) ; le nombre des éléments ; seulement ce
+qui se voit ; ni la légende répétée, ni « Image de », que le lecteur d'écran
+annonce déjà ; aucune abréviation — siècles et mesures en toutes lettres,
+« douzième siècle », « trois mètres ». Elle dit que la nature de la figure
+s'ajoute d'office en tête, sauf pour un plan, un relevé ou un dessin, et que
+le détail mis à la ligne est lu à la suite par le lecteur d'écran et imprimé
+sous la légende. Deux exemples de la rédaction se déplient sous l'aide
+(« Exemples ») :
 
 | Légende | Texte alternatif |
 |---|---|
-| Fig. 12. Plan général des vestiges de la phase 2. | Deux bâtiments occupent l'ouest de l'enclos fossoyé, entourés de fosses et de silos. |
-| Fig. 8. Vue du foyer du bâtiment 1. | Foyer quadrangulaire installé contre la paroi nord du bâtiment. |
+| Fig. 12. Plan général des vestiges de la phase 2. | Plan. Deux bâtiments occupent l'ouest de l'enclos fossoyé, entourés d'une trentaine de fosses et de silos. |
+| Fig. 8. Vue du foyer du bâtiment 1. | Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire s'appuie contre la paroi nord du bâtiment. |
+
+Le second, une photographie, ne reçoit pas « Photographie. » en tête : il
+commence déjà par « Vue ». Aucun des deux ne reçoit d'avis.
 
 **La nature de la figure.** Un choix **obligatoire** — photographie, plan
 (relevé, dessin), carte, graphique ou diagramme, planche, tableau en image,
@@ -1080,15 +1092,26 @@ récapitulatif, au serveur : `illus_type_N`). Une notice d'avant le champ, repri
 en correction, demande de le choisir. Elle sert à trois choses :
 
 - un **conseil** propre à chaque nature s'affiche sous le choix
-  (`Notice_Archeomed_Controles::aides_par_type()`) ;
+  (`Notice_Archeomed_Controles::aides_par_type()`). Celui d'un plan demande
+  de commencer par dire ce qu'est la figure — « Plan. », « Coupe. »,
+  « Relevé. », « Dessin. » —, que le formulaire ne peut pas deviner ;
+- elle **ouvre le texte de remplacement** de l'image, d'office
+  (`Notice_Archeomed_Controles::nature_en_tete()`) : « Photographie. »,
+  « Carte. », « Graphique. », « Planche. », « Tableau. ». Rien pour un plan
+  (la nature mêle plan, relevé et dessin), pour « Autre » ni sans nature.
+  Rien non plus quand le texte alternatif commence déjà par ce mot ou un
+  équivalent, comparé sans casse, accents ni pluriel : photo, photographie,
+  cliché, vue, prise de vue ; carte ; graphique, diagramme, histogramme,
+  courbe ; planche ; tableau. La valeur enregistrée, le courriel et la fiche
+  gardent le texte tel qu'écrit : ils disent déjà « Nature : … » ;
 - un **graphique** ou un **tableau en image** sans description détaillée reçoit
   l'avis « figure de type … : son contenu ne se lit pas à l'écoute. Recopiez
   les données… ». Pour un plan, une carte, une planche ou une photographie, le
   texte alternatif suffit : aucun avis ne réclame une description de plus à
   qui a rempli le champ (elle reste possible, à la ligne) ;
 - elle figure dans le courriel de la rédaction, la page de relecture et la fiche
-  (« Nature : Carte »), non dans le document Word : la chaîne Métopes ne la
-  lit pas.
+  (« Nature : Carte ») ; au document Word, seulement en tête du texte de
+  remplacement.
 
 L'aide du **titre** demande une ligne informative, qui nomme ce que montre la
 figure et son objet ; celle de la **légende**, d'y reprendre ce qu'un lecteur
@@ -1136,8 +1159,35 @@ saisie et dit quelle figure décrire.
     « Illustration de » ;
   - lui ou la légende renvoie à une couleur seule (« en rouge », « zones
     vertes ») — liste des couleurs [HYPOTHÈSE] ;
-  - **données à recopier** : la figure est un graphique ou un tableau en image
-    (nature choisie) et la description détaillée est vide ;
+  - **données à recopier** : la figure est un graphique ou un tableau en image
+    (nature choisie) et la description détaillée est vide ;
+  - une **abréviation** ou un **chiffre romain**, que la synthèse vocale lit
+    mal, dans le texte alternatif ou dans la description détaillée
+    (`Notice_Archeomed_Controles::abreviations()`, `abreviationsA11y()` au
+    navigateur ; motifs fournis par `regles_d_abreviation()`, joués sur le
+    texte brut). L'avis cite la forme et propose le mot plein :
+    « « XIIe s. », dans la description de l'image : la synthèse vocale lit
+    mal les abréviations et les chiffres romains ; écrivez « douzième
+    siècle ». » Chaque forme une fois, trois au plus par figure. Sont
+    visés :
+    - un siècle en chiffres romains (I, V, X) suivi de « e », « er »,
+      « re », « ère », « ème », « eme », « è », ou de « s. », « ss. »,
+      « siècle(s) » : « XIIe », « XIIIe s. », « Ier siècle », « XIV
+      siècle » ; jusqu'au vingt et unième, capitales exigées — « phase II »,
+      « bâtiment IV », « Louis XIV », « vie » ne le sont pas. Le mot plein est
+      l'ordinal (« douzième »), suivi de « siècle » quand la forme le porte ;
+    - « s. » ou « ss. » après un nombre : « 12e s. » → « douzième siècle » ;
+    - une unité après un nombre : mm, cm, km, m², m2, m³, m3, ha, kg, m, g —
+      « 3 m » → « trois mètres » (les entiers jusqu'à vingt en lettres, les
+      autres en chiffres : « 1,5 mètre », « 40 centimètres »). « m » seul
+      n'est pas visé ;
+    - les abréviations à point : av. J.-C., ap. J.-C. et apr. J.-C., c.-à-d.,
+      env., cf., ca., etc., fig., ill., ap., max., min., diam., ép., larg. ;
+      devant un nombre seulement, vol., p., no, long., haut. (« le mur est
+      long. » n'est pas visé) ; n° partout.
+
+    Un chiffre arabe seul n'est jamais visé. [HYPOTHÈSE] Listes de la
+    rédaction, d'après le guide DeVisu. L'avis ne bloque pas l'envoi.
 
   La case « l'accessibilité des figures » des avis du dépôt (Normes
   éditoriales) les tait tous. Un site dont les avis étaient déjà enregistrés
@@ -1149,8 +1199,9 @@ saisie et dit quelle figure décrire.
   appelée, une figure appelée sans être jointe, des figures jointes qu'aucun
   appel ne nomme) et un texte alternatif qui
   reprend le titre ou la légende, n'est qu'un nom de fichier, ou ne dit rien
-  (« Photo 3 »). **Ne bloquent pas** : la définition de l'image, les données
-  d'un graphique, la longueur et la couleur du texte alternatif, tous les avis
+  (« Photo 3 »). **Ne bloquent pas** : la définition de l'image, les données
+  d'un graphique, la longueur, la couleur et les abréviations du texte
+  alternatif, tous les avis
   du texte (ponctuation, ordinaux, sigles…). Le récapitulatif les range à part,
   sous « À vérifier avant l'envoi », après « À corriger » où vont les vraies
   erreurs. Une case, « J'ai vérifié ces points : ma notice est correcte
@@ -1161,14 +1212,27 @@ saisie et dit quelle figure décrire.
 - **Texte simple.** Une seule ligne (retours et blancs multiples ramenés à une
   espace), en romain : ni siècles en petites capitales ni exposant, ni italique
   ni gras, au Word comme dans `descr` ; les insécables seules s'appliquent.
-- **Où il va.** Le texte de remplacement de l'image du Word (`descr`), le
-  courriel, la fiche d'administration, l'attribut `alt` de la page de
-  relecture du dossier Métopes ; en paragraphe stylé sous l'image si la
-  rédaction le règle (voir « Correspondance champ / style »).
+- **Où il va.** Le texte de remplacement de l'image du Word (`descr`, et
+  `title`) — notice, Word de relecture, fascicule, dossier Métopes, qui
+  passent tous par `remplir_le_document()` — se compose
+  (`Notice_Archeomed_Controles::texte_de_remplacement()`) : la nature en tête,
+  le texte alternatif, puis la description détaillée, ses paragraphes bout
+  à bout, sur une seule ligne. Un morceau qui ne finit pas par une
+  ponctuation en reçoit une, sauf le dernier, pour que la synthèse vocale
+  marque la pause. Le guide DeVisu veut un texte long, lu d'une traite ;
+  Métopes le met tel quel dans `figDesc`. Les limites ne changent pas :
+  300 caractères pour le premier paragraphe, 2 000 pour la description.
+  L'attribut `alt` de la page de relecture du dossier Métopes prend la nature
+  et le texte alternatif, sans la description, que l'image y désigne déjà
+  par `aria-describedby` : elle serait lue deux fois. Le courriel et la
+  fiche d'administration montrent le texte tel qu'écrit. En paragraphe
+  stylé sous l'image si la rédaction le règle (voir « Correspondance champ
+  / style ») : le texte alternatif seul.
 - **Il suit sa figure** : glisser-déposer, Monter et Descendre, retrait puis
   rajout, reprise après un refus, lien de correction, brouillon de l'appareil.
 - **Notices d'avant ce champ.** Elles restent valides : leur image garde son
-  titre en texte de remplacement, et la page de relecture le donne en `alt`.
+  titre en texte de remplacement, sans nature ni description, et la page de
+  relecture le donne en `alt`.
   La fiche les dit « À compléter ».
 - **Pas de proposition automatique** par un service extérieur : c'est écarté.
 
@@ -1197,7 +1261,8 @@ et d'après. L'historique s'écrit avant la saisie : aucune valeur ne
 disparaît. Il se lit sous le tableau.
 
 Un Word retéléchargé, un fascicule ou un dossier Métopes produits ensuite
-portent la valeur corrigée, dans `descr` et partout ailleurs. Le courriel déjà
+portent la valeur corrigée, dans `descr` (avec la nature et la description)
+et partout ailleurs. Le courriel déjà
 parti, l'encart « La notice » et les avis gardés au dépôt restent ce qu'ils
 étaient.
 
@@ -1220,8 +1285,10 @@ navigateur). Un formulaire d'avant ce changement, qui l'envoie à part, est
 encore lu. Texte simple, plusieurs paragraphes permis,
 coupé au-delà de 2 000 caractères avec un avis. Elle suit sa figure comme le
 texte alternatif, paraît dans le courriel, la fiche et la page de relecture
-— sous la figure, l'image y renvoyant par `aria-describedby` —, et au Word à
-la fin du bloc de figure (voir « Correspondance champ / style »).
+— sous la figure, l'image y renvoyant par `aria-describedby` —, et au Word
+deux fois : imprimée à la fin du bloc de figure (voir « Correspondance champ
+/ style »), et dans le texte de remplacement de l'image, à la suite du texte
+alternatif, pour que le lecteur d'écran la lise d'une traite.
 
 Le Word déclare le français comme langue par défaut (`w:lang` `fr-FR`) : un
 lecteur d'écran lit alors la notice et ses textes alternatifs avec la bonne
