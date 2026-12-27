@@ -1002,6 +1002,35 @@ jobs:
             exit 1
           fi
           cat /tmp/essais.log
+          # Les abréviations du texte pour l'écoute : chaque texte que PHP a
+          # essayé passe par la fonction du formulaire, telle que la page la
+          # sert, qui doit trouver les mêmes formes et proposer les mêmes mots.
+          python3 - <<'PY'
+          import json, subprocess, sys
+          t = open('/tmp/formulaire.js', encoding='utf-8').read()
+          def fonction(nom):
+              i = t.find('function ' + nom + '(')
+              if i < 0:
+                  print("::error::La fonction " + nom + " manque au formulaire."); sys.exit(1)
+              j, n = t.index('{', i), 0
+              for k in range(j, len(t)):
+                  n += {'{': 1, '}': -1}.get(t[k], 0)
+                  if n == 0:
+                      return t[i:k + 1]
+          def variable(nom):
+              i = t.find('var ' + nom + ' =')
+              if i < 0:
+                  print("::error::La variable " + nom + " manque au formulaire."); sys.exit(1)
+              return t[i:t.index('\n', i)]
+          code = '\n'.join([variable('A11Y')] + [fonction(f) for f in ('net', 'romainA11y', 'motPleinA11y', 'abreviationsA11y')])
+          cas = json.load(open('/tmp/abreviations.json', encoding='utf-8'))
+          js = code + '\nvar cas = ' + json.dumps(cas) + ';\n' \
+              + 'var faux = cas.filter(function (c) { return JSON.stringify(abreviationsA11y(c[0])) !== JSON.stringify(c[1]); });\n' \
+              + 'faux.forEach(function (c) { console.log("::error::Abréviations de " + JSON.stringify(c[0]) + " : le formulaire trouve " + JSON.stringify(abreviationsA11y(c[0])) + ", le serveur " + JSON.stringify(c[1])); });\n' \
+              + 'console.log(faux.length ? "" : "  ✓ le formulaire trouve les mêmes abréviations que le serveur (" + cas.length + " textes)");\n' \
+              + 'process.exit(faux.length || cas.length < 30 ? 1 : 0);\n'
+          sys.exit(subprocess.run(['node', '-e', js]).returncode)
+          PY
           node --check /tmp/relecture-sommaire.js || { echo "::error::Le script du sommaire de la relecture n'est pas du JavaScript valide."; exit 1; }
           node --check /tmp/relecture-coches.js || { echo "::error::Le script des coches de la relecture n'est pas du JavaScript valide."; exit 1; }
 

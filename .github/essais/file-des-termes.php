@@ -2912,10 +2912,10 @@ $doc_alt = new Notice_Archeomed_DOCX( Notice_Archeomed_Pactols::feuille_de_style
 na_appel( $plugin, 'remplir_le_document', array( $doc_alt, $saisie_alt ) );
 $xml_alt = implode( '', $corps->getValue( $doc_alt ) );
 $suite_alt = $bloc_de_figure( $xml_alt );
-na_verifier( false !== strpos( $xml_alt, 'descr="Plan des murs &amp; du fossé"' ) && false !== strpos( $xml_alt, 'descr="Fig. 2 Vue"' )
+na_verifier( false !== strpos( $xml_alt, 'descr="Plan des murs &amp; du fossé. Deux murs parallèles, orientés nord-sud. Le fossé longe le mur ouest."' ) && false !== strpos( $xml_alt, 'descr="Fig. 2 Vue"' )
 	&& false === strpos( $xml_alt, 'TEIfigurealttext' ),
-	'au Word, « descr » porte le texte alternatif, ou le titre d\'une figure ancienne ; pas de paragraphe par défaut', $suite_alt );
-na_verifier( false !== strpos( $xml_alt, 'descr="Plan des murs &amp; du fossé" title="Plan des murs &amp; du fossé"' )
+	'au Word, « descr » porte le texte alternatif suivi de la description, ou le titre d\'une figure ancienne ; pas de paragraphe par défaut', $suite_alt );
+na_verifier( false !== strpos( $xml_alt, 'descr="Plan des murs &amp; du fossé. Deux murs parallèles, orientés nord-sud. Le fossé longe le mur ouest." title="Plan des murs &amp; du fossé. Deux murs parallèles, orientés nord-sud. Le fossé longe le mur ouest."' )
 	&& false !== strpos( $xml_alt, 'descr="Fig. 2 Vue" title="Fig. 2 Vue"' ),
 	'le texte alternatif va aussi dans « title », que LibreOffice affiche comme texte alternatif',
 	preg_match_all( '#<wp:docPr[^>]*>#u', $xml_alt, $m_titre ) ? $m_titre[0] : array() );
@@ -3034,10 +3034,10 @@ na_verifier( 2 <= count( preg_grep( '/^i:castrum$/u', $fo_vus ) ) && 2 === count
 	&& 0 === count( preg_grep( '#</?(?:em|sup|span)\b|na-pc#', $fo_vus ) ),
 	'au Word, l\'italique, les petites capitales et l\'exposant de l\'auteur passent au titre, à la légende et à la description', $fo_vus );
 $fo_suite = $bloc_de_figure( $fo_xml );
-na_verifier( false !== strpos( $fo_xml, 'descr="Plan des murs" title="Plan des murs"' ) && false === strpos( $fo_xml, 'TEIfigurealttext' )
+na_verifier( false !== strpos( $fo_xml, 'descr="Plan des murs. Deux murs in situ. Le fossé de la tour Nord c." title="Plan des murs. Deux murs in situ. Le fossé de la tour Nord c."' ) && false === strpos( $fo_xml, 'TEIfigurealttext' )
 	&& 1 === count( preg_grep( '/^TEIfigurecaption Description : Deux murs in situ\.$/u', $fo_suite ) )
 	&& 1 === count( preg_grep( '/^TEIfigurecaption Le fossé de la tour Nord c\.$/u', $fo_suite ) ),
-	'le texte alternatif reste sans forme dans l\'image, la description garde ses deux paragraphes', $fo_suite );
+	'le texte alternatif et la description restent sans forme dans l\'image, la description imprimée garde ses deux paragraphes', $fo_suite );
 $fo_retouche = $fo_saisie;
 $fo_retouche['illustrations'][0]['titre'] = 'Plan du donjon, tour Nord';
 $fo_doc2 = new Notice_Archeomed_DOCX( Notice_Archeomed_Pactols::feuille_de_style( 'docx' ) );
@@ -3090,8 +3090,8 @@ na_verifier( $a_la_legende( 'Plan général des vestiges de la phase 2', 'Fig. 1
 	&& $a_la_legende( 'PLAN GÉNÉRAL des vestiges de la phase 2 !', 'Plan general des vestiges de la phase 2' )
 	&& $a_la_legende( 'Vue du foyer du bâtiment 1, côté nord', 'Fig. 8. Vue du foyer du bâtiment 1.' )
 	&& $a_la_legende( 'Plan général des vestiges, phase 2', 'Plan général des vestiges de la phase 2' )
-	&& ! $a_la_legende( 'Deux bâtiments occupent l’ouest de l’enclos fossoyé, entourés de fosses et de silos.', 'Fig. 12. Plan général des vestiges de la phase 2.' )
-	&& ! $a_la_legende( 'Foyer quadrangulaire installé contre la paroi nord du bâtiment.', 'Fig. 8. Vue du foyer du bâtiment 1.' )
+	&& ! $a_la_legende( 'Plan. Deux bâtiments occupent l’ouest de l’enclos fossoyé, entourés d’une trentaine de fosses et de silos.', 'Fig. 12. Plan général des vestiges de la phase 2.' )
+	&& ! $a_la_legende( 'Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire s’appuie contre la paroi nord du bâtiment.', 'Fig. 8. Vue du foyer du bâtiment 1.' )
 	&& ! $a_la_legende( 'Le fossé', 'Le fossé nord et la palissade.' ),
 	'un texte alternatif qui reprend la légende — identique à la casse, à la ponctuation et au « Fig. N » près, contenu, ou presque tous ses mots — reçoit un avis ; les exemples de la rédaction, non' );
 $sans_contenu = array();
@@ -3190,6 +3190,176 @@ na_verifier( false !== strpos( $rendu_a11y_form, 'var A11Y = {' ) && false !== s
 	&& false !== strpos( $rendu_a11y_form, 'Deux bâtiments occupent l’ouest de l’enclos fossoyé' ) && false !== strpos( $rendu_a11y_form, 'Développez chaque sigle à sa première mention' )
 	&& false !== strpos( $rendu_a11y_form, 'Appelez chaque figure dans le texte' ) && false === strpos( $rendu_a11y_form, '?.' ),
 	'le formulaire porte les règles du serveur, les exemples du texte alternatif et les aides des sigles et des appels de figure' );
+
+WP_CLI::log( 'Le texte de remplacement : la nature en tête, la description à la suite' );
+$remplacement = function ( $item, $avec = true ) use ( $C ) {
+	return $C::texte_de_remplacement( array_merge( array( 'rang' => 1, 'titre' => 'Titre' ), $item ), $avec );
+};
+$en_tete = array(
+	'Photographie. Un mur en moellons porte un chaînage d’angle.' => array( 'type' => 'photo', 'alt' => 'Un mur en moellons porte un chaînage d’angle.' ),
+	'Carte. Les voies autour du château'                          => array( 'type' => 'carte', 'alt' => 'Les voies autour du château' ),
+	'Graphique. Effectifs par phase'                              => array( 'type' => 'graphique', 'alt' => 'Effectifs par phase' ),
+	'Planche. Dix tessons sur trois rangs'                        => array( 'type' => 'planche', 'alt' => 'Dix tessons sur trois rangs' ),
+	'Tableau. Mesures des fosses'                                 => array( 'type' => ' Tableau ', 'alt' => 'Mesures des fosses' ),
+);
+$en_tete_obtenu = array();
+foreach ( $en_tete as $attendu => $item ) {
+	$en_tete_obtenu[ $attendu ] = $remplacement( $item );
+}
+na_verifier( array_keys( $en_tete ) === array_values( $en_tete_obtenu ),
+	'la nature de la figure ouvre le texte de remplacement : photographie, carte, graphique, planche, tableau', $en_tete_obtenu );
+$deja_dite = array(
+	array( 'photo', 'Vue depuis le sud. Un foyer.' ), array( 'photo', 'Photo aérienne du site' ), array( 'photo', 'Photographies du mur' ),
+	array( 'photo', 'Cliché du mur nord' ), array( 'photo', 'Prise de vue zénithale' ), array( 'photo', 'Vues du chantier' ),
+	array( 'carte', 'CARTE des sites' ), array( 'graphique', 'Diagramme des effectifs' ), array( 'graphique', 'Histogramme des datations' ),
+	array( 'graphique', 'Courbes des datations' ), array( 'planche', 'Planche de dix tessons' ), array( 'tableau', 'Tableaux des mesures' ),
+);
+$doublees = array();
+foreach ( $deja_dite as $cas ) {
+	if ( $cas[1] !== $remplacement( array( 'type' => $cas[0], 'alt' => $cas[1] ) ) ) {
+		$doublees[] = $remplacement( array( 'type' => $cas[0], 'alt' => $cas[1] ) );
+	}
+}
+na_verifier( array() === $doublees && 'Photographie. Vu du nord, un mur' === $remplacement( array( 'type' => 'photo', 'alt' => 'Vu du nord, un mur' ) )
+	&& 'Carte. Cartographie des sites' === $remplacement( array( 'type' => 'carte', 'alt' => 'Cartographie des sites' ) ),
+	'un texte qui commence déjà par la nature ou un équivalent — casse, accents et pluriel comptés pour rien — ne la reçoit pas deux fois ; un mot qui la prolonge, si', $doublees );
+na_verifier( 'Deux bâtiments à l’ouest' === $remplacement( array( 'type' => 'plan', 'alt' => 'Deux bâtiments à l’ouest' ) )
+	&& 'Un schéma' === $remplacement( array( 'type' => 'autre', 'alt' => 'Un schéma' ) )
+	&& 'Un mur' === $remplacement( array( 'alt' => 'Un mur' ) ) && 'Un mur' === $remplacement( array( 'type' => 'inconnue', 'alt' => 'Un mur' ) ),
+	'rien en tête pour un plan — plan, relevé ou dessin, on ne sait lequel —, une autre figure, une nature absente ou inconnue' );
+na_verifier( 'Graphique. Effectifs par phase. Phase 1 : 12. Phase 2 : 30' === $remplacement( array( 'type' => 'graphique', 'alt' => 'Effectifs par phase',
+		'description' => "Phase 1 : 12\n\n  Phase 2 :   30 " ) )
+	&& 'Graphique. Effectifs par phase' === $remplacement( array( 'type' => 'graphique', 'alt' => 'Effectifs par phase', 'description' => 'Phase 1 : 12' ), false )
+	&& 'Un mur ? Deux murs !' === $remplacement( array( 'alt' => 'Un mur ?', 'description' => 'Deux murs !' ) ),
+	'la description suit le texte alternatif sur une seule ligne, ses paragraphes bout à bout, un point posé entre deux morceaux qui n\'en ont pas ; sans elle à la demande' );
+na_verifier( '' === $remplacement( array( 'type' => 'photo', 'description' => 'Un détail.' ) ) && '' === $C::texte_de_remplacement( 'rien' )
+	&& 'Titre' === $C::texte_alternatif( array( 'rang' => 1, 'titre' => 'Titre', 'type' => 'photo' ) ),
+	'une notice d\'avant le champ n\'a pas de texte de remplacement composé : le titre en tient lieu, sans nature' );
+$saisie_rempl = array_merge( $saisie_styles, array( 'illustrations' => array(
+	array( 'rang' => 1, 'titre' => 'Foyer', 'legende' => 'Le foyer.', 'credits' => 'Cl. A.', 'type' => 'photo', 'figure' => $figure_du_dossier,
+		'alt' => 'Un foyer s’appuie contre la paroi nord', 'description' => "Le foyer est en dalles.\nIl mesure un mètre." ),
+	array( 'rang' => 2, 'titre' => 'Vue', 'legende' => '', 'credits' => 'Cl. A.', 'type' => 'photo', 'figure' => $figure_du_dossier ) ) ) );
+$doc_rempl = new Notice_Archeomed_DOCX( Notice_Archeomed_Pactols::feuille_de_style( 'docx' ) );
+na_appel( $plugin, 'remplir_le_document', array( $doc_rempl, $saisie_rempl ) );
+$xml_rempl   = implode( '', $corps->getValue( $doc_rempl ) );
+$suite_rempl = $bloc_de_figure( $xml_rempl );
+$descr_rempl = 'Photographie. Un foyer s’appuie contre la paroi nord. Le foyer est en dalles. Il mesure un mètre.';
+na_verifier( false !== strpos( $xml_rempl, 'descr="' . $descr_rempl . '" title="' . $descr_rempl . '"' )
+	&& false !== strpos( $xml_rempl, 'descr="Fig. 2 Vue" title="Fig. 2 Vue"' )
+	&& 1 === count( preg_grep( '/^TEIfigurecaption Description : Le foyer est en dalles\.$/u', $suite_rempl ) )
+	&& 1 === count( preg_grep( '/^TEIfigurecaption Il mesure un mètre\.$/u', $suite_rempl ) ),
+	'au Word, « descr » porte la nature, le texte alternatif et la description, qui reste aussi imprimée sous la légende ; une figure ancienne garde son titre',
+	preg_match_all( '#<wp:docPr[^>]*>#u', $xml_rempl, $m_rempl ) ? array( $m_rempl[0], $suite_rempl ) : $suite_rempl );
+$relu_rempl     = na_appel( $plugin, 'page_de_relecture', array( 'I', array( $saisie_rempl ) ) );
+$courriel_rempl = na_appel( $plugin, 'illustrations_block', array( $saisie_rempl ) );
+na_verifier( 1 === preg_match( '#<img src="[^"]*" alt="Photographie\. Un foyer s’appuie contre la paroi nord" aria-describedby="description-\d+">#u', $relu_rempl )
+	&& false !== strpos( $relu_rempl, 'alt="Vue">' ) && false === strpos( $relu_rempl, 'alt="Photographie. Un foyer s’appuie contre la paroi nord. Le foyer' )
+	&& false !== strpos( $courriel_rempl, "Texte alternatif\u{00A0}: Un foyer s’appuie contre la paroi nord" ) && false === strpos( $courriel_rempl, 'Photographie. Un foyer' ),
+	'la page de relecture donne la nature et le texte alternatif, sans la description qu\'elle relie déjà ; le courriel garde le texte tel qu\'écrit', $relu_rempl );
+
+WP_CLI::log( 'Les abréviations du texte pour l\'écoute' );
+$abreges = function ( $texte ) use ( $C ) {
+	return array_map( function ( $a ) {
+		return $a['forme'] . ' → ' . $a['plein'];
+	}, $C::abreviations( $texte ) );
+};
+$vrais_abreges = array(
+	'Mur du XIIe siècle'                        => array( 'XIIe siècle → douzième siècle' ),
+	'Église du XIIIe s., vue du sud'            => array( 'XIIIe s. → treizième siècle' ),
+	'Au Ier siècle'                             => array( 'Ier siècle → premier siècle' ),
+	'Occupation des IIe–IIIe s.'                => array( 'IIe → deuxième', 'IIIe s. → troisième siècle' ),
+	'Le XIV siècle'                             => array( 'XIV siècle → quatorzième siècle' ),
+	'Les XIe-XIIe ss.'                          => array( 'XIe → onzième', 'XIIe ss. → douzième siècles' ),
+	'Le XVème'                                  => array( 'XVème → quinzième' ),
+	'Construit au 12e s.'                       => array( '12e s. → douzième siècle' ),
+	"Au 1er\u{00A0}s."                          => array( '1er s. → premier siècle' ),
+	'Fosse de 3 m de long'                      => array( '3 m → trois mètres' ),
+	'Un mur de 1,5 m'                           => array( '1,5 m → 1,5 mètre' ),
+	'Un fossé de 40 cm, sur 2 ha'               => array( '40 cm → 40 centimètres', '2 ha → deux hectares' ),
+	'Une pièce de 12 m² et 5 kg de fer'         => array( '12 m² → douze mètres carrés', '5 kg → cinq kilogrammes' ),
+	'Une salle de 20 m2, un trou de 3mm'        => array( '20 m2 → vingt mètres carrés', '3mm → trois millimètres' ),
+	"Une voie de 1\u{00A0}000 m, 1 g d’or"      => array( "1 000 m → 1\u{00A0}000 mètres", '1 g → un gramme' ),
+	'Environ 30 tessons, env. 30 cm'            => array( 'env. → environ', '30 cm → 30 centimètres' ),
+	'Cf. fig. 2 et ill. 3'                      => array( 'Cf. → voir', 'fig. → figure', 'ill. → illustration' ),
+	'Daté ca. 1200, vol. 3, p. 12'              => array( 'ca. → vers', 'vol. → volume', 'p. → page' ),
+	'Le silo n° 4 et le no 5'                   => array( 'n° → numéro', 'no → numéro' ),
+	'Au IIe s. av. J.-C.'                       => array( 'IIe s. → deuxième siècle', 'av. J.-C. → avant Jésus-Christ' ),
+	'Au IIe s. ap. J.-C., puis apr. J.-C.'      => array( 'IIe s. → deuxième siècle', 'ap. J.-C. → après Jésus-Christ', 'apr. J.-C. → après Jésus-Christ' ),
+	'Tessons, os, etc., c.-à-d. du mobilier'    => array( 'etc. → et cætera', 'c.-à-d. → c’est-à-dire' ),
+	'Diam. 20, ép. 3, larg. max. 4'             => array( 'Diam. → diamètre', 'ép. → épaisseur', 'larg. → largeur' ),
+	'Long. 4 ; haut. : 2 ; min. 1 ; ap. le mur' => array( 'Long. → longueur', 'haut. → hauteur', 'min. → minimum' ),
+);
+$abreges_rates = array();
+foreach ( $vrais_abreges as $texte_abrege => $attendu_abrege ) {
+	if ( $attendu_abrege !== $abreges( $texte_abrege ) ) {
+		$abreges_rates[ $texte_abrege ] = $abreges( $texte_abrege );
+	}
+}
+na_verifier( array() === $abreges_rates,
+	'les siècles en chiffres romains, « s. » après un nombre, les unités après un nombre et les abréviations à point se signalent, avec le mot plein', $abreges_rates );
+na_verifier( array( 'env. → environ', '3 m → trois mètres', '4 m → quatre mètres' ) === $abreges( 'env. 3 m, env. 4 m, env. 5 m, env. 6 m' ),
+	'chaque forme une fois, trois au plus, dans l\'ordre du texte', $abreges( 'env. 3 m, env. 4 m, env. 5 m, env. 6 m' ) );
+$faux_abreges = array( 'Le mur de la phase II, bâtiment IV', 'Vie quotidienne au château', 'Un m gravé sur la pierre', 'Fosses 12 et 15, silo 3',
+	'Le mur est long. Il borde la cour.', 'Le mur est haut.', 'Un vol. de pigeons sculpté', 'Louis XIV et la phase I', 'Au XXVe siècle',
+	'Nos 3 fosses', 'En 1250, le fossé', 'Configuration du site. Mémoire vive', 'Le mur M1 et le sondage S2', 'Un cimetière, 12 mars', 'Dans la ZAC III' );
+$faux_trouves = array();
+foreach ( $faux_abreges as $texte_juste ) {
+	if ( array() !== $abreges( $texte_juste ) ) {
+		$faux_trouves[ $texte_juste ] = $abreges( $texte_juste );
+	}
+}
+na_verifier( array() === $faux_trouves,
+	'ni « m » seul, ni un chiffre romain qui n\'est pas un siècle, ni « long. » ou « haut. » en fin de phrase, ni un chiffre arabe seul', $faux_trouves );
+$avis_abrege = $avis_de( array( 'alt' => 'Mur du XIIe siècle', 'description' => "Long. 4 m.\nUn trou de 3 mm." ) );
+na_verifier( array(
+		"«\u{00A0}XIIe siècle\u{00A0}», dans la description de l’image\u{00A0}: la synthèse vocale lit mal les abréviations et les chiffres romains\u{00A0}; écrivez «\u{00A0}douzième siècle\u{00A0}».",
+		"«\u{00A0}Long.\u{00A0}», dans la description de l’image\u{00A0}: la synthèse vocale lit mal les abréviations et les chiffres romains\u{00A0}; écrivez «\u{00A0}longueur\u{00A0}».",
+		"«\u{00A0}4 m\u{00A0}», dans la description de l’image\u{00A0}: la synthèse vocale lit mal les abréviations et les chiffres romains\u{00A0}; écrivez «\u{00A0}quatre mètres\u{00A0}».",
+	) === array_values( preg_grep( '/synthèse vocale/u', $avis_abrege ) ),
+	'l\'avis porte sur le texte alternatif et sur la description, trois formes au plus, dans la phrase que reçoit aussi le navigateur', $avis_abrege );
+$a_recrire = array_merge( $avis_de( array( 'alt' => 'Fig. 2' ) ), $avis_de( array( 'alt' => 'DSC_0042.JPG' ) ) );
+na_verifier( 2 === count( $a_recrire ) && array() === preg_grep( '/synthèse vocale/u', $a_recrire )
+	&& 1 === count( preg_grep( '/«\x{00A0}env\.\x{00A0}»/u', $avis_de( array( 'alt' => 'Fig. 2', 'description' => 'Un mur de env. trois mètres.' ) ) ) ),
+	'un texte à récrire en entier — « Fig. 2 », un nom de fichier — n\'a que son avis ; sa description est lue quand même', $a_recrire );
+$etat_abrege = $C::etat_d_accessibilite( array( 'rang' => 1, 'titre' => 'Vue', 'alt' => 'Foyer du XIIe s. contre la paroi nord', 'description' => '' ) );
+$figures_abregees = $C::figures( array( array( 'rang' => 2, 'titre' => 'Vue', 'legende' => '', 'credits' => 'A', 'alt' => 'Foyer du XIIe s. contre la paroi nord' ) ) );
+$poser_les_normes_a11y( $sans_case );
+$abreges_eteints = $C::figures( array( array( 'rang' => 2, 'titre' => 'Vue', 'legende' => '', 'credits' => 'A', 'alt' => 'Foyer du XIIe s. contre la paroi nord' ) ) );
+update_option( Notice_Archeomed_Settings::OPTION_NAME, $reglages_a11y );
+Notice_Archeomed_Normes::oublier();
+na_verifier( 'a_verifier' === $etat_abrege['etat'] && 1 === count( preg_grep( '/XIIe s\..*douzième siècle/u', $etat_abrege['raisons'] ) )
+	&& array( "Fig. 2\u{00A0}: «\u{00A0}XIIe s.\u{00A0}», dans la description de l’image\u{00A0}: la synthèse vocale lit mal les abréviations et les chiffres romains\u{00A0}; écrivez «\u{00A0}douzième siècle\u{00A0}»." ) === $figures_abregees
+	&& array() === $abreges_eteints,
+	'à la fiche, la figure est « à vérifier » ; au dépôt, l\'avis suit « Fig. N : », et la case de l\'accessibilité des figures le tait', array( $etat_abrege, $figures_abregees ) );
+$regles_abr = $C::regles_d_accessibilite();
+$abr_lisibles = ! empty( $regles_abr['abreviations'] );
+foreach ( $regles_abr['abreviations'] as $regle_abr ) {
+	$abr_lisibles = $abr_lisibles && false === strpos( $regle_abr['motif'], '(*' ) && false === strpos( $regle_abr['motif'], '(?<' )
+		&& false === strpos( $regle_abr['motif'], '\\p' ) && false === strpos( $regle_abr['motif'], '/' ) && in_array( $regle_abr['drapeaux'], array( '', 'i' ), true );
+}
+na_verifier( $abr_lisibles && isset( $regles_abr['phrases']['abreviation'], $regles_abr['ordinaux'][12], $regles_abr['unites']['m'] ) && 3 === $regles_abr['abreviationsMax']
+	&& 'douzième' === $regles_abr['ordinaux'][12] && 'trois' === $regles_abr['cardinaux'][3],
+	'le formulaire reçoit les motifs des abréviations, lisibles par le navigateur, et ce qu\'il faut pour dire le mot plein', array_keys( $regles_abr ) );
+na_verifier( false !== strpos( $rendu_a11y_form, "var AVIS_BLOQUANTS_A11Y = ['titre', 'legende', 'fichier', 'sans_contenu'];" )
+	&& false !== strpos( $rendu_a11y_form, 'function abreviationsA11y(' ) && false !== strpos( $rendu_a11y_form, "ajouter('abreviation', a)" )
+	&& false !== strpos( $rendu_a11y_form, 'Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire' )
+	&& false !== strpos( $rendu_a11y_form, 'La nature de la figure s’ajoute d’office en tête' ),
+	'au formulaire, l\'avis des abréviations se donne à la sortie du champ et ne bloque pas l\'envoi ; l\'aide et les exemples suivent le guide' );
+$exemples_justes = array_merge(
+	$avis_de( array( 'type' => 'plan', 'legende' => 'Fig. 12. Plan général des vestiges de la phase 2.',
+		'alt' => 'Plan. Deux bâtiments occupent l’ouest de l’enclos fossoyé, entourés d’une trentaine de fosses et de silos.' ) ),
+	$avis_de( array( 'type' => 'photo', 'legende' => 'Fig. 8. Vue du foyer du bâtiment 1.',
+		'alt' => 'Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire s’appuie contre la paroi nord du bâtiment.' ) ),
+	$avis_de( array( 'type' => 'photo', 'alt' => 'Un mur en moellons, vu depuis le nord, porte un chaînage d’angle en pierre de taille.' ) ),
+	$avis_de( array( 'type' => 'planche', 'alt' => 'Dix tessons de céramique, numérotés de 1 à 10, sur trois rangs.' ) ) );
+na_verifier( array() === $exemples_justes && 'Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire s’appuie contre la paroi nord du bâtiment.'
+		=== $C::texte_de_remplacement( array( 'type' => 'photo', 'alt' => 'Vue depuis le sud. Un foyer quadrangulaire en dalles de calcaire s’appuie contre la paroi nord du bâtiment.' ) ),
+	'les exemples de l\'aide ne reçoivent aucun avis, et une vue ne reçoit pas « Photographie » en tête', $exemples_justes );
+// Les mêmes textes passeront par la fonction du formulaire : le navigateur
+// doit trouver ce que trouve le serveur (voir le travail de la publication).
+file_put_contents( '/tmp/abreviations.json', wp_json_encode( array_map( function ( $texte ) use ( $C ) {
+	return array( $texte, $C::abreviations( $texte ) );
+}, array_merge( array_keys( $vrais_abreges ), $faux_abreges, array( 'env. 3 m, env. 4 m, env. 5 m, env. 6 m', "Mur du XIIe siècle\nLong. 4 m. Un trou de 3 mm." ) ) ) ) );
 // Accessibilité du formulaire : voie de secours, déclaration, langue, nature.
 $reglages_acces = get_option( Notice_Archeomed_Settings::OPTION_NAME );
 $acces_avant    = get_option( Notice_Archeomed_Accessibilite::OPTION, null );
@@ -3386,7 +3556,7 @@ foreach ( array_keys( $saisie_refaite['illustrations'] ) as $i_fiche ) {
 }
 na_appel( $plugin, 'remplir_le_document', array( $doc_fiche, $saisie_refaite ) );
 $xml_fiche = implode( '', $corps->getValue( $doc_fiche ) );
-na_verifier( false !== strpos( $xml_fiche, 'descr="Deux murs parallèles, orientés nord-sud"' ) && false === strpos( $xml_fiche, 'descr="Plan des murs"' )
+na_verifier( false !== strpos( $xml_fiche, 'descr="Graphique. Deux murs parallèles, orientés nord-sud. Le mur ouest. Le mur est."' ) && false === strpos( $xml_fiche, 'descr="Plan des murs' )
 	&& false !== strpos( $xml_fiche, 'descr="L. &lt;5 m ; fossé en V x' ),
 	'le Word refait après la correction porte la valeur corrigée dans « descr »', preg_match_all( '#descr="[^"]{0,60}#u', $xml_fiche, $m_fiche ) ? $m_fiche[0] : array() );
 $_GET['na_figures'] = '3';

@@ -870,8 +870,11 @@ class Notice_Archeomed_DOCX {
 			// « descr » est le texte de remplacement de l'image — « Afficher
 			// le texte de remplacement » dans Word, où la documentation
 			// Métopes (« Styler les figures ») dit de décrire le visuel. C'est
-			// le texte alternatif que l'auteur a écrit ; à défaut, pour une
-			// notice d'avant ce champ, le titre de la figure, comme avant.
+			// le texte alternatif que l'auteur a écrit, la nature de la figure
+			// en tête et la description détaillée à la suite
+			// (Notice_Archeomed_Controles::texte_de_remplacement()) ; à défaut,
+			// pour une notice d'avant ce champ, le titre de la figure, comme
+			// avant.
 			// Le même texte va dans « title » : LibreOffice range « descr »
 			// sous « Description » et affiche « title » comme texte
 			// alternatif — sous Linux, on le croyait absent.

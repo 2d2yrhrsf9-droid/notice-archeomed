@@ -122,6 +122,92 @@ class Notice_Archeomed_Controles {
 	const COULEUR_SEULE = '/(*UCP)\b(?:en\s+(?:rouge|bleu|vert|jaune|orange|violet|rose|gris|noir|blanc)\b|(?:zones?|traits?|points?|tracés?|surfaces?|aplats?|hachures?|parties?|cercles?|flèches?|lignes?|contours?|plages?|secteurs?)\s+(?:rouges?|bleue?s?|verte?s?|jaunes?|oranges?|violette?s?|roses?|grise?s?|noire?s?|blanche?s?)\b)/iu';
 
 	/**
+	 * Le mot qui ouvre le texte de remplacement d'une figure, selon sa
+	 * nature, et les débuts qui le disent déjà : on n'écrit pas
+	 * « Photographie. Vue depuis le sud ». Le guide d'écriture des textes
+	 * alternatifs de la pépinière DeVisu fait commencer chaque texte par la
+	 * nature du document. Rien pour « plan » : la nature mêle plan, relevé et
+	 * dessin, et l'on ne sait pas lequel — l'aide demande à l'auteur de le
+	 * dire. Rien non plus pour « autre ». Les débuts se comparent pliés, au
+	 * pluriel près.
+	 */
+	const NATURES_EN_TETE = array(
+		'photo'     => array( 'Photographie', array( 'photo', 'photographie', 'cliche', 'vue', 'prise de vue' ) ),
+		'carte'     => array( 'Carte', array( 'carte' ) ),
+		'graphique' => array( 'Graphique', array( 'graphique', 'diagramme', 'histogramme', 'courbe' ) ),
+		'planche'   => array( 'Planche', array( 'planche' ) ),
+		'tableau'   => array( 'Tableau', array( 'tableau' ) ),
+	);
+
+	/**
+	 * Les ordinaux en toutes lettres, pour dire un siècle : la synthèse
+	 * vocale lit « XIIe » de travers, « douzième » jamais. Au-delà du
+	 * vingt et unième, un chiffre romain n'est pas un siècle.
+	 */
+	const ORDINAUX = array(
+		1 => 'premier', 2 => 'deuxième', 3 => 'troisième', 4 => 'quatrième', 5 => 'cinquième', 6 => 'sixième',
+		7 => 'septième', 8 => 'huitième', 9 => 'neuvième', 10 => 'dixième', 11 => 'onzième', 12 => 'douzième',
+		13 => 'treizième', 14 => 'quatorzième', 15 => 'quinzième', 16 => 'seizième', 17 => 'dix-septième',
+		18 => 'dix-huitième', 19 => 'dix-neuvième', 20 => 'vingtième', 21 => 'vingt et unième',
+	);
+
+	/** Les nombres entiers qu'un avis propose d'écrire en lettres : « trois mètres ». Au-delà, le chiffre reste. */
+	const CARDINAUX = array(
+		'zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
+		'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt',
+	);
+
+	/** Les unités qu'on abrège après un nombre, au singulier puis au pluriel. */
+	const UNITES = array(
+		'mm' => array( 'millimètre', 'millimètres' ),
+		'cm' => array( 'centimètre', 'centimètres' ),
+		'km' => array( 'kilomètre', 'kilomètres' ),
+		'm²' => array( 'mètre carré', 'mètres carrés' ),
+		'm2' => array( 'mètre carré', 'mètres carrés' ),
+		'm³' => array( 'mètre cube', 'mètres cubes' ),
+		'm3' => array( 'mètre cube', 'mètres cubes' ),
+		'ha' => array( 'hectare', 'hectares' ),
+		'kg' => array( 'kilogramme', 'kilogrammes' ),
+		'm'  => array( 'mètre', 'mètres' ),
+		'g'  => array( 'gramme', 'grammes' ),
+	);
+
+	/**
+	 * Les abréviations à point que la synthèse vocale lit mal, et le mot
+	 * plein qu'on propose. Le motif dit la forme seule ; « drapeaux » vaut
+	 * « i » quand la casse ne compte pas. « vol. », « p. », « no », « long. »
+	 * et « haut. » ne comptent que devant un nombre : « un vol. », « le mur
+	 * est long. » sont des mots. « ap. J.-C. » l'emporte sur « ap. », plus
+	 * court, qui commence au même endroit.
+	 */
+	const ABREVIATIONS_A_POINT = array(
+		array( 'av\.{b}*J\.-C\.', 'avant Jésus-Christ' ),
+		array( 'apr?\.{b}*J\.-C\.', 'après Jésus-Christ' ),
+		array( 'c\.-à-d\.', 'c’est-à-dire' ),
+		array( 'env\.', 'environ' ),
+		array( 'cf\.', 'voir' ),
+		array( 'ca\.', 'vers' ),
+		array( 'etc\.', 'et cætera' ),
+		array( 'figs?\.', 'figure' ),
+		array( 'ills?\.', 'illustration' ),
+		array( 'vol\.(?={b}*[0-9])', 'volume' ),
+		array( 'pp?\.(?={b}*[0-9])', 'page' ),
+		array( 'n[°º]s?', 'numéro' ),
+		array( 'no\.?(?={b}*[0-9])', 'numéro' ),
+		array( 'ap\.', 'après' ),
+		array( 'max\.', 'maximum' ),
+		array( 'min\.', 'minimum' ),
+		array( 'diam\.', 'diamètre' ),
+		array( 'ép\.', 'épaisseur' ),
+		array( 'larg\.', 'largeur' ),
+		array( 'long\.(?={b}*:?{b}*[0-9])', 'longueur' ),
+		array( 'haut\.(?={b}*:?{b}*[0-9])', 'hauteur' ),
+	);
+
+	/** Au plus tant d'abréviations citées par figure : l'avis ne doit pas noyer le reste. */
+	const ABREVIATIONS_MAX = 3;
+
+	/**
 	 * Les pixels qu'il faut pour la norme des photographies, petit côté puis
 	 * grand côté. La norme se règle avec les autres, dans les normes
 	 * éditoriales : l'aide du formulaire et ce contrôle la lisent au même
@@ -548,13 +634,13 @@ class Notice_Archeomed_Controles {
 	public static function aides_par_type() {
 		$nb = "\u{00A0}";
 		return array(
-			'photo'     => "Dites ce qu’on y voit\u{00A0}: le sujet, la vue, les éléments utiles. Par exemple\u{00A0}: «{$nb}Mur en moellons vu du nord, avec un chaînage d’angle en pierre de taille.{$nb}»",
-			'plan'      => "Dites ce que le plan représente et comment il s’organise\u{00A0}: bâtiments, états, repères. Par exemple\u{00A0}: «{$nb}Deux bâtiments à l’ouest d’un enclos fossoyé, entourés de fosses et de silos.{$nb}» Poursuivez à la ligne pour le détail.",
-			'carte'     => "Dites la zone figurée, l’orientation ou l’échelle utiles et ce que désignent les symboles. Poursuivez à la ligne pour le détail.",
-			'graphique' => "Dites la nature du graphique et ce qu’il montre en conclusion. Les données elles-mêmes — valeurs, axes, séries — vont à la ligne, sous forme de texte\u{00A0}: elles sont publiées sous la légende.",
-			'planche'   => "Dites ce que réunit la planche et comment elle est organisée. Par exemple\u{00A0}: «{$nb}Planche de dix tessons de céramique, numérotés de 1 à 10.{$nb}» Détaillez chaque élément à la ligne.",
-			'tableau'   => "Un tableau en image ne se lit pas à l’écoute\u{00A0}: résumez ici ce qu’il montre, puis recopiez son contenu à la ligne, ligne par ligne.",
-			'autre'     => "Dites ce que montre la figure et ce qu’elle apporte au texte.",
+			'photo'     => "Dites d’abord le sujet, puis le point de vue et les détails utiles, au présent. «{$nb}Photographie.{$nb}» s’ajoute d’office en tête, sauf si vous commencez par «{$nb}Vue{$nb}» ou «{$nb}Cliché{$nb}». Par exemple{$nb}: «{$nb}Un mur en moellons, vu depuis le nord, porte un chaînage d’angle en pierre de taille.{$nb}»",
+			'plan'      => "Commencez par dire ce que c’est{$nb}: «{$nb}Plan.{$nb}», «{$nb}Coupe.{$nb}», «{$nb}Relevé.{$nb}», «{$nb}Dessin.{$nb}» — le formulaire ne peut pas le deviner. Puis ce que la figure représente et comment elle s’organise{$nb}: bâtiments, états, repères. Par exemple{$nb}: «{$nb}Plan. Deux bâtiments occupent l’ouest d’un enclos fossoyé, entourés d’une trentaine de fosses et de silos.{$nb}» Poursuivez à la ligne pour le détail.",
+			'carte'     => "Dites la zone figurée, puis ce que désignent les symboles, l’orientation ou l’échelle utiles. «{$nb}Carte.{$nb}» s’ajoute d’office en tête. Poursuivez à la ligne pour le détail.",
+			'graphique' => "Dites la sorte de graphique et ce qu’il montre en conclusion. «{$nb}Graphique.{$nb}» s’ajoute d’office en tête, sauf si vous commencez par «{$nb}Diagramme{$nb}», «{$nb}Histogramme{$nb}» ou «{$nb}Courbe{$nb}». Les données elles-mêmes — valeurs, axes, séries — vont à la ligne, sous forme de texte{$nb}: elles sont lues à la suite et publiées sous la légende.",
+			'planche'   => "Dites ce que réunit la planche et comment elle est organisée. «{$nb}Planche.{$nb}» s’ajoute d’office en tête. Par exemple{$nb}: «{$nb}Dix tessons de céramique, numérotés de 1 à 10, sur trois rangs.{$nb}» Détaillez chaque élément à la ligne.",
+			'tableau'   => "Un tableau en image ne se lit pas à l’écoute{$nb}: résumez ici ce qu’il montre, puis recopiez son contenu à la ligne, ligne par ligne. «{$nb}Tableau.{$nb}» s’ajoute d’office en tête.",
+			'autre'     => "Dites d’abord ce qu’est la figure (schéma, fac-similé, restitution…), puis ce qu’elle montre et ce qu’elle apporte au texte.",
 		);
 	}
 
@@ -578,6 +664,7 @@ class Notice_Archeomed_Controles {
 			'debut'       => "la description de l’image commence par «\u{00A0}{debut}\u{00A0}», que le lecteur d’écran annonce déjà.",
 			'couleur'     => "«\u{00A0}{couleur}\u{00A0}» — l’information ne doit pas reposer sur la seule couleur\u{00A0}; nommez aussi ce qu’elle désigne.",
 			'donnees'     => "figure de type {mot}\u{00A0}: son contenu ne se lit pas à l’écoute. Recopiez les données (valeurs, séries, lignes du tableau) dans la description de l’image, à la ligne après sa première phrase.",
+			'abreviation' => "«\u{00A0}{forme}\u{00A0}», dans la description de l’image\u{00A0}: la synthèse vocale lit mal les abréviations et les chiffres romains\u{00A0}; écrivez «\u{00A0}{plein}\u{00A0}».",
 			// Celle-ci ne suit pas « Fig. N : » : elle porte sur le texte.
 			'sigle'       => "Le sigle «\u{00A0}{sigle}\u{00A0}» n’est pas développé à sa première mention\u{00A0}: écrivez par exemple «\u{00A0}{developpement} ({sigle})\u{00A0}».",
 			'sigle_casse' => "«\u{00A0}{ecrit}\u{00A0}» s’écrit «\u{00A0}{sigle}\u{00A0}»\u{00A0}: un sigle qu’on épelle prend toutes ses capitales, un sigle qu’on prononce comme un mot n’en prend qu’une, à l’initiale.",
@@ -631,7 +718,148 @@ class Notice_Archeomed_Controles {
 			'sigles'     => Notice_Archeomed_Normes::avis_actif( 'sigles' ) ? self::sigles_de_la_norme() : array(),
 			'motsVides'  => self::MOTS_VIDES_DES_SIGLES,
 			'lettres'    => self::LETTRES,
+			'abreviations'    => self::regles_d_abreviation(),
+			'abreviationsMax' => self::ABREVIATIONS_MAX,
+			'ordinaux'   => self::ORDINAUX,
+			'cardinaux'  => self::CARDINAUX,
+			'unites'     => self::UNITES,
 		);
+	}
+
+	/**
+	 * Les motifs des abréviations que la synthèse vocale lit mal, écrits pour
+	 * PHP comme pour le navigateur — ni assertion arrière, ni propriété
+	 * Unicode, l'insécable écrite telle quelle — et joués sur le texte brut :
+	 * le texte plié des autres avis a perdu ses points. Chaque motif prend en
+	 * premier groupe ce qui précède la forme (rien, ou ce qui n'est pas une
+	 * lettre : « config. » n'est pas visé), en second la forme elle-même.
+	 *
+	 * « romain » : un siècle en chiffres romains, que suit « e », « er »,
+	 * « ème »… ou « s. », « siècle » — « phase II », « bâtiment IV » ne sont
+	 * pas des siècles. Les capitales comptent : « vie » n'est pas « VIe ».
+	 * « arabe » : « s. » après un nombre, « 12e s. ». « unite » : une unité
+	 * abrégée après un nombre ; « m » seul n'est pas visé. « mot » : les
+	 * abréviations à point (ABREVIATIONS_A_POINT). Un chiffre arabe seul ne
+	 * l'est jamais.
+	 */
+	public static function regles_d_abreviation() {
+		$b       = "[ \t\u{00A0}\u{202F}]";
+		$avant   = '(^|[^' . self::LETTRES . '])';
+		$apres   = '(?=$|[^' . self::LETTRES . '²³])';
+		$suffixe = '(er|re|ère|ème|eme|è|e)';
+		$regles  = array(
+			array( 'genre' => 'romain', 'drapeaux' => '',
+				'motif' => $avant . '(([IVX]+)' . $suffixe . '?(?:' . $b . '+(ss?\.|siècles?' . $apres . '))?)' . $apres ),
+			array( 'genre' => 'arabe', 'drapeaux' => '',
+				'motif' => $avant . '(([0-9]+)' . $b . '*' . $suffixe . '?' . $b . '*(ss?\.))' ),
+			array( 'genre' => 'unite', 'drapeaux' => '',
+				// « 1 000 m » est un seul nombre, non « 000 m ».
+				'motif' => $avant . '(([0-9]{1,3}(?:' . $b . '[0-9]{3})+(?:[.,][0-9]+)?|[0-9]+(?:[.,][0-9]+)?)' . $b . '*(' . implode( '|', array_keys( self::UNITES ) ) . '))' . $apres ),
+		);
+		foreach ( self::ABREVIATIONS_A_POINT as $abreviation ) {
+			$regles[] = array( 'genre' => 'mot', 'drapeaux' => 'i', 'plein' => $abreviation[1],
+				'motif' => $avant . '(' . str_replace( '{b}', $b, $abreviation[0] ) . ')' );
+		}
+		return $regles;
+	}
+
+	/**
+	 * Les abréviations d'un texte, dans l'ordre où il les donne : chacune une
+	 * fois, trois au plus (ABREVIATIONS_MAX), avec le mot plein qu'on
+	 * propose. Deux formes qui commencent au même endroit — « ap. J.-C. » et
+	 * « ap. » — ne comptent que pour la plus longue.
+	 *
+	 * Rend une liste de array( 'forme' => …, 'plein' => … ).
+	 */
+	public static function abreviations( $texte ) {
+		$texte   = (string) $texte;
+		$trouves = array();
+		foreach ( self::regles_d_abreviation() as $regle ) {
+			if ( ! preg_match_all( '/' . $regle['motif'] . '/u' . $regle['drapeaux'], $texte, $prises, PREG_SET_ORDER | PREG_OFFSET_CAPTURE ) ) {
+				continue;
+			}
+			foreach ( $prises as $prise ) {
+				$groupes = array();
+				foreach ( $prise as $n => $groupe ) {
+					$groupes[ $n ] = -1 === $groupe[1] ? '' : (string) $groupe[0];
+				}
+				$plein = self::mot_plein( $regle, $groupes );
+				if ( '' !== $plein ) {
+					$trouves[] = array( 'debut' => (int) $prise[2][1], 'fin' => (int) $prise[2][1] + strlen( $prise[2][0] ),
+						'forme' => self::une_ligne( $prise[2][0] ), 'plein' => $plein );
+				}
+			}
+		}
+		usort( $trouves, function ( $x, $y ) {
+			return $x['debut'] === $y['debut'] ? $y['fin'] - $x['fin'] : $x['debut'] - $y['debut'];
+		} );
+		$avis  = array();
+		$fin   = -1;
+		$vues  = array();
+		foreach ( $trouves as $trouve ) {
+			if ( $trouve['debut'] < $fin ) {
+				continue;
+			}
+			$fin = $trouve['fin'];
+			if ( isset( $vues[ $trouve['forme'] ] ) || count( $avis ) >= self::ABREVIATIONS_MAX ) {
+				continue;
+			}
+			$vues[ $trouve['forme'] ] = true;
+			$avis[] = array( 'forme' => $trouve['forme'], 'plein' => $trouve['plein'] );
+		}
+		return $avis;
+	}
+
+	/**
+	 * Le mot plein d'une abréviation trouvée, d'après les groupes de son
+	 * motif ; vide quand ce n'en est pas une : un chiffre romain sans
+	 * « e » ni « siècle », un siècle au-delà du vingt et unième.
+	 */
+	private static function mot_plein( $regle, $groupes ) {
+		$g = function ( $n ) use ( $groupes ) {
+			return isset( $groupes[ $n ] ) ? $groupes[ $n ] : '';
+		};
+		$siecles = function ( $mot ) {
+			return in_array( $mot, array( 'ss.', 'siècles' ), true ) ? 'siècles' : 'siècle';
+		};
+		switch ( $regle['genre'] ) {
+			case 'mot':
+				return (string) $regle['plein'];
+			case 'romain':
+				$n = self::romain( $g( 3 ) );
+				if ( ! isset( self::ORDINAUX[ $n ] ) || ( '' === $g( 4 ) && '' === $g( 5 ) ) ) {
+					return '';
+				}
+				$ordinal = 1 === $n && in_array( $g( 4 ), array( 're', 'ère' ), true ) ? 'première' : self::ORDINAUX[ $n ];
+				return $ordinal . ( '' === $g( 5 ) ? '' : ' ' . $siecles( $g( 5 ) ) );
+			case 'arabe':
+				$n = (int) $g( 3 );
+				return ( isset( self::ORDINAUX[ $n ] ) ? self::ORDINAUX[ $n ] : $n . ( 1 === $n ? 'er' : 'e' ) ) . ' ' . $siecles( $g( 5 ) );
+			case 'unite':
+				if ( ! isset( self::UNITES[ $g( 4 ) ] ) ) {
+					return '';
+				}
+				$valeur = (float) str_replace( ',', '.', (string) preg_replace( '/[^0-9,.]/', '', $g( 3 ) ) );
+				$nombre = preg_match( '/^[0-9]+$/', $g( 3 ) ) && isset( self::CARDINAUX[ (int) $g( 3 ) ] ) ? self::CARDINAUX[ (int) $g( 3 ) ] : $g( 3 );
+				return $nombre . ' ' . self::UNITES[ $g( 4 ) ][ $valeur >= 2 ? 1 : 0 ];
+		}
+		return '';
+	}
+
+	/** La valeur d'un chiffre romain d'un siècle : I, V et X ; 0 s'il n'y en a pas. */
+	private static function romain( $chiffres ) {
+		$valeurs = array( 'I' => 1, 'V' => 5, 'X' => 10 );
+		$chiffres = (string) $chiffres;
+		$n = 0;
+		for ( $i = 0, $l = strlen( $chiffres ); $i < $l; $i++ ) {
+			if ( ! isset( $valeurs[ $chiffres[ $i ] ] ) ) {
+				return 0;
+			}
+			$ici   = $valeurs[ $chiffres[ $i ] ];
+			$suite = $i + 1 < $l && isset( $valeurs[ $chiffres[ $i + 1 ] ] ) ? $valeurs[ $chiffres[ $i + 1 ] ] : 0;
+			$n    += $ici < $suite ? -$ici : $ici;
+		}
+		return $n;
 	}
 
 	/**
@@ -758,7 +986,8 @@ class Notice_Archeomed_Controles {
 	/**
 	 * Les avis d'accessibilité d'une figure, en phrases sans le numéro :
 	 * longueur, nom de fichier, texte qui ne dit rien, reprise du titre ou de
-	 * la légende, « Image de… », couleur seule, description recommandée.
+	 * la légende, « Image de… », couleur seule, abréviations, description
+	 * recommandée.
 	 *
 	 * Le texte alternatif réduit à un nom de fichier ou à « Photo » ne reçoit
 	 * que cet avis-là : lui dire aussi qu'il reprend le titre « Photo »
@@ -782,12 +1011,17 @@ class Notice_Archeomed_Controles {
 		if ( $longueur > self::alt_conseille() ) {
 			$avis[] = self::phrase( 'longueur', array( 'n' => $longueur, 'max' => self::alt_conseille() ) );
 		}
+		// Le texte où chercher les abréviations : un nom de fichier ou un
+		// « Fig. 2 » est à récrire en entier, son « Fig. » n'en dit pas plus.
+		$a_lire = $alt;
 		if ( '' !== $alt ) {
 			$plie = self::plier_pour_comparer( $alt );
 			if ( self::nom_de_fichier( $alt, $texte( 'fichier_depose' ) ) ) {
 				$avis[] = self::phrase( 'fichier', array( 'texte' => $alt ) );
+				$a_lire = '';
 			} elseif ( preg_match( '/' . $motifs['sansContenu'] . '/', $plie ) ) {
 				$avis[] = self::phrase( 'sans_contenu', array( 'texte' => $alt ) );
+				$a_lire = '';
 			} else {
 				if ( '' !== $titre && self::reprend( $alt, self::titre_sans_numero( $titre, $rang ) ) ) {
 					$avis[] = self::phrase( 'titre' );
@@ -802,6 +1036,12 @@ class Notice_Archeomed_Controles {
 		}
 		if ( preg_match( self::COULEUR_SEULE, $alt . "\n" . $legende, $couleur ) ) {
 			$avis[] = self::phrase( 'couleur', array( 'couleur' => $couleur[0] ) );
+		}
+		// Les abréviations et les chiffres romains, que la synthèse vocale lit
+		// de travers : dans le texte alternatif comme dans la description
+		// détaillée, que le lecteur d'écran lit aussi.
+		foreach ( self::abreviations( $a_lire . "\n" . $description ) as $abreviation ) {
+			$avis[] = self::phrase( 'abreviation', $abreviation );
 		}
 		// Seules les figures qu'on ne comprend que par leurs données — un
 		// graphique, un tableau en image — demandent ces données en texte, à la
@@ -1085,6 +1325,76 @@ class Notice_Archeomed_Controles {
 		}
 		$titre = isset( $item['titre'] ) && is_scalar( $item['titre'] ) ? (string) $item['titre'] : '';
 		return self::une_ligne( self::titre_sans_numero( $titre, isset( $item['rang'] ) ? (int) $item['rang'] : 0 ) );
+	}
+
+	/**
+	 * Le texte de remplacement d'une image, tel que le lecteur d'écran le lit
+	 * d'une traite : la nature de la figure en tête (nature_en_tete()), le
+	 * texte alternatif, puis la description détaillée, ses paragraphes mis
+	 * bout à bout. Une seule ligne, sans mise en forme. Le guide d'écriture
+	 * des textes alternatifs de la pépinière DeVisu le veut long et non
+	 * limité ; Métopes en fait le « figDesc », sans structure.
+	 *
+	 * Un morceau qui ne finit pas par une ponctuation en reçoit une, sauf le
+	 * dernier : la synthèse vocale marque alors la pause entre le texte
+	 * alternatif et le détail, entre deux lignes d'un tableau recopié.
+	 *
+	 * La page de relecture le prend sans la description
+	 * ($avec_la_description à faux) : l'image y renvoie déjà, et elle serait
+	 * lue deux fois. Vide quand l'auteur n'a pas écrit de texte alternatif —
+	 * une notice d'avant le champ — : chacun garde alors ce qu'il posait,
+	 * le titre de la figure, sans nature ajoutée.
+	 */
+	public static function texte_de_remplacement( $item, $avec_la_description = true ) {
+		$alt = is_array( $item ) && isset( $item['alt'] ) && is_scalar( $item['alt'] ) ? self::une_ligne( $item['alt'] ) : '';
+		if ( '' === $alt ) {
+			return '';
+		}
+		$morceaux = array();
+		$tete     = self::nature_en_tete( isset( $item['type'] ) ? $item['type'] : '', $alt );
+		if ( '' !== $tete ) {
+			$morceaux[] = $tete . '.';
+		}
+		$morceaux[] = $alt;
+		if ( $avec_la_description && isset( $item['description'] ) && is_scalar( $item['description'] ) ) {
+			foreach ( preg_split( '/\R+/u', (string) $item['description'] ) as $ligne ) {
+				$ligne = self::une_ligne( $ligne );
+				if ( '' !== $ligne ) {
+					$morceaux[] = $ligne;
+				}
+			}
+		}
+		$dernier = count( $morceaux ) - 1;
+		foreach ( $morceaux as $i => $morceau ) {
+			if ( $i < $dernier && ! self::finit_bien( $morceau ) ) {
+				$morceaux[ $i ] = $morceau . '.';
+			}
+		}
+		return implode( ' ', $morceaux );
+	}
+
+	/**
+	 * Le mot de la nature qui ouvre le texte de remplacement — « Photographie »,
+	 * « Carte » — ou rien : pour un plan, une autre figure, une figure sans
+	 * nature, ou un texte qui commence déjà par ce mot ou un équivalent
+	 * (« Vue depuis le sud », « Diagramme des effectifs »). Voir
+	 * NATURES_EN_TETE.
+	 */
+	public static function nature_en_tete( $type, $alt ) {
+		$type = self::type_de_figure( $type );
+		if ( ! isset( self::NATURES_EN_TETE[ $type ] ) ) {
+			return '';
+		}
+		$plie = self::plier( $alt );
+		foreach ( self::NATURES_EN_TETE[ $type ][1] as $equivalent ) {
+			$mots = array_map( function ( $mot ) {
+				return preg_quote( $mot, '/' ) . '[sx]?';
+			}, explode( ' ', $equivalent ) );
+			if ( preg_match( '/^' . implode( ' ', $mots ) . '(?: |$)/', $plie ) ) {
+				return '';
+			}
+		}
+		return self::NATURES_EN_TETE[ $type ][0];
 	}
 
 	/** Un texte sur une ligne : retours et blancs multiples ramenés à une espace. */
