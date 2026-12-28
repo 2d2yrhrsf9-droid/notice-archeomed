@@ -901,6 +901,14 @@ class Notice_Archeomed_Rangement {
 	 * vérifiée, aucune correction n'est en cours, la notice désigne encore le
 	 * fichier, et sa figure a un aperçu lisible — le Word, le courriel et la
 	 * fiche n'ont plus que lui. Sinon le fichier reste, et rien n'est perdu.
+	 *
+	 * L'aperçu n'est pas exigé d'un fichier que le serveur ne sait pas lire
+	 * — un PDF sans Ghostscript, un TIFF sans Imagick — une fois les aperçus
+	 * tentés : il n'en aura jamais, le garder ne servait à rien, et ces
+	 * originaux-là sont les plus lourds. Sur une campagne d'essai où aucun
+	 * PDF ne se lisait, le disque gardait 949 Mo au lieu de 171 : les PDF,
+	 * rangés sur sDrive, restaient aussi ici. Leur copie est sur sDrive,
+	 * vérifiée, d'où l'export et le dossier les rapatrient.
 	 */
 	private static function purger( $id, $chemins ) {
 		wp_cache_delete( $id, 'post_meta' );
@@ -916,6 +924,7 @@ class Notice_Archeomed_Rangement {
 		$rangs   = self::rangs_des_fichiers( $id );
 		$autorisations = get_post_meta( $id, '_na_autorisations', true );
 		$autorisations = is_array( $autorisations ) ? array_flip( array_filter( $autorisations, 'is_string' ) ) : array();
+		$tentes        = (bool) get_post_meta( $id, '_na_apercus_tente', true );
 		foreach ( (array) $chemins as $chemin ) {
 			if ( ! isset( $encore[ $chemin ], $table[ $chemin ] ) || ! file_exists( $chemin ) ) {
 				continue;
@@ -925,7 +934,9 @@ class Notice_Archeomed_Rangement {
 			}
 			// Une autorisation ne sert plus à rien d'ici une fois envoyée.
 			$rang = isset( $rangs[ $chemin ] ) ? $rangs[ $chemin ] : 0;
-			if ( ! isset( $autorisations[ $chemin ] ) && ( $rang < 1 || empty( $apercus[ $rang ]['apercu'] ) || ! is_readable( $apercus[ $rang ]['apercu'] ) ) ) {
+			$sans_apercu_possible = $tentes && $rang >= 1 && ! Notice_Archeomed_Paquet::lisible_ici( $chemin );
+			if ( ! isset( $autorisations[ $chemin ] ) && ! $sans_apercu_possible
+				&& ( $rang < 1 || empty( $apercus[ $rang ]['apercu'] ) || ! is_readable( $apercus[ $rang ]['apercu'] ) ) ) {
 				continue;
 			}
 			@unlink( $chemin );
