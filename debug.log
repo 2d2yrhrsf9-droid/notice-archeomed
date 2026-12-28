@@ -1,0 +1,215 @@
+[28-Dec-2026 08:37:14 UTC] PHP Warning:  wp_version_check(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 08:37:14 UTC] PHP Warning:  wp_update_plugins(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 08:37:14 UTC] PHP Warning:  wp_update_themes(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 08:37:14 UTC] PHP Warning:  wp_update_plugins(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 08:37:15 UTC] PHP Warning:  wp_update_plugins(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 08:38:15 UTC] Notice Archeomed: version allégée de la figure 2 impossible (42-notice-archeomed-garde-L9cypgCQJO1GmtBmM5y18JazuF6igEye.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:15 UTC] Notice Archeomed: version allégée de la figure 2 impossible (48-notice-archeomed-garde-V6msFYofy32K6you8IopP7TejglJDxHk.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:16 UTC] Notice Archeomed: version allégée de la figure 2 impossible (71-notice-archeomed-garde-dQGJAw2rWRbu7zxJqvpndeTD3sBEJw1L.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:16 UTC] Notice Archeomed: version allégée de la figure 3 impossible (71-notice-archeomed-garde-NFd8IGd2LJywrcBoAbk7m4wTtdzUbTyt.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:16 UTC] Notice Archeomed: version allégée de la figure 1 impossible (76-notice-archeomed-garde-mFlS7YHvk2tPOUqFC91OG7aMSyigezhW.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:17 UTC] Notice Archeomed: version allégée de la figure 2 impossible (87-notice-archeomed-garde-WTvxHrb6GeQmhQkA2Ece2V3DRqaqpFuZ.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:17 UTC] Notice Archeomed: version allégée de la figure 1 impossible (92-notice-archeomed-garde-lvpUKR8hlzlesriH5kyyhb37QDkMZToN.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:18 UTC] Notice Archeomed: version allégée de la figure 2 impossible (100-notice-archeomed-garde-M1AbQOE12fpXBQexdm0BRsa7pPhiFPiX.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:38:42 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:38:43 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:38:43 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:38:43 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:38:43 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:38:56 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:38:57 UTC] Notice Archeomed: version allégée de la figure 1 impossible (143-notice-archeomed-garde-C7WByQEI7kVCu6iat7QtM7Es9uYlciPv.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:39:01 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 08:39:03 UTC] Notice Archeomed: version allégée de la figure 2 impossible (154-notice-archeomed-garde-tmptXtsjbryumLW2wDa6xdiA2SrDXw1l.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:39:09 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 08:39:12 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:39:18 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 08:39:40 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:39:41 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:39:53 UTC] Notice Archeomed: version allégée de la figure 1 impossible (222-notice-archeomed-garde-mJLuPx5fUYIhOnLI6WRAzcM8yaQsDdzX.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:39:54 UTC] Notice Archeomed: missing required fields: departement
+[28-Dec-2026 08:39:57 UTC] Notice Archeomed: version allégée de la figure 2 impossible (231-notice-archeomed-garde-C4q6p3ijgYY7j950qZxEj1ipSqaqufe6.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:40:02 UTC] Notice Archeomed: missing required fields: departement
+[28-Dec-2026 08:40:06 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:40:09 UTC] Notice Archeomed: version allégée de la figure 1 impossible (251-notice-archeomed-garde-EFpzmskEcSfT2jbdZQ7oYCQJ9IU2mSLm.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:40:13 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 08:40:13 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:40:39 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:40:42 UTC] Notice Archeomed: version allégée de la figure 1 impossible (282-notice-archeomed-garde-LRmAwBuH8sZSvd2Pp3w73SUukclpeTZw.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:40:51 UTC] Notice Archeomed: version allégée de la figure 1 impossible (309-notice-archeomed-garde-0WKDYZtsbk4jpOxiiBSd2cHHh6mSPkyY.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:40:52 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 08:40:55 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:41:00 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:41:01 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 08:41:03 UTC] Notice Archeomed: version allégée de la figure 2 impossible (329-notice-archeomed-garde-ptIHQ1FLN60HlPgvZ4GvCMhwrMtTZATz.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:41:08 UTC] Notice Archeomed: version allégée de la figure 1 impossible (336-notice-archeomed-garde-lvAr0M2KQO3ImbdGMNdPE7gBz4XGsdAx.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:41:10 UTC] Notice Archeomed: version allégée de la figure 1 impossible (340-notice-archeomed-garde-y5NdecUdaIML7XpLC8pGHBphgwAJiqKk.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:41:12 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 08:41:15 UTC] Notice Archeomed: version allégée de la figure 1 impossible (346-notice-archeomed-garde-CmvLa3eyrGBK4NI5YHPaRU6AmCEAF86T.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:41:22 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 08:41:23 UTC] Notice Archeomed: version allégée de la figure 2 impossible (361-notice-archeomed-garde-NqTcF3tOKR16NXIkXaS5DfcWdxEdWJR5.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:41:23 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:41:48 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:41:58 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:42:00 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 08:42:09 UTC] Notice Archeomed: missing required fields: pactols_subjects
+[28-Dec-2026 08:42:17 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:42:18 UTC] Notice Archeomed: missing required fields: pactols_subjects
+[28-Dec-2026 08:42:21 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:42:24 UTC] Notice Archeomed: version allégée de la figure 1 impossible (443-notice-archeomed-garde-48uItisGfAXVK1lN0Z84vYFiyq1NpomE.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:42:56 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 08:42:58 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:43:00 UTC] Notice Archeomed: version allégée de la figure 2 impossible (476-notice-archeomed-garde-QsQZ4XV0FgBteX0lK0kxcVV2u97lLJt9.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:43:04 UTC] Notice Archeomed: version allégée de la figure 1 impossible (482-notice-archeomed-garde-VC6tIClnYZpGcoYi2xcNnert9frciiD4.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:43:05 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:43:06 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 08:43:12 UTC] Notice Archeomed: version allégée de la figure 1 impossible (500-notice-archeomed-garde-9Kpycwp9eZ8qnm9QJKCByE3oeOrzN9nh.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:43:14 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 08:43:19 UTC] Notice Archeomed: version allégée de la figure 1 impossible (512-notice-archeomed-garde-XnJq4N3I4UDKWieihDfcIVoNEHLGUrnv.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:43:24 UTC] Notice Archeomed: missing required fields: cadre_seul
+[28-Dec-2026 08:43:24 UTC] Notice Archeomed: version allégée de la figure 1 impossible (520-notice-archeomed-garde-GGcBsW8oJ08p2cUKHRx6S2BE39a59bz8.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:43:29 UTC] Notice Archeomed: version allégée de la figure 1 impossible (530-notice-archeomed-garde-QV82yfg2rbuAj93gfJeHqRS9RzdOwMTV.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:43:53 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:43:53 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:44:03 UTC] Notice Archeomed: missing required fields: cadre_seul
+[28-Dec-2026 08:44:10 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:44:11 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 08:44:15 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:44:18 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 08:44:43 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:44:46 UTC] Notice Archeomed: version allégée de la figure 2 impossible (662-notice-archeomed-garde-1CJd2niDhhQ12cUFi36M58H2zj9KUWxE.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:44:52 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:44:52 UTC] Notice Archeomed: version allégée de la figure 1 impossible (665-notice-archeomed-garde-434JMYYN3uctjZjpibvxNYkLF6GdvbLm.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:44:54 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 08:44:55 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:45:03 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 08:45:06 UTC] Notice Archeomed: version allégée de la figure 3 impossible (689-notice-archeomed-garde-VMr43z1JmQFJsh5V5uIWQc2DfwUK60VA.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:45:13 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 08:45:14 UTC] Notice Archeomed: version allégée de la figure 1 impossible (700-notice-archeomed-garde-DnZvWpp8xPkHzSlDqWVN2NjSxkriXmkZ.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:45:35 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:45:36 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:45:49 UTC] Notice Archeomed: version allégée de la figure 1 impossible (741-notice-archeomed-garde-CyTZIN1Sbp3p0JytvVdha3HlcNkYLtGX.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:45:51 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 08:45:52 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:45:56 UTC] Cron unschedule event error for hook: na_ranger_sur_sdrive, Error code: could_not_set, Error message: The cron event list could not be saved., Data: {"schedule":false,"args":[]}
+[28-Dec-2026 08:46:00 UTC] Notice Archeomed: missing required fields: texte
+[28-Dec-2026 08:46:00 UTC] Notice Archeomed: version allégée de la figure 1 impossible (758-notice-archeomed-garde-ykM2Rt3seIJT1EpFmLxOYXAXLnakWNRt.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:46:03 UTC] Notice Archeomed: version allégée de la figure 1 impossible (762-notice-archeomed-garde-mHk0ZqT9Sdog80dtAz4zq4vYpNal1JBG.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:46:30 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:46:30 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:46:33 UTC] Notice Archeomed: version allégée de la figure 2 impossible (790-notice-archeomed-garde-67SVYn324B2hsoYqeHYKLMP87yF93SHR.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:46:40 UTC] Notice Archeomed: missing required fields: texte
+[28-Dec-2026 08:46:48 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 08:46:50 UTC] Notice Archeomed: version allégée de la figure 1 impossible (818-notice-archeomed-garde-7F7aXHGuCChKI8wgpgcKX5WKGtqd9RbP.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:46:50 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:46:58 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 08:46:59 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:47:03 UTC] Notice Archeomed: version allégée de la figure 1 impossible (843-notice-archeomed-garde-9yL2IsoU1gTPBKWXwobiRdtY5pOpOIMP.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:47:07 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 08:47:09 UTC] Notice Archeomed: version allégée de la figure 1 impossible (851-notice-archeomed-garde-uifBI7qutC1G5Eis00P6ggzDSHqz8yyy.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:47:11 UTC] Notice Archeomed: version allégée de la figure 1 impossible (854-notice-archeomed-garde-SXE70KFXXFlMHgDiha606kadD4F5Ps0O.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:47:46 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 08:47:46 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:47:50 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:47:54 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 08:48:04 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 08:48:11 UTC] Notice Archeomed: version allégée de la figure 3 impossible (936-notice-archeomed-garde-hDJUA24Vp2O31UbdMlxBZ2f83jbyywCG.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:48:11 UTC] Notice Archeomed: version allégée de la figure 3 impossible (936-notice-archeomed-garde-hDJUA24Vp2O31UbdMlxBZ2f83jbyywCG.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:48:12 UTC] Notice Archeomed: version allégée de la figure 2 impossible (939-notice-archeomed-garde-49P1mmiwjeuUjMfMdoK6Ng4oVamfCTKP.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:48:12 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 08:48:12 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 08:48:41 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 08:48:50 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 08:48:51 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 08:48:52 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 08:48:53 UTC] Notice Archeomed: requête de 73587921 octets vidée par post_max_size.
+[28-Dec-2026 08:48:54 UTC] Notice Archeomed: requête de 73584609 octets vidée par post_max_size.
+[28-Dec-2026 08:48:55 UTC] Notice Archeomed: honeypot triggered.
+[28-Dec-2026 08:48:56 UTC] Notice Archeomed: honeypot triggered.
+[28-Dec-2026 08:48:57 UTC] Notice Archeomed: upload error: upload_too_many
+[28-Dec-2026 08:48:58 UTC] Notice Archeomed: upload error: upload_too_many
+[28-Dec-2026 08:49:16 UTC] Notice Archeomed: version allégée de la figure 2 impossible (995-notice-archeomed-garde-3wLKQgApJ4cKj9fhKBTUtV8XxezPDUh3.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:49:21 UTC] Notice Archeomed: version allégée de la figure 2 impossible (1004-notice-archeomed-garde-6BX31QsSzr4MmRw3jtG8ksLZPXH7Nb2J.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:49:41 UTC] Notice Archeomed: version allégée de la figure 1 impossible (81-notice-archeomed-garde-sfoJ2thU6zTMk0fF4Av3katq7bjAbQRw.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:49:52 UTC] Notice Archeomed: version allégée de la figure 1 impossible (88-notice-archeomed-garde-RIJrHdtaClBSfb8X6IUUqKJ6jPSu9UCW.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:49:56 UTC] Notice Archeomed: version allégée de la figure 1 impossible (91-notice-archeomed-garde-fOPD829VenfGcQy0xoNtFjbgiEmtKqnh.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:00 UTC] Notice Archeomed: version allégée de la figure 1 impossible (97-notice-archeomed-garde-tdBIHBAhJdL8IRXN6S74ZDUtoMEkxbKC.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:00 UTC] Notice Archeomed: version allégée de la figure 1 impossible (98-notice-archeomed-garde-9zCx6i1XN9TRcq1D3qpk2hasHU4u5hkt.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:03 UTC] Notice Archeomed: version allégée de la figure 1 impossible (103-notice-archeomed-garde-LLiu0B3yu0apJSb7wmMCt3R7Yq3RYOJP.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:03 UTC] Notice Archeomed: version allégée de la figure 1 impossible (104-notice-archeomed-garde-mxceTy4uMObYMofdA1JnSxvnS2mihpQp.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:03 UTC] Notice Archeomed: version allégée de la figure 2 impossible (105-notice-archeomed-garde-dhGdy0Yjfjs2w9RxMq6ZYlDmkvuPKcg3.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:04 UTC] Notice Archeomed: version allégée de la figure 2 impossible (106-notice-archeomed-garde-d6IBoBLArSTOaTIuTPJSJuKH50xmrwpm.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:30 UTC] Notice Archeomed: version allégée de la figure 1 impossible (115-notice-archeomed-garde-ji9PGqTSkXKNPYRbN28VtWGd7AvEQgZN.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:30 UTC] Notice Archeomed: version allégée de la figure 2 impossible (115-notice-archeomed-garde-tlpRIzbVXhPFoqPb529jZFNgv3vgtKPH.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:30 UTC] Notice Archeomed: version allégée de la figure 1 impossible (121-notice-archeomed-garde-LbxkuU4J2qjJyUBJPhaWRIW9RnX0iz6z.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:30 UTC] Notice Archeomed: version allégée de la figure 1 impossible (122-notice-archeomed-garde-Jmy2ocZVgryBp97KkN9UvX96ZOmw2PL1.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:31 UTC] Notice Archeomed: version allégée de la figure 1 impossible (120-notice-archeomed-garde-5KE71bGrfFON3awaWdz8Idizo5a7xnIc.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:33 UTC] Notice Archeomed: version allégée de la figure 1 impossible (131-notice-archeomed-garde-YNIVs0ClVEUXhrCUjWS8Wl3bZztJ7EZJ.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:55 UTC] Notice Archeomed: version allégée de la figure 1 impossible (132-notice-archeomed-garde-td00GDhQuAPNYNEJhKgMkL25TNQTlZH8.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:55 UTC] Notice Archeomed: version allégée de la figure 2 impossible (134-notice-archeomed-garde-PUW6GPjdzsNO6YXb6ihSLIQRlP9kZFTG.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:56 UTC] Notice Archeomed: version allégée de la figure 3 impossible (135-notice-archeomed-garde-8VaAfAFaLVV6Q6kxyrvFuJzRpeye8xlT.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:59 UTC] Notice Archeomed: version allégée de la figure 1 impossible (147-notice-archeomed-garde-YKH8mMXTXZL5XHrS0rtpPOtvhJjndIEt.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:50:59 UTC] Notice Archeomed: version allégée de la figure 1 impossible (151-notice-archeomed-garde-KKxbtiST8jK1Z5EGogrj1sLDi7Zr3BBh.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:14 UTC] Notice Archeomed: version allégée de la figure 1 impossible (152-notice-archeomed-garde-JiOGR4W7zvGP2ZW5SloxPcej1pnZgWT3.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:30 UTC] Notice Archeomed: version allégée de la figure 2 impossible (180-notice-archeomed-garde-lSN77SyYoSnfd7zsJybepWBStJTClxcA.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:36 UTC] Notice Archeomed: version allégée de la figure 1 impossible (192-notice-archeomed-garde-RvJRh6M2VKJpD8ByncOKIeL1Pyqp9e9N.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:44 UTC] Notice Archeomed: version allégée de la figure 1 impossible (199-notice-archeomed-garde-4zBlpy75O7mLoZBGpgDEtCM1521B2GFx.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:45 UTC] Notice Archeomed: version allégée de la figure 2 impossible (200-notice-archeomed-garde-0CCaCEnjfbNzCgrXh0MrAN9CP1ypalLr.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:46 UTC] Notice Archeomed: version allégée de la figure 2 impossible (202-notice-archeomed-garde-bDmxBoHDEUaBwosFXbWjCSU1Am9xlndh.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:46 UTC] Notice Archeomed: version allégée de la figure 1 impossible (209-notice-archeomed-garde-S3T0FOioqzcqqmWHxKoBQ22kzMiNsRc0.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:51:46 UTC] Notice Archeomed: version allégée de la figure 1 impossible (210-notice-archeomed-garde-bV25PFaXnNuxWnbqcWO0Tp0lhkPwzUMA.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:04 UTC] Notice Archeomed: version allégée de la figure 1 impossible (225-notice-archeomed-garde-FKr2k63w4fQGIpL7V9g6AuHnCA8dyqCC.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:04 UTC] Notice Archeomed: version allégée de la figure 2 impossible (227-notice-archeomed-garde-HXlsnhDw5whhZoxXiS9b94fkrJvOHYAa.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:05 UTC] Notice Archeomed: version allégée de la figure 1 impossible (232-notice-archeomed-garde-SPPoGz57cXc2tD3R9rmMXlbsG7B1Z6t2.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:20 UTC] Notice Archeomed: version allégée de la figure 2 impossible (250-notice-archeomed-garde-1pNPFyNxQLwcN7sBEc5y894Qpbf26nxv.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:21 UTC] Notice Archeomed: version allégée de la figure 1 impossible (260-notice-archeomed-garde-L7GRmEWvZ0PHIRTpt2h153eZ5rgnYDnJ.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:34 UTC] Notice Archeomed: version allégée de la figure 1 impossible (281-notice-archeomed-garde-cG0g0wEDAN7ahBp3MUiafhv9g85IJ4A8.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:35 UTC] Notice Archeomed: version allégée de la figure 1 impossible (293-notice-archeomed-garde-V46flWfK58ZVmMvX8Wbaxq8mmKzwK5Ie.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:48 UTC] Notice Archeomed: version allégée de la figure 1 impossible (297-notice-archeomed-garde-6Ndo1BbhSpgLS6BCm4WkGMJCno1rNZGH.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:52:49 UTC] Notice Archeomed: version allégée de la figure 1 impossible (301-notice-archeomed-garde-J19ObB9NCizi0nG77RTtDKViL4ifA2YL.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:53:26 UTC] Notice Archeomed: version allégée de la figure 2 impossible (360-notice-archeomed-garde-n1VbxijEvRm7ScQXkqv43KkAxFuGtQzU.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:53:41 UTC] Notice Archeomed: version allégée de la figure 1 impossible (386-notice-archeomed-garde-kOpY3T0Mcyblze5ArIB1bVWXODGuhXdG.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:53:41 UTC] Notice Archeomed: version allégée de la figure 3 impossible (386-notice-archeomed-garde-VGr8WxbsPftLTpRMcKtEnqmJ3uhDl7fG.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:53:50 UTC] Notice Archeomed: version allégée de la figure 2 impossible (388-notice-archeomed-garde-lP2PPEEtii0I0j8Oi010GdmlQAGnhQYp.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:54:24 UTC] Notice Archeomed: version allégée de la figure 2 impossible (468-notice-archeomed-garde-k0c6qnPXVBmR01k9giZvXDQdNN977Rye.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:54:27 UTC] Notice Archeomed: version allégée de la figure 1 impossible (466-notice-archeomed-garde-w0Xcss6FmYkc6zpVX0cfPQCJRXiZEhZc.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:54:40 UTC] Notice Archeomed: version allégée de la figure 2 impossible (487-notice-archeomed-garde-1yMPmpFs6jAQuUuLnpTv3kiDyDoEzK3i.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:54:45 UTC] Notice Archeomed: version allégée de la figure 2 impossible (491-notice-archeomed-garde-N59R04jmrucgEWTStiMrJIn0X75ap6FO.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:54:45 UTC] Notice Archeomed: version allégée de la figure 1 impossible (492-notice-archeomed-garde-Jl1b4mJkzyqJYtFWIXKgpZXRAUNoxa4J.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:06 UTC] Notice Archeomed: version allégée de la figure 1 impossible (513-notice-archeomed-garde-ZM1vAJ05lyLIYUWhbpIZIlRAd7eT0zoN.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:16 UTC] Notice Archeomed: version allégée de la figure 2 impossible (532-notice-archeomed-garde-KbT4bOJoRTdR8pjDbt70jOrUKI8WLwyR.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:18 UTC] Notice Archeomed: version allégée de la figure 1 impossible (565-notice-archeomed-garde-fBpvdCjiCzOLZlzWDvfhaeGSKUnCiYWk.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:36 UTC] Notice Archeomed: version allégée de la figure 1 impossible (573-notice-archeomed-garde-YbaJg0nb0uL2zy4MRCGaABmzcqcNUZmr.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:36 UTC] Notice Archeomed: version allégée de la figure 1 impossible (574-notice-archeomed-garde-zz9qwea7nDqcBG5UiLOxzLiHRY2Ml2ik.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:37 UTC] Notice Archeomed: version allégée de la figure 2 impossible (575-notice-archeomed-garde-y7qWl03b25lpYmy9fwLaBZcZk7lED0pY.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:48 UTC] Notice Archeomed: version allégée de la figure 1 impossible (580-notice-archeomed-garde-k7uxbMIytITjEuuWhVQbzlmoorrnxeCD.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:55:49 UTC] Notice Archeomed: version allégée de la figure 1 impossible (586-notice-archeomed-garde-YbphOvQV2wWzfZchIph2aOveHs2vUKvM.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:17 UTC] Notice Archeomed: version allégée de la figure 1 impossible (645-notice-archeomed-garde-nnghtT5MvbMgnnl24Ci3oOXyNucWzXoF.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:19 UTC] Notice Archeomed: version allégée de la figure 1 impossible (648-notice-archeomed-garde-Bs6Ivxu5WfqKI9bAuNfjZLguF6C5lgLt.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:34 UTC] Notice Archeomed: version allégée de la figure 1 impossible (657-notice-archeomed-garde-SP8ETjcDFdfYfVJXgIgXZAvLGSqG48IV.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:35 UTC] Notice Archeomed: version allégée de la figure 3 impossible (658-notice-archeomed-garde-kk48ij6tk8nzVJdr0GlUv0xt5n3mEKkN.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:46 UTC] Notice Archeomed: version allégée de la figure 1 impossible (673-notice-archeomed-garde-K3ZT79IlggSQ8PgrisZZLJZzZPKegBKv.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:47 UTC] Notice Archeomed: version allégée de la figure 2 impossible (674-notice-archeomed-garde-ZKiD47vDTi10YHELEWGmM5emP1BibD5C.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:47 UTC] Notice Archeomed: version allégée de la figure 3 impossible (680-notice-archeomed-garde-MJzuKSmxzBOQZuXFdOpM2Cogu0JXTlkY.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:49 UTC] Notice Archeomed: version allégée de la figure 2 impossible (690-notice-archeomed-garde-RvRM9gBAnwYFDqEksma1jq930nAkXbJZ.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:50 UTC] Notice Archeomed: version allégée de la figure 2 impossible (691-notice-archeomed-garde-GPh1Pfd4ehSSAmUSsnJUr1gatQGL5Csn.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:56:54 UTC] Notice Archeomed: version allégée de la figure 1 impossible (696-notice-archeomed-garde-AglfPYMgQcAfCmbtkoZhDcEZZIpMaD2L.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:57:10 UTC] Notice Archeomed: version allégée de la figure 1 impossible (721-notice-archeomed-garde-xSFPj4YSNyakrp8IRUiBIcXd2v86F19L.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:57:20 UTC] Notice Archeomed: version allégée de la figure 3 impossible (733-notice-archeomed-garde-xEdbZkng3VjFPnKbsmam6ZL9Ko6qFRci.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:57:57 UTC] Notice Archeomed: version allégée de la figure 2 impossible (822-notice-archeomed-garde-Kg9J5xWf7dvmKqmsYJjscM3xzw7dkgZX.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:57:57 UTC] Notice Archeomed: version allégée de la figure 3 impossible (824-notice-archeomed-garde-Obiqz4icstPeYAVmJBsXMnIUap23DqK4.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:57:58 UTC] Notice Archeomed: version allégée de la figure 1 impossible (829-notice-archeomed-garde-mFBKKPu33oEFRkzo65BEz9XYcCPFM06o.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:15 UTC] Notice Archeomed: version allégée de la figure 2 impossible (846-notice-archeomed-garde-qCC8sw6D0MgrC1ivC6MkDbJEzRSX2W6Y.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:37 UTC] Notice Archeomed: version allégée de la figure 1 impossible (883-notice-archeomed-garde-v5mVyKKnyKCHOaJtWmpUgi38p8uenXeC.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:38 UTC] Notice Archeomed: version allégée de la figure 2 impossible (886-notice-archeomed-garde-jne9Rcerw8bzKtUu67b3PwWpe0Qd8pao.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:49 UTC] Notice Archeomed: version allégée de la figure 2 impossible (890-notice-archeomed-garde-jAmU7BA9UugmL2sg1wky6YdZQXhu6aGO.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:49 UTC] Notice Archeomed: version allégée de la figure 2 impossible (891-notice-archeomed-garde-69TOqoaPrG87dG5yQZShldCoH4UUYBlw.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:50 UTC] Notice Archeomed: version allégée de la figure 1 impossible (894-notice-archeomed-garde-TsJ1sVB6yFCBiaA6ICuxjzwq6kRSeYzJ.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:58:59 UTC] Notice Archeomed: version allégée de la figure 2 impossible (897-notice-archeomed-garde-qPc1yy3cXa1xSQE49xh8H1mCah7hpmtB.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:59:00 UTC] Notice Archeomed: version allégée de la figure 1 impossible (905-notice-archeomed-garde-0zkQvjx5yHyAkCkryISyP9sKm7W7u6JN.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:59:01 UTC] Notice Archeomed: version allégée de la figure 1 impossible (909-notice-archeomed-garde-fRbq9SWhsiQgD6TVDUpo5gHrdsnC0dhq.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:59:03 UTC] Notice Archeomed: version allégée de la figure 1 impossible (914-notice-archeomed-garde-VAdUSHjQaNCth3AK9eDOqd3RspmPW9KB.pdf) ; l'original la remplacera.
+[28-Dec-2026 08:59:18 UTC] Notice Archeomed: version allégée de la figure 1 impossible (920-notice-archeomed-garde-pdALhMqwEJBMQCJ9KkEKb0xRM5F11MUm.pdf) ; l'original la remplacera.
+[28-Dec-2026 09:00:12 UTC] Notice Archeomed: version allégée de la figure 2 impossible (1000-notice-archeomed-garde-X0J2QkBtUOx9eyAj5jAlIAjd113upYLe.pdf) ; l'original la remplacera.
+[28-Dec-2026 09:00:13 UTC] Notice Archeomed: version allégée de la figure 2 impossible (1001-notice-archeomed-garde-Kj1cXlQ1uOQRnQ1MN31b6MVddlDeXfJq.pdf) ; l'original la remplacera.
+[28-Dec-2026 09:00:31 UTC] PHP Warning:  wp_update_plugins(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 09:00:42 UTC] PHP Warning:  wp_update_plugins(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#8217;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org/support/forums/">support forums</a>. (WordPress could not establish a secure connection to WordPress.org. Please contact your server administrator.) in /tmp/wp/wp-includes/functions.php on line 6374

@@ -1,0 +1,64 @@
+Paquet de la rubrique : III. Constructions et habitats fortifiés
+Exporté le 28 December 2026 à 09:05
+
+143 notice(s), 222 illustration(s).
+
+Les rubriques du numéro partagent ce dossier ; celle-ci y a :
+
+style/AM99_3_Constructions_et_habitats_fortifies.docx
+                 le document Word de la rubrique, aux styles Métopes
+XML/indexation/  les blocs d'index Pactols, un fichier par notice.
+                 Chaque « zone » nomme le style du paragraphe où
+                 son contenu se colle. Les concepts viennent des
+                 identifiants choisis au dépôt : rien n'a été deviné.
+icono/hr/        la haute définition, pour la mise en page
+icono/br/        la basse définition, appelée en lien par le document
+relecture_AM99_3_Constructions_et_habitats_fortifies.html
+                 la rubrique à lire dans un navigateur, figures comprises
+
+Un nouvel export de la rubrique remplace ces fichiers, et eux seuls.
+originaux/       les fichiers tels que les auteurs les ont envoyés,
+                 version par version : l'export n'y touche jamais.
+                 Les autres dossiers (indd/, le reste de XML/) non plus.
+
+Ce qui n'a pas pu être fait :
+  - AM99_3_Amberieu_en_Bugey_Rue_du_Four_a_Chaux_parcelle_ZC_1226_2019_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - Châlons-en-Champagne (réf. HANPKK) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-702.ai ») — https://transfert.example.invalid/d/702-1.
+  - AM99_3_L_Hay_les_Roses_Loeuilly_le_Bas_parcelle_ZC_1548_2024_Fig_2.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - AM99_3_L_Isle_Adam_La_Butte_aux_Moines_parcelle_OD_1457_2022_2025_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - AM99_3_Obernai_Loeuilly_le_Bas_parcelle_OD_1604_2022_2025_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - AM99_3_OEting_Les_Grands_Champs_parcelle_OD_1275_2023_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - Saint-Martin-du-Mont (réf. SHM6RY) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-282.ai ») — https://transfert.example.invalid/d/282-1.
+  - Saint-Martin-du-Mont (réf. PXOR9T) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-800.ai ») — https://transfert.example.invalid/d/800-0.
+  - Saint-Rémy-de-Provence (réf. RP6NCA) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-681.ai ») — https://transfert.example.invalid/d/681-0.
+  - Thue et Mue (réf. GRDGHJ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-779.ai ») — https://transfert.example.invalid/d/779-0.
+  - AM99_3_Vix_12_rue_des_Carmes_parcelle_AB_1758_2019_Fig_3.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - AM99_3_Ay_Champagne_Rue_du_Four_a_Chaux_parcelle_AB_1345_2019_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - AM99_3_Ay_Champagne_Rue_du_Four_a_Chaux_parcelle_AB_1884_2025_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - Aÿ-Champagne (réf. XLHNZ3) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-884.ai ») — https://transfert.example.invalid/d/884-1.
+  - AM99_3_Bethisy_Saint_Pierre_Rue_du_Four_a_Chaux_parcelle_AB_1338_2023_Fig_2.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - Castelnau-d’Estrétefonds (réf. MOY48G) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-219.ai ») — https://transfert.example.invalid/d/219-0.
+  - Châlons-en-Champagne (réf. TYRSNY) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-520.ai ») — https://transfert.example.invalid/d/520-1.
+  - AM99_3_Fontevraud_l_Abbaye_ZAC_de_l_Oree_parcelle_ZC_1744_2025_Fig_2.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - L'Haÿ-les-Roses (réf. TFZHGK) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-163.ai ») — https://transfert.example.invalid/d/163-0.
+  - Perpignan (réf. E2HTNO) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-989.ai ») — https://transfert.example.invalid/d/989-2.
+  - Saint-Denis (réf. OCZUSU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-492.ai ») — https://transfert.example.invalid/d/492-0.
+  - Saint-Martin-de-Boscherville (réf. FZ71NB) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-961.ai ») — https://transfert.example.invalid/d/961-0.
+  - Saint-Martin-du-Mont (réf. P8ZUND) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-191.ai ») — https://transfert.example.invalid/d/191-2.
+  - Saint-Rémy-de-Provence (réf. DSYSQH) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-611.ai ») — https://transfert.example.invalid/d/611-2.
+  - AM99_3_Sainte_Mere_Eglise_Prieure_Sainte_Foy_parcelle_OD_1590_2019_Fig_1.pdf : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.
+  - Prény (réf. 218O4W) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-646.ai ») — https://transfert.example.invalid/d/646-0.
+  - 222-notice-archeomed-garde-mJLuPx5fUYIhOnLI6WRAzcM8yaQsDdzX.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-CtSh_dTzVd91UIqDamAio7x8nQCHjM8p%d' '-f/tmp/magick-wOtXuBI8hACJ7-fJwW1W_cC1abewoeKn' '-f/tmp/magick-DpoSnHia2oXATl4K7ST_xZnkAAuIwH1u'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 532-notice-archeomed-garde-KbT4bOJoRTdR8pjDbt70jOrUKI8WLwyR.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-knX1WhILD6EcsZlCpHvK1C22pH2go9ox%d' '-f/tmp/magick-twm4LtXDm1djxvvsmR1jwABvLqogUvsH' '-f/tmp/magick-99QzprFspTQL2ZJwx2TOzvVnMobxlQAr'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 443-notice-archeomed-garde-48uItisGfAXVK1lN0Z84vYFiyq1NpomE.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-fZ0AhUV7Olp-FJ3aRSznd0oxMBKtclvR%d' '-f/tmp/magick-HYWAyzskj0LhGBov58Tgk9eS_psdF3W2' '-f/tmp/magick-9mOnLPvsyulh62U1GKQM2c-AdK2BjSLP'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 586-notice-archeomed-garde-YbphOvQV2wWzfZchIph2aOveHs2vUKvM.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-vCqw5h3a5G_yB2S-pGIG3CKrwWM4obpX%d' '-f/tmp/magick-GswM0ExxS-l1fctjS4nzvt6Q0QNE6N0H' '-f/tmp/magick-ybCJL7bcOr4neGl2nSRfzFDQs1XSgv1b'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 281-notice-archeomed-garde-cG0g0wEDAN7ahBp3MUiafhv9g85IJ4A8.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-RW48Xxl-KrgmF-10WaZd8Ikf4fn3tfzf%d' '-f/tmp/magick-N6lYOvP6h_tQL9r6QrfIWpmS9l0DpSZf' '-f/tmp/magick-xexxFS--CcSoRMA0XXcDZKseQAmtr3s9'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 733-notice-archeomed-garde-xEdbZkng3VjFPnKbsmam6ZL9Ko6qFRci.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-GAcszBscp6z8oGcX-4V9jWu9TYTYbRRx%d' '-f/tmp/magick-Qkc5foKpADO4VoNnPNDl04huaJQn5Wmv' '-f/tmp/magick-HyAXej07udqstCqt5btutwMz7BsI1N8q'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 336-notice-archeomed-garde-lvAr0M2KQO3ImbdGMNdPE7gBz4XGsdAx.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-01ZVUozDLPTbGzQZcf8ii3LABFgfrUlD%d' '-f/tmp/magick-LutTczQ94GhQYd9_K5RXMOBwoRWBXfD7' '-f/tmp/magick-YkGcUW20ZIKYQB6S1vnfSpGgGnLIOXM5'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 854-notice-archeomed-garde-SXE70KFXXFlMHgDiha606kadD4F5Ps0O.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-kxuO2pFxuT7VHUZw8UqA2bZXGFgyoNIQ%d' '-f/tmp/magick-UcFaD79qYUkjgza1-boyU4gY5HhUhyJq' '-f/tmp/magick-PmpO2nA4_You2QSWeisoVnoXdvvqyvMp'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 329-notice-archeomed-garde-ptIHQ1FLN60HlPgvZ4GvCMhwrMtTZATz.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-9euGQDHh16jeZ-5qVLtYIwLWqwmfOUYi%d' '-f/tmp/magick-s6sHz4aB3hF5juHXZhsqqSJPc_BdT13n' '-f/tmp/magick-kyV6kADrAUqrcOrUsIYbR0Hb-fifZAmA'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 995-notice-archeomed-garde-3wLKQgApJ4cKj9fhKBTUtV8XxezPDUh3.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-Nz6zf983PEhqUNdhHzWZW1EmGQ1HRL5s%d' '-f/tmp/magick-AbsjqnOhSbvNSZNFqkdwAEF9_5RwIAHK' '-f/tmp/magick-zmaYnFoPQc29NkX4ylp65Tru0aPSqcjd'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+  - 565-notice-archeomed-garde-fBpvdCjiCzOLZlzWDvfhaeGSKUnCiYWk.pdf : FailedToExecuteCommand `'gs' -sstdout=%stderr -dQUIET -dSAFER -dBATCH -dNOPAUSE -dNOPROMPT -dMaxBitmap=500000000 -dAlignToPixels=0 -dGridFitTT=2 '-sDEVICE=png16malpha' -dTextAlphaBits=4 -dGraphicsAlphaBits=4 '-r72x72' -dPrinted=false  '-sOutputFile=/tmp/magick-Bwlx8UuQlyAGHOF510-Kk7Vjarbl9Je1%d' '-f/tmp/magick-MG2zS-rb0y9qKHuP5FBiy5Plbarbs27y' '-f/tmp/magick-hVYKKOgBwIDzANRGu91P6aGAHX9ZjOSS'' (32512) @ error/ghostscript-private.h/ExecuteGhostscriptCommand/75
+
+À savoir aussi :
+  - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

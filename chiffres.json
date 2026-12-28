@@ -1,0 +1,46 @@
+{
+    "envois": 1081,
+    "acceptees": 1000,
+    "bilan_plafonds": {
+        "envois": 110,
+        "duree": 49,
+        "issues": {
+            "acceptee": 110
+        }
+    },
+    "bilan_campagne": {
+        "envois": 932,
+        "duree": 640,
+        "issues": {
+            "refus:champs": 46,
+            "refus:texte_long": 17,
+            "acceptee": 851,
+            "refus:texte": 2,
+            "refus:fichier_format": 6,
+            "refus:fichiers_total": 4,
+            "refus:trop_lourd": 2,
+            "refus:piege": 2,
+            "refus:fichiers_nombre": 2
+        }
+    },
+    "bilan_reprises": {
+        "envois": 39,
+        "duree": 25,
+        "issues": {
+            "acceptee": 39
+        }
+    },
+    "fiches": 1000,
+    "etats": {
+        "envoyee": 1000
+    },
+    "courriels_interceptes": 2330,
+    "figures": 1622,
+    "word": {
+        "word_lus": 1000,
+        "word_absents": 0,
+        "attendus": 1516,
+        "justes": 1391
+    },
+    "sdrive_attente": 0
+}
