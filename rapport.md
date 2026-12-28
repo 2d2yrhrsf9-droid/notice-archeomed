@@ -1,45 +1,25 @@
 # Campagne fictive de dépôts
 
-Run 52258129833, version 3.128, 2026-12-28 09:11 UTC.
+Run 52264207189, version 3.128, 2026-12-28 10:14 UTC.
 
 WordPress jetable dans la machine de GitHub : MariaDB, cinq processus PHP (8.3, Imagick), « max_execution_time » 120 s, 64 Mo par envoi, mémoire 256 Mo, protection anti-robot suspendue, faux sDrive, sites extérieurs bloqués.
 
 ## Les écarts relevés
 
-### Word au XML mal formé (1000)
+### Plafond de cent dépôts par heure non tenu en envois simultanés (1)
 
-- notice 1, réf. PBQWFK
-- notice 2, réf. SUUCUX
-- notice 3, réf. ZSQMHD
-- notice 4, réf. U5C2FQ
-- notice 5, réf. 7WMEFH
-- notice 6, réf. ZXZOR3
-- notice 7, réf. 9FSPPC
-- notice 8, réf. 6CGOD7
-- … 992 autres (anomalies.json).
-
-### Texte de remplacement absent ou différent (pdf) (125)
-
-- notice 3 fig. 1 (deja_nature), réf. ZSQMHD : attendu « Planche montrant un four circulaire. » ; au Word :
-- notice 13 fig. 2 (legende), réf. CLSKEL : attendu « Les vestiges du bâtiment principal après le décapage complet. » ; au Word :
-- notice 13 fig. 3 (bon), réf. CLSKEL : attendu « Carte. Une cave voûtée, pris depuis la tour. » ; au Word :
-- notice 14 fig. 2 (bon), réf. SM9CQ2 : attendu « Carte. Une cave voûtée, pris depuis la tour. » ; au Word : Diagramme montrant un four circulaire.
-- notice 15 fig. 1 (description), réf. D4INS3 : attendu « Carte. Deux bâtiments sur poteaux, avec une mire au premier plan. Au nord, une cave voûtée. Au sud, le chevet de l’église. Les effectifs sont de douze fosses, huit silos et deux puits. » ; au Word :
-- notice 21 fig. 1 (description), réf. JGBQUV : attendu « Plan. Deux bâtiments sur poteaux, pris depuis la tour. Au nord, le chevet de l’église. Au sud, deux bâtiments sur poteaux. Les effectifs sont de douze fosses, huit silos et deux puits. » ; au Word : Carte. Les structures de la phase II recoupent le bâtiment IV.
-- notice 22 fig. 2 (bon), réf. ZSPJRX : attendu « Graphique. Le chevet de l’église, vu depuis le nord. » ; au Word :
-- notice 28 fig. 1 (bon), réf. WXBYIF : attendu « Un four circulaire, avec une mire au premier plan. » ; au Word :
-- … 117 autres (anomalies.json).
+- 110 dépôts acceptés en 50 s, plafonds en place ; le compteur « na_envois_global » ne marquait ensuite que 38. Reproduire : cent dix envois à la même seconde, adresses IP et électroniques distinctes (première salve de deposer.php).
 
 Pour reproduire un écart : « notice N » est la notice N de « plan.json » (tous ses champs, figures et textes), déposée par « .github/essais/campagne/deposer.php » ; son adresse est resp.cN@example.invalid.
 
 ## Les dépôts
 
 1081 envois ; **1000 notices acceptées** sur 1000 composées.
-Temps de réponse d’un envoi : médiane 0.37 s, 95 % sous 2.9 s, maximum 14.81 s (les salves font attendre leur tour devant cinq processus).
+Temps de réponse d’un envoi : médiane 0.26 s, 95 % sous 3.52 s, maximum 7.94 s (les salves font attendre leur tour devant cinq processus).
 
-- Cent dix à la même seconde, plafonds du plugin en place : 110 envois en 49 s — {"acceptee":110}
-- Campagne, plafonds levés : 932 envois en 640 s — {"refus:champs":46,"refus:texte_long":17,"acceptee":851,"refus:texte":2,"refus:fichier_format":6,"refus:fichiers_total":4,"refus:trop_lourd":2,"refus:piege":2,"refus:fichiers_nombre":2}
-- Reprises des refusés : 39 envois en 25 s — {"acceptee":39}
+- Cent dix à la même seconde, plafonds du plugin en place : 110 envois en 50 s — {"acceptee":110}
+- Campagne, plafonds levés : 932 envois en 640 s — {"refus:texte_long":17,"acceptee":851,"refus:champs":46,"refus:texte":2,"refus:fichier_format":6,"refus:fichiers_total":4,"refus:trop_lourd":2,"refus:piege":2,"refus:fichiers_nombre":2}
+- Reprises des refusés : 39 envois en 23 s — {"acceptee":39}
 - 11 salves de vingt à cinquante envois simultanés.
 
 ### Envois volontairement invalides
@@ -78,8 +58,8 @@ Temps de réponse d’un envoi : médiane 0.37 s, 95 % sous 2.9 s, maximum 14.81
 
 | cas | nombre |
 | --- | --- |
-| alt_vide : saisie rendue | 22 |
 | texte_long : saisie rendue | 17 |
+| alt_vide : saisie rendue | 22 |
 | courriel : saisie rendue | 3 |
 | periode : saisie rendue | 3 |
 
@@ -93,18 +73,18 @@ Temps de réponse d’un envoi : médiane 0.37 s, 95 % sous 2.9 s, maximum 14.81
 | Copie de votre notice - Archéologie médiévale | 1227 |
 | Notice Archéomed - Prény (Meurthe-et-Moselle), Château, salle de l’Échiquier, parcelle ZC N — N — réf. … | 5 |
 | Notice Archéomed - Prény (Meurthe-et-Moselle), Prieuré Sainte-Foy, parcelle AB N — N — réf. … | 4 |
+| Notice Archéomed - Prény (Meurthe-et-Moselle), Les Grands Champs, parcelle ZC N — N — réf. … | 4 |
 | Notice Archéomed - Castelnau-d’Estrétefonds (Haute-Garonne), N, rue des Carmes, parcelle AB N — N — réf. … | 4 |
 | Notice Archéomed - Y (Somme), Rue du Four-à-Chaux, parcelle ZC N — N — réf. … | 4 |
-| Notice Archéomed - Prény (Meurthe-et-Moselle), Les Grands Champs, parcelle ZC N — N — réf. … | 4 |
-| Notice Archéomed - Saint-Denis (Seine-Saint-Denis), Le Clos d’Aumône, parcelle ZC N — N-N — réf. … | 3 |
+| Notice Archéomed - Béthisy-Saint-Pierre (Oise), Le Clos d’Aumône, parcelle OD N — N — réf. … | 3 |
 | Notice Archéomed - L’Isle-Adam (Val-d’Oise), La Butte aux Moines, parcelle OD N — N — réf. … | 3 |
 | Notice Archéomed - Caen (Calvados), Lœuilly-le-Bas, parcelle AB N — N — réf. … | 3 |
-| Notice Archéomed - Fontevraud-l’Abbaye (Maine-et-Loire), Le Clos d’Aumône, parcelle ZC N — N — réf. … | 3 |
+| Notice Archéomed - Cluny (Saône-et-Loire), La Butte aux Moines, parcelle ZC N — N — réf. … | 3 |
+| Notice Archéomed - Villeneuve (Aveyron), Église Saint-Étienne, parcelle ZC N — N — réf. … | 3 |
+| Notice Archéomed - Thue et Mue (Calvados), Église Saint-Étienne, parcelle ZC N — N-N — réf. … | 3 |
+| Notice Archéomed - Sainte-Mère-Église (Manche), Prieuré Sainte-Foy, parcelle AB N — N — réf. … | 3 |
 | Notice Archéomed - Castelnau-d’Estrétefonds (Haute-Garonne), La Butte aux Moines, parcelle OD N — N — réf. … | 3 |
-| Notice Archéomed - Perpignan (Pyrénées-Orientales), Château, salle de l’Échiquier, parcelle OD N — N-N — réf. … | 3 |
-| Notice Archéomed - Ambérieu-en-Bugey (Ain), Rue du Four-à-Chaux, parcelle ZC N — N — réf. … | 3 |
-| Notice Archéomed - Saint-Martin-du-Mont (Ain), ZAC de l’Orée, parcelle AB N — N — réf. … | 3 |
-| Notice Archéomed - Saint-Martin-du-Mont (Côte-d’Or), N, rue des Carmes, parcelle OD N — N — réf. … | 3 |
+| Notice Archéomed - Saint-Rémy-de-Provence (Bouches-du-Rhône), Le Clos d’Aumône, parcelle ZC N — N — réf. … | 3 |
 
 ## Les figures et leur accessibilité
 
@@ -130,20 +110,20 @@ Temps de réponse d’un envoi : médiane 0.37 s, 95 % sous 2.9 s, maximum 14.81
 
 État d’accessibilité des figures : {"ok":762,"a_verifier":860}.
 
-Word joint au courriel de la rédaction : 1000 lus, 0 absents. Texte de remplacement (`descr`) : **1391 conformes sur 1516** attendus.
+Word joint au courriel de la rédaction : 1000 lus, 0 absents. Texte de remplacement (`descr`) : **1516 conformes sur 1516** attendus.
 
 ### Avis « À vérifier » rangés avec les notices, par genre
 
 | avis (réduit) | nombre |
 | --- | --- |
-| Fig. N : N,N × N,N pixels, soit N.N × N.N cm à N ppp — sous la norme de N × N cm. Vérifier que la taille d’imp | 1103 |
+| Fig. N : N N × N N pixels, soit N,N × N,N cm à N ppp — sous la norme de N × N cm. Vérifier que la taille d’imp | 1103 |
 | Fig. N : «…», dans la description de l’image : la synthèse vocale lit mal les abréviations et les chiffres rom | 186 |
 | La fig. N n’est appelée nulle part dans le texte. | 170 |
 | Fig. N : la description de l’image fait N caractères, pour N au plus conseillés dans sa première phrase ; le d | 166 |
-| Fig. N : N,N × N pixels, soit N.N × N.N cm à N ppp — sous la norme de N × N cm. Vérifier que la taille d’impre | 147 |
+| Fig. N : N N × N pixels, soit N,N × N,N cm à N ppp — sous la norme de N × N cm. Vérifier que la taille d’impre | 147 |
 | Fig. N : figure de type tableau en image : son contenu ne se lit pas à l’écoute. Recopiez les données (valeurs | 141 |
 | Fig. N : figure de type graphique : son contenu ne se lit pas à l’écoute. Recopiez les données (valeurs, série | 124 |
-| Fig. N : N × N pixels, soit N.N × N.N cm à N ppp — sous la norme de N × N cm. Vérifier que la taille d’impress | 106 |
+| Fig. N : N × N pixels, soit N,N × N,N cm à N ppp — sous la norme de N × N cm. Vérifier que la taille d’impress | 106 |
 | Pas d’institution de rattachement pour le nom du co-responsable («…»). | 91 |
 | Fig. N : la description de l’image reprend le complément de légende ; elle ne le répète pas, elle dit ce qu’on | 91 |
 | Pas d’institution de rattachement pour le nom du co-auteur («…»). | 77 |
@@ -172,24 +152,24 @@ Notices encore à ranger sur le faux sDrive : 0.
 
 ## Le planificateur
 
-WP-Cron est resté actif pendant les dépôts, comme sur le site : à la fin des dépôts, 635 notices étaient encore en route.
-Quatre passages concurrents, 93 tours, 657 s ; restent en route : 0.
-Rangement sur le faux sDrive : 5 notices à ranger au départ, 0 à l'arrivée, 7 s ; état : {"le":1798448428,"raison":"ok","rangees":0}.
-Événements restant au tableau de WordPress : 12.
+WP-Cron est resté actif pendant les dépôts, comme sur le site : à la fin des dépôts, 641 notices étaient encore en route.
+Quatre passages concurrents, 116 tours, 807 s ; restent en route : 0.
+Rangement sur le faux sDrive : 7 notices à ranger au départ, 0 à l'arrivée, 9 s ; état : {"le":1798451812,"raison":"ok","rangees":0}.
+Événements restant au tableau de WordPress : 13.
 
 ## Le fascicule en Métopes 3.1
 
-Liste des notices dans l’administration : HTTP 200 en 0.2 s.
+Liste des notices dans l’administration : HTTP 200 en 0.1 s.
 
 | rubrique | notices | retrouvées | images | taille | par le web (120 s au plus) | en ligne de commande |
 | --- | --- | --- | --- | --- | --- | --- |
-| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 193 | 22765 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| II. Constructions et habitats ecclésiastiques | 143 | 143 | 195 | 22743 Ko XML MAL FORMÉ | HTTP 200 en 1.2 s |  |
-| III. Constructions et habitats fortifiés | 143 | 143 | 211 | 25084 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| IV. Sépultures et nécropoles | 143 | 143 | 203 | 23661 Ko XML MAL FORMÉ | HTTP 200 en 1.2 s |  |
-| V. Installations artisanales | 143 | 143 | 205 | 23698 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| VI. Archéologie subaquatique | 143 | 143 | 195 | 22170 Ko XML MAL FORMÉ | HTTP 200 en 1.2 s |  |
-| VII. Diverses chroniques | 143 | 143 | 189 | 21577 Ko XML MAL FORMÉ | HTTP 200 en 1.2 s |  |
+| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 209 | 24133 Ko | HTTP 200 en 1.4 s |  |
+| II. Constructions et habitats ecclésiastiques | 143 | 143 | 215 | 24487 Ko | HTTP 200 en 1.5 s |  |
+| III. Constructions et habitats fortifiés | 143 | 143 | 222 | 25978 Ko | HTTP 200 en 1.5 s |  |
+| IV. Sépultures et nécropoles | 143 | 143 | 222 | 25299 Ko | HTTP 200 en 1.5 s |  |
+| V. Installations artisanales | 143 | 143 | 223 | 25261 Ko | HTTP 200 en 1.5 s |  |
+| VI. Archéologie subaquatique | 143 | 143 | 217 | 24101 Ko | HTTP 200 en 1.4 s |  |
+| VII. Diverses chroniques | 143 | 143 | 208 | 23211 Ko | HTTP 200 en 1.4 s |  |
 
 ## Le fascicule en Métopes 3.2
 
@@ -197,25 +177,25 @@ Liste des notices dans l’administration : HTTP 200 en 0.1 s.
 
 | rubrique | notices | retrouvées | images | taille | par le web (120 s au plus) | en ligne de commande |
 | --- | --- | --- | --- | --- | --- | --- |
-| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 193 | 22769 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| II. Constructions et habitats ecclésiastiques | 143 | 143 | 195 | 22748 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| III. Constructions et habitats fortifiés | 143 | 143 | 211 | 25088 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| IV. Sépultures et nécropoles | 143 | 143 | 203 | 23665 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| V. Installations artisanales | 143 | 143 | 205 | 23702 Ko XML MAL FORMÉ | HTTP 200 en 1.3 s |  |
-| VI. Archéologie subaquatique | 143 | 143 | 195 | 22174 Ko XML MAL FORMÉ | HTTP 200 en 1.2 s |  |
-| VII. Diverses chroniques | 143 | 143 | 189 | 21581 Ko XML MAL FORMÉ | HTTP 200 en 1.2 s |  |
+| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 209 | 24138 Ko | HTTP 200 en 1.4 s |  |
+| II. Constructions et habitats ecclésiastiques | 143 | 143 | 215 | 24491 Ko | HTTP 200 en 1.4 s |  |
+| III. Constructions et habitats fortifiés | 143 | 143 | 222 | 25982 Ko | HTTP 200 en 1.5 s |  |
+| IV. Sépultures et nécropoles | 143 | 143 | 222 | 25303 Ko | HTTP 200 en 1.5 s |  |
+| V. Installations artisanales | 143 | 143 | 223 | 25265 Ko | HTTP 200 en 1.5 s |  |
+| VI. Archéologie subaquatique | 143 | 143 | 217 | 24106 Ko | HTTP 200 en 1.4 s |  |
+| VII. Diverses chroniques | 143 | 143 | 208 | 23215 Ko | HTTP 200 en 1.5 s |  |
 
 ## L'export du numéro sur le faux sDrive
 
-Durée : 653 s ; export encore en cours : non. Pas manqués : 0.
+Durée : 1039 s ; export encore en cours : non. Pas manqués : 0.
 
-- I. Constructions et habitats civils – Environnement rural et urbain : ok, 405 fichiers, 209 figures, 51 avis au lisez-moi
-- II. Constructions et habitats ecclésiastiques : ok, 413 fichiers, 215 figures, 54 avis au lisez-moi
-- III. Constructions et habitats fortifiés : ok, 436 fichiers, 222 figures, 37 avis au lisez-moi
-- IV. Sépultures et nécropoles : ok, 428 fichiers, 222 figures, 61 avis au lisez-moi
-- V. Installations artisanales : ok, 431 fichiers, 223 figures, 48 avis au lisez-moi
-- VI. Archéologie subaquatique : ok, 415 fichiers, 217 figures, 54 avis au lisez-moi
-- VII. Diverses chroniques : ok, 400 fichiers, 208 figures, 51 avis au lisez-moi
+- I. Constructions et habitats civils – Environnement rural et urbain : ok, 421 fichiers, 209 figures, 19 avis au lisez-moi
+- II. Constructions et habitats ecclésiastiques : ok, 433 fichiers, 215 figures, 14 avis au lisez-moi
+- III. Constructions et habitats fortifiés : ok, 447 fichiers, 222 figures, 15 avis au lisez-moi
+- IV. Sépultures et nécropoles : ok, 447 fichiers, 222 figures, 23 avis au lisez-moi
+- V. Installations artisanales : ok, 449 fichiers, 223 figures, 12 avis au lisez-moi
+- VI. Archéologie subaquatique : ok, 437 fichiers, 217 figures, 10 avis au lisez-moi
+- VII. Diverses chroniques : ok, 419 fichiers, 208 figures, 13 avis au lisez-moi
 
 ## Aucun courriel sorti
 
@@ -233,7 +213,7 @@ Messages les plus fréquents (nombres remplacés) :
          22 Notice Archeomed: missing required fields: illus_alt_N
          17 Notice Archeomed: notice text over the word limit.
           6 Notice Archeomed: upload error: upload_ext
-          5 PHP Warning:  wp_update_plugins(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#N;s configuration. If you continue to have problems, please try the <a href="https://wordpress.or
+          5 PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendr
           4 Notice Archeomed: upload error: upload_total_size
           3 Notice Archeomed: missing required fields: rubrique_matiere
           3 Notice Archeomed: missing required fields: resp_email
@@ -241,7 +221,6 @@ Messages les plus fréquents (nombres remplacés) :
           3 Notice Archeomed: missing required fields: commune
           3 Notice Archeomed: missing required fields: cadre_exclu
           3 Notice Archeomed: missing required fields: cadre
-          2 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-hDJUANVpNONUbdMlxBZNfNjbyywCG.pdf) ; l'original la remplacera.
           2 Notice Archeomed: upload error: upload_too_many
           2 Notice Archeomed: requête de N octets vidée par post_max_size.
           2 Notice Archeomed: missing required fields: texte
@@ -249,33 +228,27 @@ Messages les plus fréquents (nombres remplacés) :
           2 Notice Archeomed: missing required fields: departement
           2 Notice Archeomed: missing required fields: cadre_seul
           2 Notice Archeomed: honeypot triggered.
-          1 PHP Warning:  wp_version_check(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#N;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org
-          1 PHP Warning:  wp_update_themes(): An unexpected error occurred. Something may be wrong with WordPress.org or this server&#N;s configuration. If you continue to have problems, please try the <a href="https://wordpress.org
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-zzNqweaNnDqcBGNUiLOxzLiHRYNMlNik.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-ykMNRtNseIJTNEpFmLxOYXAXLnakWNRt.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-yNqWlNbNlpYmyNfwLaBZcZkNlEDNpY.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-yNNdecUdaIMLNXpLCNpGHBphgwAJiqKk.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-xSFPjNYSNyakrpNIRUiBIcXdNvNFNL.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-xEdbZkngNVjFPnKbsmamNZLNKoNqFRci.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-wNXcssNFmYkcNzpVXNcfPQCJRXiZEhZc.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-vNmVyKKnyKCHOaJtWmpUgiNpNuenXeC.pdf) ; l'original la remplacera.
-          1 Notice Archeomed: version allégée de la figure N impossible (N-notice-archeomed-garde-uifBINqutCNGNEisNPNggzDSHqzNyyy.pdf) ; l'original la remplacera.
+          1 PHP Warning:  wp_version_check(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre
+          1 PHP Warning:  wp_update_themes(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre
 
 ## Le serveur web
 
-Réponses par code :    2098 [200]:     523 [302]: 
+Réponses par code :    2178 [200]:     523 [302]: 
 
-          1 [3088] [Mon Dec 28 08:48:53 2026] PHP Warning:  POST Content-Length of 73587921 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
-          1 [3078] [Mon Dec 28 08:48:54 2026] PHP Warning:  POST Content-Length of 73584609 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
+          1 [8687] [Mon Dec 28 09:42:50 2026] PHP Warning:  POST Content-Length of 73586752 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
+          1 [8681] [Mon Dec 28 09:42:49 2026] PHP Warning:  POST Content-Length of 73590064 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
 
 ## La place occupée
 
 | dossier | taille |
 | --- | --- |
-| wp-content/uploads | 949M |
+| wp-content/uploads | 171M |
 | temporaire du plugin | 4.0K |
-| faux sDrive | 4.2G |
-| le site entier | 1.1G |
+| faux sDrive | 4.3G |
+| le site entier | 324M |
+| dont uploads : témoins à part (106 fichiers) | 0 Mo |
+| dont uploads : aperçus (1516 fichiers) | 168 Mo |
+| dont uploads : autres (2 fichiers) | 0 Mo |
 | base de données | 38 Mo |
 
 Le quota réel est de 2 Go. La mesure ci-dessus est prise après le rangement sur sDrive et l'export.

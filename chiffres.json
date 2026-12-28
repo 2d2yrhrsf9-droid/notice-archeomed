@@ -1,9 +1,13 @@
 {
     "envois": 1081,
+    "plafond_global": {
+        "acceptes": 110,
+        "compteur": "38"
+    },
     "acceptees": 1000,
     "bilan_plafonds": {
         "envois": 110,
-        "duree": 49,
+        "duree": 50,
         "issues": {
             "acceptee": 110
         }
@@ -12,9 +16,9 @@
         "envois": 932,
         "duree": 640,
         "issues": {
-            "refus:champs": 46,
             "refus:texte_long": 17,
             "acceptee": 851,
+            "refus:champs": 46,
             "refus:texte": 2,
             "refus:fichier_format": 6,
             "refus:fichiers_total": 4,
@@ -25,7 +29,7 @@
     },
     "bilan_reprises": {
         "envois": 39,
-        "duree": 25,
+        "duree": 23,
         "issues": {
             "acceptee": 39
         }
@@ -40,7 +44,7 @@
         "word_lus": 1000,
         "word_absents": 0,
         "attendus": 1516,
-        "justes": 1391
+        "justes": 1516
     },
     "sdrive_attente": 0
 }
