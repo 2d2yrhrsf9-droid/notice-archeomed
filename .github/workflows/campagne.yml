@@ -9,6 +9,11 @@ on:
     branches:
       - essai/campagne-fictive
 
+# Une seule campagne à la fois : une nouvelle annule la précédente.
+concurrency:
+  group: campagne-fictive
+  cancel-in-progress: true
+
 jobs:
   campagne:
     runs-on: ubuntu-latest
@@ -51,10 +56,15 @@ jobs:
           fi
           wp --version
 
-      - name: De quoi lire les PDF et en tirer des pages
+      - name: De quoi lire les PDF
+        timeout-minutes: 15
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ghostscript poppler-utils libreoffice-writer-nogui fonts-dejavu >/dev/null
+          export DEBIAN_FRONTEND=noninteractive
+          paquets() {
+            sudo rm -f /var/lib/man-db/auto-update
+            timeout 300 sudo -E apt-get install -y --no-install-recommends -o Acquire::http::Timeout=30 ghostscript poppler-utils
+          }
+          paquets || { timeout 300 sudo -E apt-get update -o Acquire::http::Timeout=30; sudo -E dpkg --configure -a; paquets; }
 
       - name: Monter un WordPress d'essai, courriels interceptés
         run: |
@@ -214,6 +224,10 @@ jobs:
         timeout-minutes: 20
         run: |
           php -d memory_limit=-1 .github/essais/campagne/rapport.php "$D"
+          export DEBIAN_FRONTEND=noninteractive
+          sudo rm -f /var/lib/man-db/auto-update
+          timeout 600 sudo -E apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui fonts-dejavu >/dev/null \
+            || { sudo -E apt-get update -qq; timeout 600 sudo -E apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui fonts-dejavu >/dev/null; } || true
           for v in 3.1 3.2; do
             d="$D/rendu/fascicules-$v"
             [ -d "$d" ] && soffice --headless --convert-to pdf --outdir "$d" "$d"/*.docx >/dev/null || true
