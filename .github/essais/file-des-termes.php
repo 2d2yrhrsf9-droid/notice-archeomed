@@ -1270,16 +1270,44 @@ na_verifier( $jeton_valable && ! wp_verify_nonce( 'xx' . ( isset( $m_jeton[1] ) 
 	'le jeton du formulaire se vérifie ; un jeton faux ou d\'un autre type est refusé' );
 // Le plafond de toute la revue.
 $cle_globale  = na_appel( $plugin, 'cle_horaire', array( 'na_envois_global' ) );
-$global_avant = get_transient( $cle_globale );
-set_transient( $cle_globale, $plugin::MAX_SENDS_GLOBAL_PER_HOUR, HOUR_IN_SECONDS );
+$global_avant = na_appel( $plugin, 'lire_le_compteur', array( 'na_envois_global' ) );
+$poser_le_compteur = function ( $valeur ) use ( $plugin, $cle_globale ) {
+	delete_option( $cle_globale );
+	if ( $valeur > 0 ) {
+		na_appel( $plugin, 'ajouter_au_compteur', array( 'na_envois_global', $valeur ) );
+	}
+};
+$poser_le_compteur( $plugin::MAX_SENDS_GLOBAL_PER_HOUR );
 $plein = na_appel( $plugin, 'check_global_limit' );
-set_transient( $cle_globale, 0, HOUR_IN_SECONDS );
+$poser_le_compteur( 0 );
 $vide = na_appel( $plugin, 'check_global_limit' );
-if ( false === $global_avant ) { delete_transient( $cle_globale ); } else { set_transient( $cle_globale, $global_avant, HOUR_IN_SECONDS ); }
 na_verifier( false === $plein && true === $vide, 'le plafond de dépôts de toute la revue se referme à son seuil, et s\'ouvre en dessous' );
 // Le compteur se tient à l'heure d'horloge : un dépôt ne repousse pas son échéance.
-na_verifier( (bool) preg_match( '/^na_envois_global_\d{10}$/', $cle_globale ) && $cle_globale === 'na_envois_global_' . gmdate( 'YmdH' ),
+na_verifier( $cle_globale === $plugin::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH' ) . '_na_envois_global',
 	'les compteurs horaires portent l\'heure en cours dans leur clé, et repartent de zéro à chaque heure pleine', $cle_globale );
+// L'addition rend la valeur nouvelle, se retranche, et ne charge rien d'office.
+$apres_trois = na_appel( $plugin, 'ajouter_au_compteur', array( 'na_envois_global', 3 ) );
+$apres_un    = na_appel( $plugin, 'ajouter_au_compteur', array( 'na_envois_global', -2 ) );
+$charge      = $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare(
+	"SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = %s", $cle_globale ) );
+na_verifier( 3 === $apres_trois && 1 === $apres_un && in_array( $charge, array( 'no', 'off' ), true ),
+	'un compteur s\'additionne dans la base et rend sa valeur nouvelle, sans se charger à chaque page', array( $apres_trois, $apres_un, $charge ) );
+// Les heures passées s'effacent à la première écriture d'une heure neuve ;
+// l'heure d'avant reste, qu'une requête à cheval peut encore lire.
+$wpdb_c = $GLOBALS['wpdb'];
+$vieux   = $plugin::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - 3 * HOUR_IN_SECONDS ) . '_na_envois_global';
+$voisin  = $plugin::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - HOUR_IN_SECONDS ) . '_na_envois_global';
+foreach ( array( $vieux, $voisin ) as $nom ) {
+	$wpdb_c->query( $wpdb_c->prepare( "INSERT INTO {$wpdb_c->options} (option_name, option_value, autoload) VALUES (%s, '7', 'no') ON DUPLICATE KEY UPDATE option_value = '7'", $nom ) );
+}
+delete_option( na_appel( $plugin, 'cle_horaire', array( 'na_essai_neuf' ) ) );
+na_appel( $plugin, 'ajouter_au_compteur', array( 'na_essai_neuf' ) );
+$restent = $wpdb_c->get_col( $wpdb_c->prepare( "SELECT option_name FROM {$wpdb_c->options} WHERE option_name IN (%s, %s)", $vieux, $voisin ) );
+delete_option( $voisin );
+delete_option( na_appel( $plugin, 'cle_horaire', array( 'na_essai_neuf' ) ) );
+na_verifier( array( $voisin ) === $restent, 'les compteurs des heures passées s\'effacent, celui de l\'heure d\'avant demeure', $restent );
+$poser_le_compteur( $global_avant );
+
 // La saisie gardée après un refus ne gonfle pas la base.
 $_POST = array( 'texte_notice' => str_repeat( 'a', 900000 ), 'commentaires' => str_repeat( 'b', 900000 ), 'illus_titre' => array_fill( 0, 40, str_repeat( 'c', 9000 ) ) );
 $jeton_gros = na_appel( $plugin, 'garder_la_saisie', array( 60 ) );

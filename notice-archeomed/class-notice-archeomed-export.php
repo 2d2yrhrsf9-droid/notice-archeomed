@@ -599,7 +599,10 @@ class Notice_Archeomed_Export {
 		} else {
 			$source = Notice_Archeomed_Rangement::rapatrier( $id, $figure['source'], $temporaires );
 			if ( '' === $source ) {
-				$raison = basename( $figure['source'] ) . ' ne se rapatrie pas de sDrive';
+				// La figure se nomme comme dans le dossier : le nom du fichier
+				// sur le serveur, tiré au sort, finissait au lisez-moi et ne
+				// désignait rien que la rédaction pût retrouver.
+				$raison = 'l’original de la figure ' . (int) $figure['n'] . ' ne se rapatrie pas de sDrive';
 				return 'manque';
 			}
 			$conversions = array();
@@ -611,6 +614,9 @@ class Notice_Archeomed_Export {
 			}
 		}
 
+		// Une figure que le serveur ne sait pas lire revient avec sa cause, et
+		// non plus vide : sa mesure tient alors la place de l'image, et le
+		// Word pose à sa place un cadre qui dit pourquoi et où est l'original.
 		$mesure = $paquet->poser_une_figure( $source, $figure['nom'], $conversions );
 		$numero = $travail['numero'];
 		foreach ( array( 'icono/hr', 'icono/br' ) as $sous ) {

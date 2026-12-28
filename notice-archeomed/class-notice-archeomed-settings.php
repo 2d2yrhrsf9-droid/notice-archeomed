@@ -1106,15 +1106,26 @@ class Notice_Archeomed_Settings {
 			}
 			// Le PDF passe par Ghostscript, que la politique d'ImageMagick
 			// désactive d'origine depuis « ImageTragick » : le format peut être
-			// déclaré sans que la lecture soit permise.
-			$ps = (array) Imagick::queryFormats( 'PDF' );
+			// déclaré sans que la lecture soit permise. La ligne disait
+			// « accepté » d'après la seule déclaration, et ajoutait qu'un dépôt
+			// le montrerait : la campagne d'essai l'a montré, cent vingt-cinq
+			// fois. Elle dit maintenant ce que l'essai de lecture a trouvé,
+			// refait à chaque visite de cette page.
+			$ps    = (array) Imagick::queryFormats( 'PDF' );
+			$essai = Notice_Archeomed_Paquet::essai_du_pdf( true );
+			$lu    = ! empty( $essai['lisible'] );
 			$lignes[] = array(
 				'quoi'     => 'Imagick : PDF',
 				'requis'   => 'facultatif',
-				'constate' => ! empty( $ps ) ? 'accepté' : 'refusé',
-				'etat'     => 'note',
+				'constate' => $lu ? 'se lit' : 'ne se lit pas' . ( ! empty( $ps ) ? ' (format déclaré)' : '' ),
+				'etat'     => $lu ? 'ok' : 'note',
 				'ecart'    => '',
-				'pourquoi' => 'Passe par Ghostscript, que la politique d\'ImageMagick désactive presque partout. « Accepté » dit seulement que le format est connu : seul un dépôt de PDF montre s\'il se lit.',
+				'pourquoi' => ( $lu
+					? 'Un PDF d’essai, fabriqué par le plugin, vient d’être dessiné par ImageMagick : le serveur convertit lui-même les PDF déposés.'
+					: 'Un PDF d’essai, fabriqué par le plugin, n’a pas pu être dessiné : ' . $essai['cause']
+						. ( ! empty( $essai['detail'] ) ? ' (« ' . $essai['detail'] . ' »)' : '' )
+						. '. Les PDF déposés sont donc convertis en JPEG par le navigateur de l’auteur, comme sans Imagick ; le TIFF, lui, reste lu par le serveur. Pour que le serveur les lise : Ghostscript, et une politique d’ImageMagick qui permette la lecture du PDF.' )
+					. ' L’essai se refait à chaque visite de cette page, à chaque changement de version du plugin ou d’ImageMagick, et au moins une fois par jour ; le formulaire suit son dernier verdict.',
 			);
 			// Le moteur de couleur d'ImageMagick, Little CMS, lit les profils
 			// ICC. Sans lui, un CMJN passe au sRGB par une formule approchée.

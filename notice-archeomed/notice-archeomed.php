@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formulaire des notices d’archéologie médiévale
  * Description: Formulaire de soumission de notice d'opération archéologique pour la Chronique d'Archéologie médiévale. Le courriel adressé à la rédaction est accompagné d'un fichier DOCX stylé Métopes. Shortcode : [notice_archeomed_pactols]
- * Version:           3.128
+ * Version:           3.130
  * Author: Rédaction d'Archéologie médiévale
  * Requires at least: 5.6
  * Requires PHP: 7.2
@@ -219,6 +219,9 @@ class Notice_Archeomed_Pactols {
 	// Tous dépôts confondus, par heure : un humain n'y arrive jamais, une
 	// boucle de robots si.
 	const MAX_SENDS_GLOBAL_PER_HOUR = 100;
+	// Le nom des compteurs horaires : l'heure vient avant le compteur, pour
+	// que les heures passées se balaient d'une seule comparaison.
+	const PREFIXE_DES_COMPTEURS = 'na_compteur_';
 	const MAX_FILES           = 3;
 	// Une autorisation de reproduction est une lettre ou un formulaire signé :
 	// dix méga-octets suffisent largement.
@@ -1096,8 +1099,9 @@ class Notice_Archeomed_Pactols {
 				// deux comptes ne coïncident pas.
 				//
 				// La saisie arrive sans figure (« saisie_de » les ôte) : une
-				// illustration que le dossier n'a pas su réduire reste donc
-				// sans image, comme le lisez-moi l'annonce.
+				// illustration que le dossier n'a pas su réduire reçoit sa
+				// cause (« manque ») au lieu d'une mesure, et le document pose
+				// à sa place le cadre qui la dit, comme le lisez-moi.
 				foreach ( $d['illustrations'] as $i => $item ) {
 					$n = (int) $item['rang'];
 					if ( ! empty( $plan[ $rang_notice ][ $n ] ) ) {
@@ -1350,6 +1354,12 @@ class Notice_Archeomed_Pactols {
 					$h     .= '<p class="absente">Figure envoyée à part par l’auteur, à reprendre d’après l’original'
 						. ( ! empty( $a_part['fichier'] ) ? ' (« ' . esc_html( $a_part['fichier'] ) . ' »)' : '' )
 						. ( ! empty( $a_part['lien'] ) ? ' : <a href="' . esc_url( $a_part['lien'] ) . '">' . esc_html( $a_part['lien'] ) . '</a>' : '' )
+						. '.</p>';
+				} elseif ( ! empty( $item['figure']['manque'] ) ) {
+					// La même cause que le cadre du Word et le lisez-moi : « pas de
+					// basse définition » ne disait pas pourquoi.
+					$h .= '<p class="absente">Figure non reproduite : ' . esc_html( $item['figure']['manque'] )
+						. ( ! empty( $item['figure']['original'] ) ? ' ; l’original est dans « ' . esc_html( $item['figure']['original'] ) . ' »' : '' )
 						. '.</p>';
 				} else {
 					$h .= '<p class="absente">Pas de basse définition pour cette figure.</p>';
@@ -2648,16 +2658,24 @@ class Notice_Archeomed_Pactols {
 	/**
 	 * Ce que le formulaire doit savoir pour convertir un TIFF lui-même.
 	 *
-	 * « imagick » dit si le serveur lit le TIFF et le PDF : sinon, le navigateur
-	 * convertit le TIFF et le PDF en deux JPEG (la haute et la basse définition). Les mesures sont celles des réglages : la haute
-	 * définition tient dans la norme des photographies (10 × 15 cm à 300 ppp,
-	 * sans agrandir), la basse dans son côté et son poids maximaux.
+	 * « imagick » dit si le serveur lit le TIFF, « pdf » s'il lit le PDF :
+	 * sinon, le navigateur convertit le fichier en deux JPEG (la haute et la
+	 * basse définition). Les deux se disaient d'un mot, « imagick » : un
+	 * serveur qui avait Imagick sans Ghostscript recevait donc des PDF qu'il
+	 * ne savait pas lire, et le navigateur, qui l'aurait pu, ne s'en
+	 * chargeait pas. Le PDF suit désormais l'essai de lecture que le serveur
+	 * fait sur lui-même ; le TIFF garde Imagick. Les mesures sont celles des
+	 * réglages : la haute définition tient dans la norme des photographies
+	 * (10 × 15 cm à 300 ppp, sans agrandir), la basse dans son côté et son
+	 * poids maximaux.
 	 */
 	public function reglages_de_conversion() {
+		$pdf = Notice_Archeomed_Paquet::pdf_lisible();
 		return array(
 			'imagick'    => Notice_Archeomed_Paquet::imagick_disponible(),
+			'pdf'        => $pdf,
 			// Le lecteur de PDF (pdf.js) ne se charge que si un auteur choisit un PDF.
-			'pdfjs'      => Notice_Archeomed_Paquet::imagick_disponible() ? '' : plugins_url( 'assets/pdfjs/', __FILE__ ),
+			'pdfjs'      => $pdf ? '' : plugins_url( 'assets/pdfjs/', __FILE__ ),
 			// Le même, pour la seule vignette de la carte quand le serveur
 			// convertit : chargé au premier PDF choisi, jamais avant.
 			'lecteurPdf' => plugins_url( 'assets/pdfjs/', __FILE__ ),
@@ -6262,8 +6280,11 @@ class Notice_Archeomed_Pactols {
 			// 300 ppp, sans agrandir), et la basse, de 2 500 px au plus sur son
 			// grand côté et d'un méga-octet environ. Le TIFF original part aussi.
 			// Ce que le navigateur ne sait pas lire, ou ce qui est trop gros, est
-			// refusé : l'auteur l'enregistre lui-même en JPEG.
-			var CONV_BASE = !CONV.imagick && !!document.createElement('canvas').getContext && typeof Promise !== 'undefined'
+			// refusé : l'auteur l'enregistre lui-même en JPEG. Le PDF a son mot
+			// à lui, « CONV.pdf » : un serveur peut avoir Imagick et ne pas
+			// savoir lire un PDF, faute de Ghostscript. Il se convertit alors
+			// ici, et le TIFF part au serveur, qui le lit.
+			var CONV_BASE = !(CONV.imagick && CONV.pdf) && !!document.createElement('canvas').getContext && typeof Promise !== 'undefined'
 				&& (function () { try { new DataTransfer(); return true; } catch (e) { return false; } }());
 			var CONV_PRET = CONV_BASE && typeof UTIF !== 'undefined';
 			var PDF_PRET = CONV_BASE && !!CONV.pdfjs;
@@ -6600,7 +6621,7 @@ class Notice_Archeomed_Pactols {
 			}
 			function aConvertir(f) {
 				var ext = extOf(f.name);
-				return !CONV.imagick && (ext === 'tif' || ext === 'tiff' || ext === 'pdf');
+				return ((ext === 'tif' || ext === 'tiff') && !CONV.imagick) || (ext === 'pdf' && !CONV.pdf);
 			}
 			// Les JPEG convertis suivent leur figure dans des champs cachés, par
 			// rang : une figure déplacée ou retirée emporte les siens.
@@ -6616,8 +6637,11 @@ class Notice_Archeomed_Pactols {
 				}
 				return champsConv[nom];
 			}
+			// Les conversions partent dès que le navigateur sait en faire : le
+			// lecteur de TIFF n'y est pour rien quand seul le PDF se convertit,
+			// et l'attendre laissait les PDF convertis sur la page.
 			function poserLesConversions() {
-				if (CONV.imagick || !CONV_PRET) { return; }
+				if (!CONV_BASE) { return; }
 				for (var r = 1; r <= MAX_FILES; r++) {
 					['hr', 'br'].forEach(function (famille) {
 						var f = selected[r - 1], e = f ? etatDe(f).conv : null;
@@ -6980,7 +7004,7 @@ class Notice_Archeomed_Pactols {
 				}, 0);
 			}
 			function poserLaConversionGardee(g) {
-				if (CONV.imagick || !CONV_PRET) { return; }
+				if (!CONV_BASE) { return; }
 				['hr', 'br'].forEach(function (famille) {
 					try {
 						var dt = new DataTransfer();
@@ -8195,8 +8219,9 @@ class Notice_Archeomed_Pactols {
 						return;
 					}
 					if (ALLOWED.indexOf(extOf(f.name)) === -1) { refused.push(guillemets(f.name) + ' n’est pas en JPEG, TIFF ou PDF.'); return; }
-					// Sans Imagick, le serveur ne lit ni le PDF ni le TIFF : ils se
-					// convertissent ici, dans le navigateur.
+					// Ce que le serveur ne lit pas — le TIFF sans Imagick, le PDF
+					// que son essai n'a pas su dessiner — se convertit ici, dans
+					// le navigateur.
 					if (aConvertir(f) && !(extOf(f.name) === 'pdf' ? PDF_PRET : CONV_PRET)) {
 						refused.push(guillemets(f.name) + ' : ce navigateur ne sait pas convertir un ' + extOf(f.name).toUpperCase() + '. Enregistrez la figure en JPEG, puis redéposez-la.');
 						return;
@@ -11320,14 +11345,20 @@ class Notice_Archeomed_Pactols {
 		}
 		$part    = Notice_Archeomed_Settings::part_du_disque( $poids );
 		$plein   = null !== $part && $part >= Notice_Archeomed_Settings::PART_SANS_FICHIERS;
-		$deborde = self::lire_le_compteur( 'na_poids_global' ) + $poids
-			> (int) apply_filters( 'notice_archeomed_poids_par_heure', self::MAX_POIDS_PAR_HEURE );
-		if ( ! $plein && ! $deborde ) {
+		$deborde = false;
+		if ( ! $plein ) {
 			// Compté dès maintenant, avant d'être écrit : deux dépôts
-			// simultanés ne se croient pas chacun seuls sur le disque.
-			self::ajouter_au_compteur( 'na_poids_global', $poids );
-			Notice_Archeomed_Settings::noter_le_poids_recu( $poids );
-			return;
+			// simultanés ne se croient pas chacun seuls sur le disque. Le
+			// poids se retient d'abord, puis se compare : lu puis compté,
+			// deux dépôts lisaient la même place libre et la prenaient tous
+			// deux. Celui qui déborde rend sa part.
+			$deborde = self::ajouter_au_compteur( 'na_poids_global', $poids )
+				> (int) apply_filters( 'notice_archeomed_poids_par_heure', self::MAX_POIDS_PAR_HEURE );
+			if ( ! $deborde ) {
+				Notice_Archeomed_Settings::noter_le_poids_recu( $poids );
+				return;
+			}
+			self::ajouter_au_compteur( 'na_poids_global', -$poids );
 		}
 		error_log( 'Notice Archeomed: ' . ( $plein ? 'disque presque plein' : 'poids de l\'heure dépassé' ) . ', notice reçue sans ses fichiers.' );
 		$this->fichiers_refuses = true;
@@ -12390,7 +12421,7 @@ class Notice_Archeomed_Pactols {
 	 * et le nom du fichier dans l'envoi, pour qu'on ne prenne pas la figure
 	 * voisine d'un même transfert.
 	 */
-	private function poser_le_cadre_a_part( $doc, $a_part ) {
+	private function poser_le_cadre_a_part( $doc, $a_part, $descr = '' ) {
 		$xml = $doc->plain( 'Figure envoyée à part : télécharger l’original et le placer ici, à la place de ce cadre.' );
 		if ( ! empty( $a_part['fichier'] ) ) {
 			$xml .= $doc->plain( ' Fichier « ' . $a_part['fichier'] . ' » dans l’envoi.' );
@@ -12400,6 +12431,42 @@ class Notice_Archeomed_Pactols {
 				. ( ! empty( $a_part['jusqua'] ) ? ', valable jusqu’au ' . self::date_en_lettres( $a_part['jusqua'] ) : '' )
 				. ' : ' ) . $doc->hyperlink( $a_part['lien'], $a_part['lien'] );
 		}
+		$this->poser_le_cadre( $doc, $xml . self::texte_a_reporter( $doc, $descr ) );
+	}
+
+	/**
+	 * Le cadre rouge d'une figure que le serveur n'a pas su lire — un PDF
+	 * sans Ghostscript, un TIFF sans Imagick que le navigateur de l'auteur
+	 * n'a pas converti —, à la place de son image : pourquoi, où est
+	 * l'original, et le texte de remplacement à donner à l'image qu'on en
+	 * tirera.
+	 *
+	 * La figure disparaissait : sans basse définition, pas d'image, et sans
+	 * image, pas de texte de remplacement, qui ne vit que dans le dessin.
+	 * Le titre et la légende restaient seuls, et rien ne disait qu'il
+	 * manquait quelque chose au-dessus d'eux. Le texte de remplacement ne
+	 * peut pas s'attacher à une image absente : il va dans le cadre, d'où
+	 * la rédaction le reporte sur l'image qu'elle pose. Le cadre porte le
+	 * style qui s'ôte avant l'import, comme celui d'une figure envoyée à
+	 * part.
+	 */
+	private function poser_le_cadre_sans_image( $doc, $figure, $descr = '' ) {
+		$cause = trim( (string) $figure['manque'] );
+		$xml   = $doc->plain( 'Figure non reproduite : ' . $cause . '. '
+			. ( ! empty( $figure['original'] )
+				? 'L’original est dans « ' . $figure['original'] . ' » : en tirer l’image et la placer ici, à la place de ce cadre.'
+				: 'L’original est gardé avec la notice — sur sa fiche, puis dans « originaux/ » une fois rangé : en tirer l’image et la placer ici, à la place de ce cadre.' ) );
+		$this->poser_le_cadre( $doc, $xml . self::texte_a_reporter( $doc, $descr ) );
+	}
+
+	/** Le texte de remplacement qu'un cadre garde pour l'image à venir. */
+	private static function texte_a_reporter( $doc, $descr ) {
+		$descr = trim( (string) $descr );
+		return '' === $descr ? '' : $doc->plain( ' Texte de remplacement à lui donner : « ' . $descr . ' ».' );
+	}
+
+	/** Un paragraphe encadré de rouge, au style qui s'ôte avant l'import. */
+	private function poser_le_cadre( $doc, $xml ) {
 		if ( method_exists( $doc, 'add_framed_paragraph' ) ) {
 			$doc->add_framed_paragraph( Notice_Archeomed_DOCX::STYLE_A_SUPPRIMER, $xml );
 		} else {
@@ -12813,12 +12880,20 @@ class Notice_Archeomed_Pactols {
 					$titre,
 					$descr
 				) );
+			} elseif ( ! empty( $item['figure']['manque'] ) ) {
+				// Une figure que le serveur n'a pas su lire : un cadre rouge
+				// tient sa place, dit pourquoi et où est l'original, et garde
+				// son texte de remplacement. Avant celui d'une figure envoyée
+				// à part : si l'original déposé ensuite ne se lit pas non
+				// plus, c'est cela qu'il faut savoir.
+				$this->poser_le_cadre_sans_image( $doc, $item['figure'], $descr );
 			} elseif ( null !== self::figure_a_part( $item ) ) {
 				// Une figure envoyée à part n'a pas d'image sur le site : un
 				// cadre rouge tient sa place et dit où prendre l'original.
 				// Il porte le style qui s'ôte avant l'import, comme les
-				// autres renseignements de la rédaction.
-				$this->poser_le_cadre_a_part( $doc, self::figure_a_part( $item ) );
+				// autres renseignements de la rédaction. Le texte de
+				// remplacement l'accompagne, pour l'image qu'on posera.
+				$this->poser_le_cadre_a_part( $doc, self::figure_a_part( $item ), $descr );
 			} elseif ( ! empty( $item['figure']['apercu'] )
 				&& method_exists( $doc, 'image_incluse' ) ) {
 				// Hors dossier, le document part seul : il porte donc ses
@@ -13837,7 +13912,8 @@ class Notice_Archeomed_Pactols {
 				if ( ! empty( $apercus ) ) {
 					update_post_meta( $id, '_na_apercus', $apercus );
 				}
-				$document = $this->fabriquer_le_document( $this->attacher_les_apercus( $d, $apercus ) );
+				$document = $this->fabriquer_le_document( self::marquer_les_figures_sans_image(
+					$this->attacher_les_apercus( $d, $apercus ), $gardees, $id, true ) );
 			} catch ( Throwable $e ) {
 				error_log( 'Notice Archeomed: aperçus ou document non fabriqués (' . get_class( $e ) . ' : ' . $e->getMessage() . ').' );
 			}
@@ -13870,7 +13946,8 @@ class Notice_Archeomed_Pactols {
 		// saisie, et l'auteur dépose une notice qui remplace celle-ci.
 		$d['correction_url'] = $this->lien_de_correction( $reference );
 		$apercus  = $this->fabriquer_les_apercus( $illustrations, $d );
-		$document = $this->fabriquer_le_document( $this->attacher_les_apercus( $d, $apercus ) );
+		$document = $this->fabriquer_le_document( self::marquer_les_figures_sans_image(
+			$this->attacher_les_apercus( $d, $apercus ), $illustrations, 0, true ) );
 		$produits = array_merge( $illustrations, array_values( $autorisations ) );
 		if ( '' !== $document ) {
 			$produits[] = $document;
@@ -14039,6 +14116,9 @@ class Notice_Archeomed_Pactols {
 		}
 		if ( ! empty( $legeres ) || ! empty( $restees ) ) {
 			$corps = $this->avis_des_illustrations( count( $legeres ), $restees, $id ) . $corps;
+		}
+		if ( $id ) {
+			$corps = $this->avis_des_figures_non_lues( $id ) . $corps;
 		}
 		// Une correction qui ne reprend pas toutes les figures de la notice
 		// qu'elle remplace : la rédaction doit savoir, avant de supprimer
@@ -14974,6 +15054,42 @@ class Notice_Archeomed_Pactols {
 			$avis .= $this->avis_des_pieces_restees( $restees, $id );
 		}
 		return $avis;
+	}
+
+	/**
+	 * L'encadré des figures que le serveur n'a pas su lire : lesquelles, et
+	 * pourquoi, dit en clair.
+	 *
+	 * Le courriel joignait l'original d'une telle figure sans un mot : la
+	 * rédaction trouvait un PDF à côté d'un Word où la figure manquait, et
+	 * devait deviner le lien entre les deux. Le Word pose maintenant un
+	 * cadre à sa place ; le courriel dit pourquoi avant qu'on l'ouvre.
+	 */
+	private function avis_des_figures_non_lues( $id ) {
+		$saisie  = self::figures_lisibles( (array) get_post_meta( (int) $id, '_na_donnees', true ) );
+		$apercus = $this->apercus_de( (int) $id, $saisie );
+		$masques = self::rangs_masques( $saisie );
+		$tentes  = (bool) get_post_meta( (int) $id, '_na_apercus_tente', true );
+		$lignes  = array();
+		foreach ( self::illustrations_rangees( (int) $id ) as $i => $original ) {
+			$rang = $i + 1;
+			if ( in_array( $rang, $masques, true ) || self::est_a_part( $original )
+				|| ( ! empty( $apercus[ $rang ]['apercu'] ) && is_readable( $apercus[ $rang ]['apercu'] ) )
+				|| ! Notice_Archeomed_Rangement::present( (int) $id, $original )
+				|| ( ! $tentes && Notice_Archeomed_Paquet::lisible_ici( $original ) ) ) {
+				continue;
+			}
+			$lignes[] = Notice_Archeomed_Normes::numero_de_figure( $rang ) . ' : '
+				. Notice_Archeomed_Paquet::cause_sans_image( $original ) . '.';
+		}
+		if ( empty( $lignes ) ) {
+			return '';
+		}
+		return '<div style="background:#fdf6e3;border:1px solid #8a6d3b;padding:12px 16px;margin:0 0 14px;">'
+			. esc_html( implode( ' ', $lignes ) . ' Le Word garde la place de '
+				. ( count( $lignes ) > 1 ? 'ces figures, leur légende et leur texte' : 'la figure, sa légende et son texte' )
+				. ' de remplacement, dans un cadre rouge. L’original suit la notice : joint à ce courriel s’il tient sous le poids réglé, sur la fiche de la notice dans tous les cas.' )
+			. '</div>';
 	}
 
 	/**
@@ -15949,7 +16065,55 @@ class Notice_Archeomed_Pactols {
 		if ( ! is_array( $d ) || empty( $d ) ) {
 			return null;
 		}
-		return $this->preparer_la_saisie( $id, $d, $avec_apercus ? $this->apercus_de( $id, self::figures_lisibles( $d ) ) : array() );
+		if ( ! $avec_apercus ) {
+			return $this->preparer_la_saisie( $id, $d, array() );
+		}
+		// Les fichiers au rang que le document donne aux figures, celles qui
+		// sont masquées ôtées, comme le dossier les prend.
+		list( $fichiers ) = self::fichiers_sans_les_masquees( self::figures_lisibles( $d ),
+			self::illustrations_rangees( $id ), array() );
+		return self::marquer_les_figures_sans_image(
+			$this->preparer_la_saisie( $id, $d, $this->apercus_de( $id, self::figures_lisibles( $d ) ) ),
+			$fichiers, (int) $id, (bool) get_post_meta( (int) $id, '_na_apercus_tente', true ) );
+	}
+
+	/**
+	 * Marque, dans une saisie prête pour un document qui porte ses images,
+	 * les figures déposées qui n'ont pas d'aperçu : le document pose à leur
+	 * place le cadre qui dit pourquoi.
+	 *
+	 * Le Word de la notice et le fascicule les perdaient en silence : une
+	 * figure en PDF que le serveur ne savait pas lire n'y avait ni image ni
+	 * texte de remplacement, et rien ne signalait qu'il en manquait une.
+	 * Une figure envoyée à part a son propre cadre ; une légende sans
+	 * fichier n'a rien à montrer, et reste telle quelle.
+	 *
+	 * Un fichier que le serveur sait lire n'est marqué qu'une fois ses
+	 * aperçus tentés (« $tentes ») : avant, l'aperçu qui manque est
+	 * peut-être en route, ou la notice d'avant qu'il y en ait, et le cadre
+	 * accuserait le serveur à tort.
+	 */
+	private static function marquer_les_figures_sans_image( $d, $fichiers, $id, $tentes ) {
+		if ( ! is_array( $d ) || empty( $d['illustrations'] ) ) {
+			return $d;
+		}
+		$fichiers = array_values( (array) $fichiers );
+		foreach ( $d['illustrations'] as $i => $item ) {
+			$rang = isset( $item['rang'] ) ? (int) $item['rang'] : 0;
+			if ( ! is_array( $item ) || ! empty( $item['figure'] ) || $rang < 1 || ! isset( $fichiers[ $rang - 1 ] ) ) {
+				continue;
+			}
+			$fichier = (string) $fichiers[ $rang - 1 ];
+			if ( self::est_a_part( $fichier ) || ! Notice_Archeomed_Rangement::present( (int) $id, $fichier )
+				|| ( ! $tentes && Notice_Archeomed_Paquet::lisible_ici( $fichier ) ) ) {
+				continue;
+			}
+			$d['illustrations'][ $i ]['figure'] = array(
+				'manque'   => Notice_Archeomed_Paquet::cause_sans_image( $fichier ),
+				'original' => '',
+			);
+		}
+		return $d;
 	}
 
 	/**
@@ -16058,7 +16222,9 @@ class Notice_Archeomed_Pactols {
 			$source = $fichiers[ $rang - 1 ];
 			// Un TIFF ou un PDF que le serveur ne sait pas lire : l'aperçu se tire
 			// de la basse définition que le navigateur de l'auteur a fabriquée.
-			if ( ! Notice_Archeomed_Paquet::imagick_disponible() && in_array( strtolower( pathinfo( $source, PATHINFO_EXTENSION ) ), array( 'tif', 'tiff', 'pdf' ), true )
+			// Le PDF a sa propre épreuve : Imagick présente ne le lit pas
+			// toujours.
+			if ( ! Notice_Archeomed_Paquet::lisible_ici( $source )
 				&& ! empty( $conversions[ $rang ]['br'] ) && is_readable( $conversions[ $rang ]['br'] ) ) {
 				$source = $conversions[ $rang ]['br'];
 			}
@@ -16544,21 +16710,60 @@ class Notice_Archeomed_Pactols {
 	 * chaque heure pleine, et l'ancien s'efface seul.
 	 */
 	private static function cle_horaire( $base ) {
-		return $base . '_' . gmdate( 'YmdH' );
+		return self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH' ) . '_' . $base;
 	}
 
 	/** La valeur d'un compteur horaire, pour l'heure en cours. */
 	private static function lire_le_compteur( $base ) {
-		return (int) get_transient( self::cle_horaire( $base ) );
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+			self::cle_horaire( $base ) ) );
 	}
 
-	/** Ajoute à un compteur horaire, sans repousser son heure. */
+	/**
+	 * Ajoute à un compteur horaire, sans repousser son heure, et rend sa
+	 * nouvelle valeur.
+	 *
+	 * Le compteur se lisait, puis se réécrivait augmenté : deux dépôts
+	 * simultanés lisaient le même nombre et n'en écrivaient qu'un. Une salve
+	 * de cent dix dépôts à la même seconde laissait le compteur de la revue
+	 * à trente-huit, et les cent dix passaient sous un plafond de cent.
+	 * L'addition se fait désormais dans la base, en une seule requête, que
+	 * la base n'entrelace avec aucune autre : aucun dépôt ne se perd au
+	 * compte, et aucun n'attend l'autre — il n'y a ni verrou ni file.
+	 *
+	 * La ligne vit hors des transients, que l'on ne sait pas additionner
+	 * sans les relire. Elle ne se charge jamais d'office, et la première
+	 * écriture de l'heure efface les compteurs des heures passées.
+	 */
 	private static function ajouter_au_compteur( $base, $combien = 1 ) {
-		$cle = self::cle_horaire( $base );
-		set_transient( $cle, (int) get_transient( $cle ) + (int) $combien, 2 * HOUR_IN_SECONDS );
+		global $wpdb;
+		$cle     = self::cle_horaire( $base );
+		$combien = (int) $combien;
+		$ecrites = $wpdb->query( $wpdb->prepare(
+			"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no')
+			ON DUPLICATE KEY UPDATE option_value = CAST(option_value AS SIGNED) + %d",
+			$cle, $combien, $combien ) );
+		// Une ligne écrite, c'est une ligne neuve : la première de l'heure
+		// pour ce compteur. On en profite pour balayer l'heure d'avant et
+		// les précédentes ; l'heure en cours reste, avec la précédente,
+		// qu'une requête commencée avant l'heure pleine peut encore lire.
+		if ( 1 === $ecrites ) {
+			$wpdb->query( $wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
+				$wpdb->esc_like( self::PREFIXE_DES_COMPTEURS ) . '%',
+				self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - HOUR_IN_SECONDS ) ) );
+		}
+		return self::lire_le_compteur( $base );
 	}
 
-	/** Le plafond de toute la revue : lu avant, incrémenté après un dépôt abouti. */
+	/**
+	 * Le plafond de toute la revue : lu avant, incrémenté après un dépôt
+	 * abouti. Entre les deux, d'autres dépôts peuvent passer — cinq au plus,
+	 * autant que de processus PHP —, et le plafond se dépasse d'autant : un
+	 * verrou l'éviterait, en faisant attendre chaque auteur derrière l'autre.
+	 */
 	private function check_global_limit() {
 		return self::lire_le_compteur( 'na_envois_global' ) < self::MAX_SENDS_GLOBAL_PER_HOUR;
 	}
@@ -16663,11 +16868,9 @@ class Notice_Archeomed_Pactols {
 	 */
 	private function check_lookup_limit() {
 		$key = 'na_pactols_ip_' . md5( $this->get_client_ip() );
-		if ( self::lire_le_compteur( $key ) >= self::MAX_LOOKUPS_PER_HOUR ) {
-			return false;
-		}
-		self::ajouter_au_compteur( $key );
-		return true;
+		// Compté puis comparé, en une fois : lu puis compté, une rafale
+		// simultanée passait tout entière sous le plafond.
+		return self::ajouter_au_compteur( $key ) <= self::MAX_LOOKUPS_PER_HOUR;
 	}
 
 	/**
@@ -16682,11 +16885,9 @@ class Notice_Archeomed_Pactols {
 	 */
 	private function check_attempt_limit() {
 		$key = 'na_essais_ip_' . md5( $this->get_client_ip() );
-		if ( self::lire_le_compteur( $key ) >= self::MAX_ATTEMPTS_PER_HOUR ) {
-			return false;
-		}
-		self::ajouter_au_compteur( $key );
-		return true;
+		// Compté puis comparé, en une fois : lu puis compté, une rafale
+		// simultanée passait tout entière sous le plafond.
+		return self::ajouter_au_compteur( $key ) <= self::MAX_ATTEMPTS_PER_HOUR;
 	}
 
 	/**
