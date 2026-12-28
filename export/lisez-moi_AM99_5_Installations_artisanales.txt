@@ -1,5 +1,5 @@
 Paquet de la rubrique : V. Installations artisanales
-Exporté le 28 décembre 2026 à 13:21
+Exporté le 28 décembre 2026 à 14:02
 
 143 notice(s), 223 illustration(s).
 
@@ -22,18 +22,18 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
 Ce qui n'a pas pu être fait :
-  - Caen (réf. OT4SMR) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-928.ai ») — https://transfert.example.invalid/d/928-0.
-  - Saint-Germain-en-Laye (réf. 6HXAVP) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-781.ai ») — https://transfert.example.invalid/d/781-1.
-  - Saint-Martin-du-Mont (réf. TRNJGW) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-949.ai ») — https://transfert.example.invalid/d/949-0.
-  - Vix (réf. GVIYGP) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-298.ai ») — https://transfert.example.invalid/d/298-2.
-  - Sainte-Mère-Église (réf. VOG7DG) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-445.ai ») — https://transfert.example.invalid/d/445-0.
-  - Villeneuve (réf. JJAF8O) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-67.ai ») — https://transfert.example.invalid/d/67-0.
-  - Aÿ-Champagne (réf. CG5PBN) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-830.ai ») — https://transfert.example.invalid/d/830-0.
-  - Saint-Germain-en-Laye (réf. 70WM0C) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-578.ai ») — https://transfert.example.invalid/d/578-0.
-  - Béthisy-Saint-Pierre (réf. CS5BVK) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-102.ai ») — https://transfert.example.invalid/d/102-0.
-  - Béthisy-Saint-Pierre (réf. CFYVRQ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-690.ai ») — https://transfert.example.invalid/d/690-0.
-  - Châlons-en-Champagne (réf. GUGJDF) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-60.ai ») — https://transfert.example.invalid/d/60-0.
-  - Saint-Martin-du-Mont (réf. 8WL1C2) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-543.ai ») — https://transfert.example.invalid/d/543-0.
+  - Caen (réf. QHKRFU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-928.ai ») — https://transfert.example.invalid/d/928-0.
+  - Saint-Germain-en-Laye (réf. T9TLJD) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-781.ai ») — https://transfert.example.invalid/d/781-1.
+  - Saint-Martin-du-Mont (réf. A4SP1J) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-949.ai ») — https://transfert.example.invalid/d/949-0.
+  - Vix (réf. VZMM8V) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-298.ai ») — https://transfert.example.invalid/d/298-2.
+  - Sainte-Mère-Église (réf. QV9KHU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-445.ai ») — https://transfert.example.invalid/d/445-0.
+  - Villeneuve (réf. 5IRNCI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-67.ai ») — https://transfert.example.invalid/d/67-0.
+  - Aÿ-Champagne (réf. 9DJM2T) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-830.ai ») — https://transfert.example.invalid/d/830-0.
+  - Saint-Germain-en-Laye (réf. AKNSK6) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-578.ai ») — https://transfert.example.invalid/d/578-0.
+  - Béthisy-Saint-Pierre (réf. PKMMDU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-102.ai ») — https://transfert.example.invalid/d/102-0.
+  - Béthisy-Saint-Pierre (réf. GOY6VP) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-690.ai ») — https://transfert.example.invalid/d/690-0.
+  - Châlons-en-Champagne (réf. AEQAEA) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-60.ai ») — https://transfert.example.invalid/d/60-0.
+  - Saint-Martin-du-Mont (réf. QPVFNF) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-543.ai ») — https://transfert.example.invalid/d/543-0.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

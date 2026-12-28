@@ -1,5 +1,5 @@
 Paquet de la rubrique : III. Constructions et habitats fortifiés
-Exporté le 28 décembre 2026 à 13:17
+Exporté le 28 décembre 2026 à 13:59
 
 143 notice(s), 222 illustration(s).
 
@@ -22,21 +22,21 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
 Ce qui n'a pas pu être fait :
-  - Châlons-en-Champagne (réf. SCQFFD) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-702.ai ») — https://transfert.example.invalid/d/702-1.
-  - Saint-Martin-du-Mont (réf. 4NUR9B) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-282.ai ») — https://transfert.example.invalid/d/282-1.
-  - Saint-Martin-du-Mont (réf. 6ZANUX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-800.ai ») — https://transfert.example.invalid/d/800-0.
-  - Saint-Rémy-de-Provence (réf. X0VGKD) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-681.ai ») — https://transfert.example.invalid/d/681-0.
-  - Thue et Mue (réf. O7A3MT) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-779.ai ») — https://transfert.example.invalid/d/779-0.
-  - Aÿ-Champagne (réf. LIB1JK) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-884.ai ») — https://transfert.example.invalid/d/884-1.
-  - Castelnau-d’Estrétefonds (réf. LFLIX3) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-219.ai ») — https://transfert.example.invalid/d/219-0.
-  - Châlons-en-Champagne (réf. UUAMIG) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-520.ai ») — https://transfert.example.invalid/d/520-1.
-  - L'Haÿ-les-Roses (réf. FHNJJQ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-163.ai ») — https://transfert.example.invalid/d/163-0.
-  - Perpignan (réf. XPHZ1J) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-989.ai ») — https://transfert.example.invalid/d/989-2.
-  - Saint-Denis (réf. PSWXFS) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-492.ai ») — https://transfert.example.invalid/d/492-0.
-  - Saint-Martin-de-Boscherville (réf. IRPSGF) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-961.ai ») — https://transfert.example.invalid/d/961-0.
-  - Saint-Martin-du-Mont (réf. KDKDB1) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-191.ai ») — https://transfert.example.invalid/d/191-2.
-  - Saint-Rémy-de-Provence (réf. ZLTGEU) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-611.ai ») — https://transfert.example.invalid/d/611-2.
-  - Prény (réf. HUM3A1) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-646.ai ») — https://transfert.example.invalid/d/646-0.
+  - Châlons-en-Champagne (réf. MOQ8OX) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-702.ai ») — https://transfert.example.invalid/d/702-1.
+  - Saint-Martin-du-Mont (réf. TMTWMA) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-282.ai ») — https://transfert.example.invalid/d/282-1.
+  - Saint-Martin-du-Mont (réf. IC3LBG) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-800.ai ») — https://transfert.example.invalid/d/800-0.
+  - Saint-Rémy-de-Provence (réf. QMSWYJ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-681.ai ») — https://transfert.example.invalid/d/681-0.
+  - Thue et Mue (réf. OWLBZX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-779.ai ») — https://transfert.example.invalid/d/779-0.
+  - Aÿ-Champagne (réf. UXRKAN) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-884.ai ») — https://transfert.example.invalid/d/884-1.
+  - Castelnau-d’Estrétefonds (réf. SAHUN5) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-219.ai ») — https://transfert.example.invalid/d/219-0.
+  - Châlons-en-Champagne (réf. TGAQK2) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-520.ai ») — https://transfert.example.invalid/d/520-1.
+  - L'Haÿ-les-Roses (réf. 3UOJN5) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-163.ai ») — https://transfert.example.invalid/d/163-0.
+  - Perpignan (réf. RQHPA0) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-989.ai ») — https://transfert.example.invalid/d/989-2.
+  - Saint-Denis (réf. ENRG0X) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-492.ai ») — https://transfert.example.invalid/d/492-0.
+  - Saint-Martin-de-Boscherville (réf. QKCGNH) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-961.ai ») — https://transfert.example.invalid/d/961-0.
+  - Saint-Martin-du-Mont (réf. SG6E77) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-191.ai ») — https://transfert.example.invalid/d/191-2.
+  - Saint-Rémy-de-Provence (réf. CXYMVH) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-611.ai ») — https://transfert.example.invalid/d/611-2.
+  - Prény (réf. LLGV6B) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-646.ai ») — https://transfert.example.invalid/d/646-0.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

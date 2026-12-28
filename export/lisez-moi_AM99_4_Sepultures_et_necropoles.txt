@@ -1,7 +1,7 @@
 Paquet de la rubrique : IV. Sépultures et nécropoles
-Exporté le 28 décembre 2026 à 13:19
+Exporté le 28 décembre 2026 à 14:01
 
-144 notice(s), 222 illustration(s).
+143 notice(s), 222 illustration(s).
 
 Les rubriques du numéro partagent ce dossier ; celle-ci y a :
 
@@ -22,29 +22,29 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
 Ce qui n'a pas pu être fait :
-  - Aÿ-Champagne (réf. KU8PQM) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-101.ai ») — https://transfert.example.invalid/d/101-2.
-  - Castelnau-d’Estrétefonds (réf. T068EG) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-451.ai ») — https://transfert.example.invalid/d/451-0.
-  - Cluny (réf. XNYHAQ) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-479.ai ») — https://transfert.example.invalid/d/479-2.
-  - Perpignan (réf. R5TBLF) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-206.ai ») — https://transfert.example.invalid/d/206-2.
-  - Saint-Martin-de-Boscherville (réf. LVQNVD) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-178.ai ») — https://transfert.example.invalid/d/178-1.
-  - Saint-Martin-de-Boscherville (réf. S77SVJ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-808.ai ») — https://transfert.example.invalid/d/808-0.
-  - Ambérieu-en-Bugey (réf. C4NCNL) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-164.ai ») — https://transfert.example.invalid/d/164-0.
-  - Caen (réf. 2EY19B) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-584.ai ») — https://transfert.example.invalid/d/584-1.
-  - Fontevraud-l’Abbaye (réf. ZUKNST) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-388.ai ») — https://transfert.example.invalid/d/388-2.
-  - L'Haÿ-les-Roses (réf. ASWUQO) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-689.ai ») — https://transfert.example.invalid/d/689-1.
-  - Œting (réf. CLD13U) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-710.ai ») — https://transfert.example.invalid/d/710-1.
-  - Saint-Denis (réf. OQHNHE) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-815.ai ») — https://transfert.example.invalid/d/815-1.
-  - Saint-Germain-en-Laye (réf. VC2ZBQ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-437.ai ») — https://transfert.example.invalid/d/437-0.
-  - Saint-Germain-en-Laye (réf. KX2GPJ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-640.ai ») — https://transfert.example.invalid/d/640-0.
-  - Villeneuve (réf. HWIVRR) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-17.ai ») — https://transfert.example.invalid/d/17-1.
-  - Villeneuve (réf. SRX8TH) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-38.ai ») — https://transfert.example.invalid/d/38-1.
-  - Villeneuve (réf. K6CJTM) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-535.ai ») — https://transfert.example.invalid/d/535-2.
-  - Y (réf. YCMPB3) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-843.ai ») — https://transfert.example.invalid/d/843-1.
-  - Évreux (réf. 9ONW2A) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-647.ai ») — https://transfert.example.invalid/d/647-1.
-  - Perpignan (réf. V2UQGI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-997.ai ») — https://transfert.example.invalid/d/997-0.
-  - Saint-Denis (réf. KEJQS6) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-521.ai ») — https://transfert.example.invalid/d/521-0.
-  - Saint-Germain-en-Laye (réf. DJL8IU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-346.ai ») — https://transfert.example.invalid/d/346-0.
-  - Saint-Rémy-de-Provence (réf. EHV7WD) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-122.ai ») — https://transfert.example.invalid/d/122-1.
+  - Aÿ-Champagne (réf. MMJWPZ) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-101.ai ») — https://transfert.example.invalid/d/101-2.
+  - Castelnau-d’Estrétefonds (réf. YE4NEH) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-451.ai ») — https://transfert.example.invalid/d/451-0.
+  - Cluny (réf. RF7CBF) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-479.ai ») — https://transfert.example.invalid/d/479-2.
+  - Perpignan (réf. 3XRUMQ) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-206.ai ») — https://transfert.example.invalid/d/206-2.
+  - Saint-Martin-de-Boscherville (réf. K89RJM) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-178.ai ») — https://transfert.example.invalid/d/178-1.
+  - Saint-Martin-de-Boscherville (réf. EZO96X) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-808.ai ») — https://transfert.example.invalid/d/808-0.
+  - Ambérieu-en-Bugey (réf. EW0USI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-164.ai ») — https://transfert.example.invalid/d/164-0.
+  - Caen (réf. PWWKVQ) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-584.ai ») — https://transfert.example.invalid/d/584-1.
+  - Fontevraud-l’Abbaye (réf. Y1W42N) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-388.ai ») — https://transfert.example.invalid/d/388-2.
+  - L'Haÿ-les-Roses (réf. MXKHSR) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-689.ai ») — https://transfert.example.invalid/d/689-1.
+  - Œting (réf. UWI77L) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-710.ai ») — https://transfert.example.invalid/d/710-1.
+  - Saint-Denis (réf. Z5QLDH) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-815.ai ») — https://transfert.example.invalid/d/815-1.
+  - Saint-Germain-en-Laye (réf. M7NZEZ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-437.ai ») — https://transfert.example.invalid/d/437-0.
+  - Saint-Germain-en-Laye (réf. D8WZGN) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-640.ai ») — https://transfert.example.invalid/d/640-0.
+  - Villeneuve (réf. FGWXRX) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-17.ai ») — https://transfert.example.invalid/d/17-1.
+  - Villeneuve (réf. 8AAVGK) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-38.ai ») — https://transfert.example.invalid/d/38-1.
+  - Villeneuve (réf. TS3HEK) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-535.ai ») — https://transfert.example.invalid/d/535-2.
+  - Y (réf. 4D7GDW) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-843.ai ») — https://transfert.example.invalid/d/843-1.
+  - Évreux (réf. QD8AFY) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-647.ai ») — https://transfert.example.invalid/d/647-1.
+  - Perpignan (réf. IYXICS) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-997.ai ») — https://transfert.example.invalid/d/997-0.
+  - Saint-Denis (réf. 5ZTJX3) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-521.ai ») — https://transfert.example.invalid/d/521-0.
+  - Saint-Germain-en-Laye (réf. RYAMAX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-346.ai ») — https://transfert.example.invalid/d/346-0.
+  - Saint-Rémy-de-Provence (réf. ZCCDZV) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-122.ai ») — https://transfert.example.invalid/d/122-1.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

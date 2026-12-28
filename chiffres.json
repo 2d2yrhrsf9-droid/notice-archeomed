@@ -1,25 +1,25 @@
 {
-    "envois": 1091,
+    "envois": 1090,
     "plafond_global": {
-        "acceptes": 100,
-        "compteur": "100"
+        "acceptes": 101,
+        "compteur": "101"
     },
     "acceptees": 1000,
     "bilan_plafonds": {
         "envois": 110,
         "duree": 47,
         "issues": {
-            "acceptee": 100,
-            "refus:quota": 10
+            "acceptee": 101,
+            "refus:quota": 9
         }
     },
     "bilan_campagne": {
-        "envois": 942,
+        "envois": 941,
         "duree": 640,
         "issues": {
-            "refus:champs": 45,
-            "acceptee": 862,
             "refus:texte_long": 17,
+            "refus:champs": 46,
+            "acceptee": 860,
             "refus:texte": 2,
             "refus:fichier_format": 6,
             "refus:fichiers_total": 4,
@@ -30,16 +30,16 @@
     },
     "bilan_reprises": {
         "envois": 39,
-        "duree": 23,
+        "duree": 25,
         "issues": {
             "acceptee": 39
         }
     },
-    "fiches": 1001,
+    "fiches": 1000,
     "etats": {
-        "envoyee": 1001
+        "envoyee": 1000
     },
-    "courriels_interceptes": 2332,
+    "courriels_interceptes": 2330,
     "figures": 1622,
     "word": {
         "word_lus": 1000,

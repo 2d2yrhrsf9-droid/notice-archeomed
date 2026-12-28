@@ -1,98 +1,97 @@
-[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_version_check(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_update_themes(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 12:50:38 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:51:35 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 12:52:02 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:52:02 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:52:07 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:52:08 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:52:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:52:20 UTC] Notice Archeomed: missing required fields: commune
-[28-Dec-2026 12:52:22 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:52:36 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:52:37 UTC] Notice Archeomed: missing required fields: commune
-[28-Dec-2026 12:53:00 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:53:10 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:53:14 UTC] Notice Archeomed: missing required fields: departement
-[28-Dec-2026 12:53:21 UTC] Notice Archeomed: missing required fields: departement
-[28-Dec-2026 12:53:31 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:53:33 UTC] Notice Archeomed: missing required fields: resp_email
-[28-Dec-2026 12:53:59 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:54:00 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:54:12 UTC] Notice Archeomed: missing required fields: resp_email
-[28-Dec-2026 12:54:21 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:54:21 UTC] Notice Archeomed: missing required fields: resp_email
-[28-Dec-2026 12:54:26 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:54:31 UTC] Notice Archeomed: missing required fields: pactols_periods
-[28-Dec-2026 12:54:42 UTC] Notice Archeomed: missing required fields: pactols_periods
-[28-Dec-2026 12:55:07 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:55:07 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:55:19 UTC] Notice Archeomed: missing required fields: pactols_periods
-[28-Dec-2026 12:55:22 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:55:24 UTC] Erreur d’événement de déplanification de tâche pour le crochet na_ranger_sur_sdrive. Code d’erreur : could_not_set. Message d’erreur : La liste des évènements planifiés n’a pas pu être sauvegardée.. Données : {"schedule":false,"args":[]}
-[28-Dec-2026 12:55:28 UTC] Notice Archeomed: missing required fields: pactols_subjects
-[28-Dec-2026 12:55:37 UTC] Notice Archeomed: missing required fields: pactols_subjects
-[28-Dec-2026 12:55:40 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:56:05 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:56:16 UTC] Notice Archeomed: missing required fields: cadre_exclu
-[28-Dec-2026 12:56:23 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:56:25 UTC] Notice Archeomed: missing required fields: cadre_exclu
-[28-Dec-2026 12:56:31 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:56:34 UTC] Notice Archeomed: missing required fields: cadre_exclu
-[28-Dec-2026 12:56:43 UTC] Notice Archeomed: missing required fields: cadre_seul
-[28-Dec-2026 12:57:12 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:57:14 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:57:23 UTC] Notice Archeomed: missing required fields: cadre_seul
-[28-Dec-2026 12:57:30 UTC] Notice Archeomed: missing required fields: cadre
-[28-Dec-2026 12:57:33 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:57:37 UTC] Notice Archeomed: missing required fields: cadre
-[28-Dec-2026 12:57:39 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:58:03 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:58:14 UTC] Notice Archeomed: missing required fields: cadre
-[28-Dec-2026 12:58:15 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:58:20 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:58:23 UTC] Notice Archeomed: missing required fields: rubrique_matiere
-[28-Dec-2026 12:58:32 UTC] Notice Archeomed: missing required fields: rubrique_matiere
-[28-Dec-2026 12:58:54 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:58:55 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:59:10 UTC] Notice Archeomed: missing required fields: rubrique_matiere
-[28-Dec-2026 12:59:18 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 12:59:20 UTC] Notice Archeomed: missing required fields: texte
-[28-Dec-2026 12:59:50 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 12:59:51 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 13:00:00 UTC] Notice Archeomed: missing required fields: texte
-[28-Dec-2026 13:00:08 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 13:00:17 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 13:00:17 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 13:00:23 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 13:00:27 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 13:01:06 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 13:01:11 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 13:01:14 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 13:01:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 13:01:23 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 13:01:32 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 13:01:38 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 13:02:00 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 13:02:10 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 13:02:10 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 13:02:11 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 13:02:12 UTC] Notice Archeomed: requête de 73589931 octets vidée par post_max_size.
-[28-Dec-2026 13:02:13 UTC] Notice Archeomed: requête de 73586619 octets vidée par post_max_size.
-[28-Dec-2026 13:02:14 UTC] Notice Archeomed: honeypot triggered.
-[28-Dec-2026 13:02:15 UTC] Notice Archeomed: honeypot triggered.
-[28-Dec-2026 13:02:16 UTC] Notice Archeomed: upload error: upload_too_many
-[28-Dec-2026 13:02:17 UTC] Notice Archeomed: upload error: upload_too_many
-[28-Dec-2026 13:12:48 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 13:12:56 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:32:32 UTC] PHP Warning:  wp_version_check(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:32:32 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:32:32 UTC] PHP Warning:  wp_update_themes(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:32:32 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:32:33 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:33:29 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:29 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:30 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 13:33:57 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:33:57 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:33:57 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:33:57 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:34:09 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:34:15 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 13:34:16 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:34:24 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 13:34:30 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:34:32 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 13:34:55 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:35:06 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:35:09 UTC] Notice Archeomed: missing required fields: departement
+[28-Dec-2026 13:35:16 UTC] Notice Archeomed: missing required fields: departement
+[28-Dec-2026 13:35:27 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:35:27 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 13:35:54 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:35:54 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:36:07 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 13:36:15 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:36:16 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 13:36:20 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:36:26 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 13:36:37 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 13:37:02 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:37:02 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:37:14 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 13:37:17 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:37:23 UTC] Notice Archeomed: missing required fields: pactols_subjects
+[28-Dec-2026 13:37:32 UTC] Notice Archeomed: missing required fields: pactols_subjects
+[28-Dec-2026 13:37:35 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:38:01 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:38:11 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 13:38:18 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:38:20 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 13:38:25 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:38:29 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 13:38:38 UTC] Notice Archeomed: missing required fields: cadre_seul
+[28-Dec-2026 13:39:07 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:39:08 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:39:18 UTC] Notice Archeomed: missing required fields: cadre_seul
+[28-Dec-2026 13:39:25 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 13:39:28 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:39:32 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 13:39:33 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:39:59 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:40:09 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 13:40:10 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:40:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:40:18 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 13:40:27 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 13:40:50 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:40:50 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:41:05 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 13:41:12 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:41:15 UTC] Notice Archeomed: missing required fields: texte
+[28-Dec-2026 13:41:45 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:41:45 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:41:55 UTC] Notice Archeomed: missing required fields: texte
+[28-Dec-2026 13:42:03 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:42:11 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:42:13 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:42:18 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:42:22 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:43:01 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:43:05 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:43:09 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:43:10 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:43:18 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:43:27 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:43:32 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:43:56 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:44:05 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:44:05 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:44:06 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:44:07 UTC] Notice Archeomed: requête de 73589649 octets vidée par post_max_size.
+[28-Dec-2026 13:44:08 UTC] Notice Archeomed: requête de 73586337 octets vidée par post_max_size.
+[28-Dec-2026 13:44:09 UTC] Notice Archeomed: honeypot triggered.
+[28-Dec-2026 13:44:10 UTC] Notice Archeomed: honeypot triggered.
+[28-Dec-2026 13:44:11 UTC] Notice Archeomed: upload error: upload_too_many
+[28-Dec-2026 13:44:12 UTC] Notice Archeomed: upload error: upload_too_many
+[28-Dec-2026 13:54:16 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:54:25 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
