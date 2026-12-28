@@ -65,8 +65,12 @@ if ( isset( $bilans['plafonds'] ) ) {
 	$passes = isset( $bilans['plafonds']['issues']['acceptee'] ) ? $bilans['plafonds']['issues']['acceptee'] : 0;
 	$compte = isset( $bilans['compteur'] ) ? $bilans['compteur'] : '?';
 	$chiffres['plafond_global'] = array( 'acceptes' => $passes, 'compteur' => $compte );
-	if ( $passes > 100 ) {
-		$noter( 'Plafond de cent dépôts par heure non tenu en envois simultanés', $passes . ' dépôts acceptés en ' . $bilans['plafonds']['duree'] . ' s, plafonds en place ; le compteur « na_envois_global » ne marquait ensuite que ' . $compte . '. Reproduire : cent dix envois à la même seconde, adresses IP et électroniques distinctes (première salve de deposer.php).' );
+	// Le plugin lit le compteur avant le dépôt et l'augmente après : autant
+	// de dépôts que de processus PHP (cinq) peuvent passer ensemble au seuil.
+	// Au-delà, ou un compteur qui ne dit pas le nombre de dépôts acceptés,
+	// c'est un défaut.
+	if ( $passes > 105 || (string) $passes !== (string) $compte ) {
+		$noter( 'Plafond de cent dépôts par heure non tenu en envois simultanés', $passes . ' dépôts acceptés en ' . $bilans['plafonds']['duree'] . ' s, plafonds en place (cinq de plus au plus sont admis) ; le compteur de la revue marquait ensuite ' . $compte . '. Reproduire : cent dix envois à la même seconde, adresses IP et électroniques distinctes (première salve de deposer.php).' );
 	}
 }
 $chiffres['acceptees'] = count( $attendus );

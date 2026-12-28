@@ -260,4 +260,11 @@ jobs:
           cp -r "$D/rendu/." .
           git add -A
           git commit -qm "Rapport de la campagne fictive, run $GITHUB_RUN_ID"
-          git push -q origin HEAD:refs/heads/essai/campagne-rapport
+          # La poussée a manqué une fois sans rien dire : elle se retente, et
+          # son erreur sort en annotation, lisible sans être connecté.
+          for essai in 1 2 3; do
+            if git push -q origin HEAD:refs/heads/essai/campagne-rapport 2>/tmp/push.log; then exit 0; fi
+            sleep 20
+          done
+          tail -n 5 /tmp/push.log | sed 's/^/::error::push du rapport : /'
+          exit 1
