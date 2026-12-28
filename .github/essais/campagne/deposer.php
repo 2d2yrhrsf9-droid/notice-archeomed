@@ -254,6 +254,8 @@ foreach ( $r as $k => $un ) {
 		$a_refaire[] = $premiers[ $k ]['notice'];
 	}
 }
+$bilans['compteur'] = trim( (string) shell_exec( 'wp --path=/tmp/wp db query "SELECT GROUP_CONCAT(option_value) FROM wp_options WHERE option_name LIKE \'\\_transient\\_na\\_envois\\_global%\'" --skip-column-names 2>&1' ) );
+echo 'Compteur des dépôts de toute la revue après la première salve : ', $bilans['compteur'], "\n";
 touch( '/tmp/na-plafonds-leves' );
 sleep( 2 );
 

@@ -61,6 +61,14 @@ $pc = function ( $p ) use ( $durees ) {
 	return $durees ? $durees[ min( count( $durees ) - 1, (int) ( $p * count( $durees ) ) ) ] : 0;
 };
 $chiffres['envois']   = count( $envois );
+if ( isset( $bilans['plafonds'] ) ) {
+	$passes = isset( $bilans['plafonds']['issues']['acceptee'] ) ? $bilans['plafonds']['issues']['acceptee'] : 0;
+	$compte = isset( $bilans['compteur'] ) ? $bilans['compteur'] : '?';
+	$chiffres['plafond_global'] = array( 'acceptes' => $passes, 'compteur' => $compte );
+	if ( $passes > 100 ) {
+		$noter( 'Plafond de cent dépôts par heure non tenu en envois simultanés', $passes . ' dépôts acceptés en ' . $bilans['plafonds']['duree'] . ' s, plafonds en place ; le compteur « na_envois_global » ne marquait ensuite que ' . $compte . '. Reproduire : cent dix envois à la même seconde, adresses IP et électroniques distinctes (première salve de deposer.php).' );
+	}
+}
 $chiffres['acceptees'] = count( $attendus );
 $md .= "## Les dépôts\n\n" . count( $envois ) . ' envois ; **' . count( $attendus ) . " notices acceptées** sur 1000 composées.\n";
 $md .= 'Temps de réponse d’un envoi : médiane ' . $pc( 0.5 ) . ' s, 95 % sous ' . $pc( 0.95 ) . ' s, maximum ' . $pc( 0.9999 ) . " s (les salves font attendre leur tour devant cinq processus).\n\n";
@@ -257,7 +265,8 @@ foreach ( $plan['notices'] as $x ) {
 	$zip->open( $docx );
 	$xml = (string) $zip->getFromName( 'word/document.xml' );
 	$zip->close();
-	if ( ! @simplexml_load_string( $xml ) ) {
+	// Un élément sans enfant hors espace de noms vaut « faux » : comparer.
+	if ( false === @simplexml_load_string( $xml ) ) {
 		$noter( 'Word au XML mal formé', 'notice ' . $n . ', réf. ' . $refs[ $id ] );
 	}
 	preg_match_all( '/<wp:docPr [^>]*descr="([^"]*)"/', $xml, $m );

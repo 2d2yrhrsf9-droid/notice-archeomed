@@ -63,7 +63,7 @@ foreach ( $plan['rubriques'] as $i => $rubrique ) {
 				$manque[] = $d['resp_email'];
 			}
 		}
-		$mal = @simplexml_load_string( $xml ) ? '' : ' XML MAL FORMÉ';
+		$mal = false === @simplexml_load_string( $xml ) ? ' XML MAL FORMÉ' : '';
 	}
 	$lignes[] = array( $rubrique, count( $ids ), $trouvees . ( $manque ? ' (manquent : ' . implode( ', ', array_slice( $manque, 0, 3 ) ) . ')' : '' ), $images, round( $octets / 1024 ) . ' Ko' . ( isset( $mal ) ? $mal : '' ), $dit, $cli );
 }

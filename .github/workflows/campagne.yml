@@ -51,6 +51,11 @@ jobs:
           fi
           wp --version
 
+      - name: De quoi lire les PDF et en tirer des pages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ghostscript poppler-utils libreoffice-writer-nogui fonts-dejavu >/dev/null
+
       - name: Monter un WordPress d'essai, courriels interceptés
         run: |
           set -Eeu
@@ -76,6 +81,7 @@ jobs:
             --admin_user=essai --admin_password=essai-jetable \
             --admin_email=essai@example.invalid --skip-email
           cp -r "$GITHUB_WORKSPACE/notice-archeomed" wp-content/plugins/
+          wp language core install fr_FR --activate
           mkdir -p wp-content/mu-plugins
           cp "$GITHUB_WORKSPACE/.github/essais/campagne/mu-campagne.php" wp-content/mu-plugins/
           wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
@@ -105,6 +111,7 @@ jobs:
           sleep 3
           wp eval 'echo "sDrive : " . ( "" === Notice_Archeomed_Sdrive::joignable() ? "joignable" : Notice_Archeomed_Sdrive::joignable() ) . "\n";'
           wp eval 'echo "Imagick : ", Notice_Archeomed_Paquet::imagick_disponible() ? "oui" : "non", "\n";'
+          php -r '$i = new Imagick(); $i->newImage( 100, 100, "white" ); $i->setImageFormat( "pdf" ); $i->writeImage( "/tmp/essai.pdf" ); $j = new Imagick( "/tmp/essai.pdf[0]" ); echo "PDF lisible par Imagick\n";'
           curl -fsS "http://127.0.0.1:8080/?page_id=$NA_PAGE_ID" -o /tmp/page.html
           grep -q 'id="na-form"' /tmp/page.html
 
@@ -192,6 +199,7 @@ jobs:
             echo "| temporaire du plugin | $(du -sh /tmp/notice-archeomed-tmp 2>/dev/null | cut -f1) |"
             echo "| faux sDrive | $(du -sh /tmp/sdrive | cut -f1) |"
             echo "| le site entier | $(du -sh /tmp/wp | cut -f1) |"
+            find wp-content/uploads -type f -printf '%s %f\n' | awk '{n=$2; t="autres"; if (n ~ /apercu/) t="aperçus"; else if (n ~ /conv/) t="conversions"; else if (n ~ /\.docx$/) t="documents Word"; else if (n ~ /-a-part/) t="témoins à part"; else if (tolower(n) ~ /\.(jpe?g|tiff?|pdf)$/) t="originaux et figures"; s[t]+=$1; c[t]++} END {for (t in s) printf "| dont uploads : %s (%d fichiers) | %.0f Mo |\n", t, c[t], s[t]/1048576}'
             echo "| base de données | $(wp db size --size_format=mb 2>/dev/null) Mo |"
             echo
             echo "Le quota réel est de 2 Go. La mesure ci-dessus est prise après le rangement sur sDrive et l'export."
@@ -206,10 +214,15 @@ jobs:
         timeout-minutes: 20
         run: |
           php -d memory_limit=-1 .github/essais/campagne/rapport.php "$D"
-          sudo apt-get update -qq && sudo apt-get install -y -qq libreoffice-writer-nogui fonts-dejavu >/dev/null || true
           for v in 3.1 3.2; do
             d="$D/rendu/fascicules-$v"
             [ -d "$d" ] && soffice --headless --convert-to pdf --outdir "$d" "$d"/*.docx >/dev/null || true
+          done
+          mkdir -p "$D/rendu/pages"
+          for v in 3.1 3.2; do
+            for n in 01 05; do
+              pdftoppm -r 55 -png -f 1 -l 6 "$D/rendu/fascicules-$v/$n-fascicule.pdf" "$D/rendu/pages/$v-$n" || true
+            done
           done
           find "$D/rendu" -type f -size +45M -delete
           du -sh "$D/rendu"
