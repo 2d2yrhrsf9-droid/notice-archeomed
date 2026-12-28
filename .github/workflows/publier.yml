@@ -1696,10 +1696,190 @@ jobs:
           python3 .github/essais/profil-icc lineaire /tmp/lineaire.icc
           php .github/essais/couleurs.php /tmp/lineaire.icc
 
+  # Un serveur qui déclare le PDF sans savoir le lire.
+  #
+  # Une campagne d'essai de mille dépôts l'a trouvé sur un WordPress dont
+  # l'Imagick n'avait pas Ghostscript : ImageMagick nommait le PDF parmi ses
+  # formats, toute lecture échouait, et le plugin, qui le croyait sur
+  # parole, ne faisait pas convertir les PDF par le navigateur. Aucune des
+  # figures en PDF n'est arrivée dans le Word. Ici, un ImageMagick véritable,
+  # en trois temps : le PDF déclaré mais interdit, Ghostscript ôté ; puis
+  # Ghostscript rendu et la politique ouverte, où le serveur lit le PDF
+  # lui-même ; puis le même serveur sous NA_PDF_ILLISIBLE, qui fait comme si
+  # la lecture échouait. Chaque fois, le formulaire servi doit dire au
+  # navigateur de convertir le PDF, ou non, et laisser le TIFF au serveur.
+  pdf:
+    needs: analyser
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      base:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: essai
+          MARIADB_DATABASE: essai
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - name: Prendre le code
+        uses: actions/checkout@v4
+
+      - name: Installer PHP 8.3 avec Imagick, et WP-CLI
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, zip, gd, imagick
+          tools: wp-cli
+          coverage: none
+
+      - name: WP-CLI présent
+        run: |
+          set -eu
+          if ! command -v wp >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+            php /tmp/wp-cli.phar --info >/dev/null
+            sudo install -m 0755 /tmp/wp-cli.phar /usr/local/bin/wp
+          fi
+          wp --version
+
+      - name: Monter un WordPress d'essai, et servir le formulaire
+        run: |
+          set -Eeu
+          trap 'echo "::error::montage : « $BASH_COMMAND » a échoué (ligne $LINENO)"' ERR
+          mkdir -p /tmp/wp && cd /tmp/wp
+          wp core download --quiet
+          wp config create --dbname=essai --dbuser=root --dbpass=essai \
+            --dbhost=127.0.0.1:3306 --skip-check
+          wp config set WP_DEBUG true --raw
+          wp config set WP_DEBUG_LOG true --raw
+          wp config set WP_DEBUG_DISPLAY false --raw
+          wp core install --url=http://127.0.0.1:8080 --title=Essai \
+            --admin_user=essai --admin_password=essai-jetable \
+            --admin_email=essai@example.org --skip-email
+          cp -r "$GITHUB_WORKSPACE/notice-archeomed" wp-content/plugins/
+          wp plugin activate notice-archeomed
+          ID=$(wp post create --post_type=page --post_status=publish \
+            --post_title=Formulaire --post_content='[notice_archeomed_pactols]' --porcelain)
+          echo "NA_PAGE_ID=$ID" >> "$GITHUB_ENV"
+          php -S 127.0.0.1:8080 > /tmp/serveur.log 2>&1 &
+          sleep 2
+          php -r '$v = Imagick::getVersion(); echo $v["versionString"], "\n", "PDF déclaré : ", implode(",", Imagick::queryFormats("PDF")), "\n";'
+
+      # Ce que le formulaire servi dit au navigateur : « python3 … oui »
+      # exige que le PDF s'y convertisse, « non » qu'il parte au serveur. Le
+      # TIFF part au serveur dans les deux cas : Imagick le lit.
+      - name: Préparer l'épreuve du formulaire
+        run: |
+          cat > /tmp/formulaire-pdf.py <<'PY'
+          import json, re, subprocess, sys, urllib.request
+          attendu = sys.argv[1] == 'oui'
+          page = urllib.request.urlopen('http://127.0.0.1:8080/?page_id=' + sys.argv[2]).read().decode('utf-8')
+          scripts = [m for m in re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>", page, re.S) if 'na-form' in m]
+          t = '\n;\n'.join(scripts)
+          def fonction(nom):
+              i = t.find('function ' + nom + '(')
+              if i < 0:
+                  print("::error::La fonction " + nom + " manque au formulaire."); sys.exit(1)
+              j, n = t.index('{', i), 0
+              for k in range(j, len(t)):
+                  n += {'{': 1, '}': -1}.get(t[k], 0)
+                  if n == 0:
+                      return t[i:k + 1]
+          i = t.find('var CONV = ')
+          if i < 0:
+              print("::error::Les réglages de conversion manquent au formulaire."); sys.exit(1)
+          conv = t[i:t.index('\n', i)]
+          cas = [['Plan.PDF', attendu], ['scan.tif', False], ['scan.TIFF', False], ['photo.jpg', False]]
+          js = conv + '\n' + fonction('extOf') + '\n' + fonction('aConvertir') + '\n' \
+              + 'var cas = ' + json.dumps(cas) + ';\n' \
+              + 'var faux = cas.filter(function (c) { return aConvertir({ name: c[0] }) !== c[1]; });\n' \
+              + 'faux.forEach(function (c) { console.log("::error::" + c[0] + " : le formulaire " + (c[1] ? "ne le convertit pas" : "le convertit") + " (CONV.imagick " + CONV.imagick + ", CONV.pdf " + CONV.pdf + ")"); });\n' \
+              + 'if (CONV.pdf === ' + json.dumps(attendu) + ' || !CONV.imagick || !!CONV.pdfjs !== ' + json.dumps(attendu) + ') { console.log("::error::Réglages de conversion inattendus : " + JSON.stringify({ imagick: CONV.imagick, pdf: CONV.pdf, pdfjs: CONV.pdfjs })); faux.push(0); }\n' \
+              + 'if (!faux.length) { console.log("  ✓ le formulaire " + (' + json.dumps(attendu) + ' ? "convertit" : "laisse au serveur") + " le PDF, et laisse le TIFF au serveur"); }\n' \
+              + 'process.exit(faux.length ? 1 : 0);\n'
+          sys.exit(subprocess.run(['node', '-e', js]).returncode)
+          PY
+
+      # Le premier temps : la politique d'ImageMagick interdit le PDF, et
+      # Ghostscript est ôté du chemin s'il y était. Le format reste déclaré :
+      # c'est le serveur de la campagne d'essai.
+      - name: Le PDF déclaré ne se lit pas, et ne se perd pas
+        working-directory: /tmp/wp
+        run: |
+          set -eu
+          for g in $(which -a gs 2>/dev/null || true); do sudo mv "$g" "$g.ote"; done
+          for p in $(find /etc /usr/local/etc -path '*ImageMagick*' -name policy.xml 2>/dev/null); do
+            sudo sed -i 's#</policymap>#  <policy domain="coder" rights="none" pattern="PDF" />\n</policymap>#' "$p"
+          done
+          if ! NA_ESSAI_PDF=reel wp eval-file "$GITHUB_WORKSPACE/.github/essais/pdf-illisible.php" > /tmp/pdf.log 2>&1; then
+            cat /tmp/pdf.log
+            tail -n 15 /tmp/pdf.log | python3 -c 'import sys; [print("::error::" + l.rstrip("\n")[:400]) for l in sys.stdin]'
+            exit 1
+          fi
+          cat /tmp/pdf.log
+          python3 /tmp/formulaire-pdf.py oui "$NA_PAGE_ID"
+
+      # Le deuxième : Ghostscript installé, la politique ouverte au PDF. Le
+      # verdict gardé tient jusqu'à ce que la page Hébergement refasse
+      # l'essai ; après, le serveur lit le PDF, et le formulaire ne le fait
+      # plus convertir.
+      - name: Ghostscript rendu, le serveur lit le PDF lui-même
+        working-directory: /tmp/wp
+        run: |
+          set -eu
+          for g in $(ls /usr/bin/gs.ote /usr/local/bin/gs.ote 2>/dev/null || true); do sudo mv "$g" "${g%.ote}"; done
+          if ! command -v gs >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ghostscript > /dev/null
+          fi
+          gs --version
+          for p in $(find /etc /usr/local/etc -path '*ImageMagick*' -name policy.xml 2>/dev/null); do
+            sudo sed -i -E '/domain="coder"[^>]*rights="none"[^>]*pattern="[^"]*(PS|PDF)[^"]*"/d; /domain="delegate"[^>]*rights="none"/d' "$p"
+          done
+          php -r '$i = new Imagick(); file_put_contents("/tmp/essai.pdf", "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj 2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj 3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n"); $i->readImage("/tmp/essai.pdf[0]"); echo "ImageMagick lit un PDF : ", $i->getImageWidth(), " px\n";' \
+            || { echo "::error::Le montage n'a pas rendu le PDF lisible à ImageMagick : l'épreuve suivante n'aurait pas de sens."; exit 1; }
+          if ! NA_ESSAI_PDF=lisible wp eval-file "$GITHUB_WORKSPACE/.github/essais/pdf-illisible.php" > /tmp/pdf.log 2>&1; then
+            cat /tmp/pdf.log
+            tail -n 15 /tmp/pdf.log | python3 -c 'import sys; [print("::error::" + l.rstrip("\n")[:400]) for l in sys.stdin]'
+            exit 1
+          fi
+          cat /tmp/pdf.log
+          python3 /tmp/formulaire-pdf.py non "$NA_PAGE_ID"
+
+      - name: NA_PDF_ILLISIBLE fait comme si le PDF ne se lisait pas
+        working-directory: /tmp/wp
+        run: |
+          set -eu
+          wp config set NA_PDF_ILLISIBLE true --raw
+          if ! NA_ESSAI_PDF=simule wp eval-file "$GITHUB_WORKSPACE/.github/essais/pdf-illisible.php" > /tmp/pdf.log 2>&1; then
+            cat /tmp/pdf.log
+            tail -n 15 /tmp/pdf.log | python3 -c 'import sys; [print("::error::" + l.rstrip("\n")[:400]) for l in sys.stdin]'
+            exit 1
+          fi
+          cat /tmp/pdf.log
+          python3 /tmp/formulaire-pdf.py oui "$NA_PAGE_ID"
+          wp config delete NA_PDF_ILLISIBLE
+
+      - name: Aucune erreur fatale
+        if: always()
+        run: |
+          for f in /tmp/serveur.log /tmp/wp/wp-content/debug.log; do
+            [ -f "$f" ] || continue
+            if grep -qE "PHP (Fatal|Parse) error|Allowed memory size" "$f"; then
+              echo "::error::Erreur fatale dans $f"
+              grep -E "PHP (Fatal|Parse) error|Allowed memory size" "$f" | head -5 | python3 -c 'import sys; [print("::error::" + l.rstrip("\n")[:400]) for l in sys.stdin]'
+              exit 1
+            fi
+          done
+
   publier:
     # Seule une étiquette publie, et seulement si le site d'essai a tenu.
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [analyser, essayer, charger, couleurs]
+    needs: [analyser, essayer, charger, couleurs, pdf]
     runs-on: ubuntu-latest
     permissions:
       # Le jeton fourni par GitHub suffit à créer une release : aucune clé à
