@@ -1765,7 +1765,10 @@ jobs:
           ID=$(wp post create --post_type=page --post_status=publish \
             --post_title=Formulaire --post_content='[notice_archeomed_pactols]' --porcelain)
           echo "NA_PAGE_ID=$ID" >> "$GITHUB_ENV"
-          php -S 127.0.0.1:8080 > /tmp/serveur.log 2>&1 &
+          # Sans le cache d'opcodes : le dernier temps change wp-config.php
+          # sous un serveur qui tourne déjà, et un premier passage avait servi
+          # le formulaire d'après l'ancien fichier, resté en cache.
+          php -d opcache.enable_cli=0 -S 127.0.0.1:8080 > /tmp/serveur.log 2>&1 &
           sleep 2
           php -r '$v = Imagick::getVersion(); echo $v["versionString"], "\n", "PDF déclaré : ", implode(",", Imagick::queryFormats("PDF")), "\n";'
 
