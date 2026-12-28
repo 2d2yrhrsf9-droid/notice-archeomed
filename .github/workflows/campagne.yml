@@ -1,0 +1,236 @@
+# Une campagne fictive de mille dépôts sur un WordPress jetable, sa file, son
+# fascicule et le rapport de ce qui s'est passé, poussé sur la branche
+# « essai/campagne-rapport ». Rien ne sort de la machine : aucun courriel,
+# aucun site extérieur.
+name: Campagne fictive
+
+on:
+  push:
+    branches:
+      - essai/campagne-fictive
+
+jobs:
+  campagne:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    services:
+      base:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: essai
+          MARIADB_DATABASE: essai
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      D: /tmp/campagne
+    steps:
+      - name: Prendre le code
+        uses: actions/checkout@v4
+
+      - name: Installer PHP 8.3 et WP-CLI
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli, zip, gd, curl, imagick
+          tools: wp-cli
+          coverage: none
+          ini-values: memory_limit=256M, sendmail_path=/tmp/sendmail-piege
+
+      - name: WP-CLI présent
+        run: |
+          set -eu
+          if ! command -v wp >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/wp-cli.phar https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
+            php /tmp/wp-cli.phar --info >/dev/null
+            sudo install -m 0755 /tmp/wp-cli.phar /usr/local/bin/wp
+          fi
+          wp --version
+
+      - name: Monter un WordPress d'essai, courriels interceptés
+        run: |
+          set -Eeu
+          trap 'echo "::error::montage : « $BASH_COMMAND » a échoué (ligne $LINENO)"' ERR
+          printf '#!/bin/sh\ncat >> /tmp/courriels-sortis.log\necho ---- >> /tmp/courriels-sortis.log\n' > /tmp/sendmail-piege
+          chmod +x /tmp/sendmail-piege
+          # Le serveur lit les PDF (Imagick) : la politique d'Ubuntu l'interdit.
+          for f in /etc/ImageMagick-*/policy.xml; do sudo sed -i '/pattern="PDF"/d' "$f"; done
+          mkdir -p /tmp/wp "$D/rendu" && cd /tmp/wp
+          wp core download --quiet
+          wp config create --dbname=essai --dbuser=root --dbpass=essai --dbhost=127.0.0.1:3306 --skip-check
+          wp config set WP_DEBUG true --raw
+          wp config set WP_DEBUG_LOG true --raw
+          wp config set WP_DEBUG_DISPLAY false --raw
+          wp config set WP_ENVIRONMENT_TYPE development
+          wp config set NA_PROTECTION aucune
+          wp config set NA_PROXYS 127.0.0.1
+          wp config set NA_SDRIVE_WEBDAV http://127.0.0.1:8081/remote.php/dav/files/essai/
+          wp config set NA_SDRIVE_IDENTIFIANT essai
+          wp config set NA_SDRIVE_MOT_DE_PASSE essai
+          wp config set NA_SDRIVE_DOSSIER 'Revue AM'
+          wp core install --url=http://127.0.0.1:8080 --title=Essai \
+            --admin_user=essai --admin_password=essai-jetable \
+            --admin_email=essai@example.invalid --skip-email
+          cp -r "$GITHUB_WORKSPACE/notice-archeomed" wp-content/plugins/
+          mkdir -p wp-content/mu-plugins
+          cp "$GITHUB_WORKSPACE/.github/essais/campagne/mu-campagne.php" wp-content/mu-plugins/
+          wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          wp plugin activate notice-archeomed
+          wp option update notice_archeomed_options \
+            '{"destinataires":[{"email":"redaction@example.invalid","notices":1,"recap":0}],"pactols_serveur":"non","mode_envoi":"differe","numero":"AM99"}' --format=json
+          ID=$(wp post create --post_type=page --post_status=publish \
+            --post_title=Formulaire --post_content='[notice_archeomed_pactols]' --porcelain)
+          echo "NA_PAGE_ID=$ID" >> "$GITHUB_ENV"
+          echo "NA_TYPES=$(wp eval 'echo implode( ",", array_keys( Notice_Archeomed_Controles::TYPES_DE_FIGURE ) );')" >> "$GITHUB_ENV"
+          echo "NA_VERSION_PLUGIN=$(wp plugin get notice-archeomed --field=version)" >> "$GITHUB_ENV"
+
+      - name: Fermer les sorties (courriel, sites du CNRS et de tiers)
+        run: |
+          set -eu
+          for h in archeomed.cnrs.fr cnrs.fr sdrive.cnrs.fr pactols.frantiq.fr ark.frantiq.fr challenges.cloudflare.com data.geopf.fr api-adresse.data.gouv.fr geo.api.gouv.fr; do
+            echo "127.0.0.1 $h" | sudo tee -a /etc/hosts >/dev/null
+          done
+          sudo iptables -I OUTPUT -p tcp -m multiport --dports 25,465,587,2525 -j REJECT
+
+      - name: Servir WordPress par cinq processus PHP, et le faux sDrive
+        run: |
+          mkdir -p '/tmp/sdrive/Revue AM'
+          PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:8081 "$GITHUB_WORKSPACE/.github/essais/faux-sdrive.php" > /tmp/faux-sdrive.log 2>&1 &
+          cd /tmp/wp
+          PHP_CLI_SERVER_WORKERS=5 php -d max_execution_time=120 -d upload_max_filesize=64M -d post_max_size=64M -d memory_limit=256M -S 127.0.0.1:8080 > /tmp/serveur.log 2>&1 &
+          sleep 3
+          wp eval 'echo "sDrive : " . ( "" === Notice_Archeomed_Sdrive::joignable() ? "joignable" : Notice_Archeomed_Sdrive::joignable() ) . "\n";'
+          wp eval 'echo "Imagick : ", Notice_Archeomed_Paquet::imagick_disponible() ? "oui" : "non", "\n";'
+          curl -fsS "http://127.0.0.1:8080/?page_id=$NA_PAGE_ID" -o /tmp/page.html
+          grep -q 'id="na-form"' /tmp/page.html
+
+      - name: Composer les notices et leurs figures
+        run: |
+          php -d memory_limit=-1 .github/essais/campagne/generer.php http://127.0.0.1:8080 "$D" "$NA_PAGE_ID" | tee /tmp/generer.log
+          echo "::notice::$(tail -1 /tmp/generer.log)"
+
+      - name: Les dépôts
+        timeout-minutes: 120
+        run: |
+          set -o pipefail
+          php -d memory_limit=-1 .github/essais/campagne/deposer.php http://127.0.0.1:8080 "$D" "$NA_PAGE_ID" | tee /tmp/deposer.log
+          while read -r l; do echo "::notice::$l"; done < /tmp/deposer.log
+
+      - name: La file et le rangement
+        if: always()
+        timeout-minutes: 120
+        working-directory: /tmp/wp
+        run: |
+          bash "$GITHUB_WORKSPACE/.github/essais/campagne/file.sh" "$D"
+          echo "::notice::$(grep -v '^#' "$D/file.md" | tr '\n' ' ' | head -c 900)"
+
+      - name: Les vérifications
+        if: always()
+        timeout-minutes: 30
+        working-directory: /tmp/wp
+        run: |
+          set -o pipefail
+          NA_DOSSIER="$D" wp eval-file "$GITHUB_WORKSPACE/.github/essais/campagne/verifier.php" | tee /tmp/verifier.log
+          head -c 3500 /tmp/verifier.log | while read -r l; do echo "::notice::${l:0:600}"; done
+
+      - name: Le fascicule, en Métopes 3.1 puis 3.2
+        if: always()
+        timeout-minutes: 60
+        working-directory: /tmp/wp
+        run: |
+          set -u
+          for v in 3.1 3.2; do
+            wp eval '$o = get_option( "notice_archeomed_options" ); $o["metopes_version"] = "'$v'"; update_option( "notice_archeomed_options", $o );'
+            wp eval 'echo "Métopes suivi : ", Notice_Archeomed_Styles::version(), "\n";'
+            php -d max_execution_time=0 -d memory_limit=-1 "$GITHUB_WORKSPACE/.github/essais/campagne/fascicule.php" http://127.0.0.1:8080 "$D" $v || true
+            NA_DOSSIER="$D" NA_VERSION=$v wp eval-file "$GITHUB_WORKSPACE/.github/essais/campagne/fascicule-cli.php" || echo "::error::contrôle du fascicule $v non abouti"
+          done
+          wp eval '$o = get_option( "notice_archeomed_options" ); $o["metopes_version"] = "3.1"; update_option( "notice_archeomed_options", $o );'
+
+      - name: L'export du numéro sur le faux sDrive
+        if: always()
+        timeout-minutes: 50
+        working-directory: /tmp/wp
+        run: bash "$GITHUB_WORKSPACE/.github/essais/campagne/export.sh" "$D"
+
+      - name: Courriels, journaux et disque
+        if: always()
+        run: |
+          cd /tmp/wp
+          L=wp-content/debug.log
+          {
+            echo "## Aucun courriel sorti"
+            echo
+            echo "- courriels interceptés par « pre_wp_mail » : $(wc -l < /tmp/courriels.jsonl) ;"
+            echo "- passés par « sendmail » malgré tout : $( [ -s /tmp/courriels-sortis.log ] && grep -c '^----' /tmp/courriels-sortis.log || echo 0 ) ;"
+            echo "- paquets vers un port SMTP (tous rejetés) : $(sudo iptables -L OUTPUT -v -n -x | awk '/multiport/ {print $1}') ;"
+            echo "- serveur SMTP à l'écoute sur la machine : $(ss -ltn | grep -cE ':(25|465|587) ' || true)."
+            echo
+            echo "## Le journal de WordPress"
+            echo
+            echo "- erreurs fatales PHP : $(grep -c 'PHP Fatal' $L) ; avertissements : $(grep -c 'PHP Warning' $L) ; notices : $(grep -c 'PHP Notice' $L) ; obsolescences : $(grep -c 'PHP Deprecated' $L) ; erreurs de la base : $(grep -c 'WordPress database error' $L)."
+            echo
+            echo "Messages les plus fréquents (nombres remplacés) :"
+            echo
+            sed -E 's/^\[[^]]*\] //; s/[0-9]+/N/g' $L | cut -c1-220 | sort | uniq -c | sort -rn | head -30 | sed 's/^/    /'
+            echo
+            echo "## Le serveur web"
+            echo
+            echo "Réponses par code : $(grep -oE '\[[0-9]{3}\]:' /tmp/serveur.log | sort | uniq -c | tr '\n' ' ')"
+            echo
+            grep -E 'PHP (Fatal|Warning)|Maximum execution|Allowed memory|\[500\]' /tmp/serveur.log | sed -E 's/^.*\]: //' | cut -c1-220 | sort | uniq -c | sort -rn | head -10 | sed 's/^/    /'
+            echo
+            echo "## La place occupée"
+            echo
+            echo "| dossier | taille |"
+            echo "| --- | --- |"
+            echo "| wp-content/uploads | $(du -sh wp-content/uploads | cut -f1) |"
+            echo "| temporaire du plugin | $(du -sh /tmp/notice-archeomed-tmp 2>/dev/null | cut -f1) |"
+            echo "| faux sDrive | $(du -sh /tmp/sdrive | cut -f1) |"
+            echo "| le site entier | $(du -sh /tmp/wp | cut -f1) |"
+            echo "| base de données | $(wp db size --size_format=mb 2>/dev/null) Mo |"
+            echo
+            echo "Le quota réel est de 2 Go. La mesure ci-dessus est prise après le rangement sur sDrive et l'export."
+            echo
+          } > "$D/systeme.md"
+          cp /tmp/courriels.jsonl "$D/rendu/courriels-interceptes.jsonl"
+          cp $L "$D/rendu/debug.log" && { [ $(stat -c %s "$D/rendu/debug.log") -lt 20000000 ] || gzip "$D/rendu/debug.log"; }
+          cat "$D/systeme.md"
+
+      - name: Le rapport, et un rendu PDF des fascicules
+        if: always()
+        timeout-minutes: 20
+        run: |
+          php -d memory_limit=-1 .github/essais/campagne/rapport.php "$D"
+          sudo apt-get update -qq && sudo apt-get install -y -qq libreoffice-writer-nogui fonts-dejavu >/dev/null || true
+          for v in 3.1 3.2; do
+            d="$D/rendu/fascicules-$v"
+            [ -d "$d" ] && soffice --headless --convert-to pdf --outdir "$d" "$d"/*.docx >/dev/null || true
+          done
+          find "$D/rendu" -type f -size +45M -delete
+          du -sh "$D/rendu"
+
+      - name: Pousser le rapport
+        if: always()
+        run: |
+          set -eu
+          git config user.name "campagne d'essai"
+          git config user.email "essai@example.invalid"
+          if git ls-remote --exit-code --heads origin essai/campagne-rapport >/dev/null; then
+            git fetch --depth=1 origin essai/campagne-rapport
+            git worktree add --detach /tmp/rapport FETCH_HEAD
+            cd /tmp/rapport
+          else
+            git worktree add --detach /tmp/rapport
+            cd /tmp/rapport
+            git checkout --orphan essai/campagne-rapport
+          fi
+          git rm -rfq --ignore-unmatch . >/dev/null
+          cp -r "$D/rendu/." .
+          git add -A
+          git commit -qm "Rapport de la campagne fictive, run $GITHUB_RUN_ID"
+          git push -q origin HEAD:refs/heads/essai/campagne-rapport
