@@ -82,6 +82,12 @@ class Notice_Archeomed_Paquet {
 	// bien qu'une rubrique sans illustration les taisait — le lisez-moi y
 	// annonçait qu'il n'y avait rien d'anormal, et sautait tout le reste.
 	private $notes = array();
+	// La figure qu'on pose, sous son nom dans le dossier, et ce qui a fait
+	// échouer sa dernière lecture, dit en clair. Ni l'un ni l'autre ne passe
+	// d'un pas de l'export au suivant : ils ne valent que le temps d'une
+	// figure.
+	private $nom_courant    = '';
+	private $derniere_cause = '';
 	private $atelier    = '';
 	// L'atelier garde-t-il les fichiers tels que reçus ? L'archive, selon le
 	// réglage ; l'export sur sDrive, jamais.
@@ -332,8 +338,8 @@ class Notice_Archeomed_Paquet {
 
 	/**
 	 * Pose une figure dans l'atelier : ses deux définitions, et la mesure de
-	 * la basse, ou null si elle n'a pas pu être faite — le journal dit
-	 * pourquoi.
+	 * la basse, ou { manque, original } si elle n'a pas pu être faite — le
+	 * journal dit pourquoi.
 	 */
 	public function poser_une_figure( $source, $nom_sans_ext, $conversions = array() ) {
 		return $this->poser_une_illustration( $source, $nom_sans_ext, (array) $conversions );
@@ -777,7 +783,8 @@ class Notice_Archeomed_Paquet {
 	}
 
 	/**
-	 * Le serveur sait-il lire un TIFF et un PDF ? Oui s'il a Imagick.
+	 * Le serveur sait-il lire un TIFF ? Oui s'il a Imagick. Le PDF demande
+	 * davantage : voir « pdf_lisible ».
 	 *
 	 * « NA_SANS_IMAGICK », posée à vrai dans wp-config.php d'un site d'essai,
 	 * fait comme s'il manquait : c'est ainsi qu'on éprouve ce que le plugin
@@ -787,6 +794,219 @@ class Notice_Archeomed_Paquet {
 	public static function imagick_disponible() {
 		return extension_loaded( 'imagick' ) && class_exists( 'Imagick' )
 			&& ! ( defined( 'NA_SANS_IMAGICK' ) && NA_SANS_IMAGICK );
+	}
+
+	/** Le réglage où l'essai de lecture d'un PDF garde son verdict. */
+	const ESSAI_PDF = 'na_essai_pdf';
+
+	/**
+	 * Le verdict d'un essai ne vaut pas plus d'un jour : installer
+	 * Ghostscript, ou desserrer la politique d'ImageMagick, ne change pas
+	 * le numéro de version qu'on surveille.
+	 */
+	const ESSAI_PDF_DUREE = 86400;
+
+	/**
+	 * Le serveur sait-il lire un PDF — vraiment, et non sur parole ?
+	 *
+	 * On croyait Imagick sur parole : présente, elle lisait le TIFF et le
+	 * PDF. Or ImageMagick ne dessine pas un PDF lui-même ; il appelle
+	 * Ghostscript, que beaucoup de serveurs n'ont pas, ou que sa politique
+	 * de sécurité interdit d'office. Le format est alors déclaré
+	 * (« queryFormats » le nomme) et toute lecture échoue. Le plugin, qui
+	 * se croyait capable, ne faisait pas convertir les PDF par le navigateur
+	 * de l'auteur : sur une campagne d'essai de mille dépôts, pas une des
+	 * cent vingt-cinq figures en PDF n'est arrivée dans le Word.
+	 *
+	 * Seul un essai le dit : un PDF minuscule, fabriqué ici, qu'on demande
+	 * à ImageMagick de dessiner. Voir « essai_du_pdf ».
+	 */
+	public static function pdf_lisible() {
+		$essai = self::essai_du_pdf();
+		return ! empty( $essai['lisible'] );
+	}
+
+	/**
+	 * L'essai de lecture d'un PDF : { lisible, cause, detail, le }.
+	 *
+	 * Il se fait une fois, puis son verdict se garde dans un réglage,
+	 * chargé avec les autres : le formulaire, qui le demande à chaque
+	 * affichage, ne paie rien. Il se refait quand la version du plugin ou
+	 * celle d'ImageMagick change, quand il a plus d'un jour, et chaque fois
+	 * que « $refaire » le demande — la page Hébergement le fait, pour dire
+	 * ce qui est et non ce qui était.
+	 *
+	 * Le verdict prudent, « ne se lit pas », s'écrit avant l'essai : un
+	 * Ghostscript qui ferait tomber le processus laisserait sinon le réglage
+	 * vide, et chaque visite referait l'essai qui tue. Prudent, il ne coûte
+	 * rien : un PDF que le serveur ne lit pas, le navigateur le convertit.
+	 *
+	 * « NA_PDF_ILLISIBLE », posée à vrai dans wp-config.php d'un site
+	 * d'essai, fait comme si la lecture échouait, Imagick restant là pour
+	 * le TIFF : c'est le serveur que la campagne d'essai avait trouvé.
+	 */
+	public static function essai_du_pdf( $refaire = false ) {
+		if ( ! self::imagick_disponible() ) {
+			return array( 'lisible' => false, 'cause' => 'Imagick est absente de ce serveur', 'detail' => '', 'le' => 0 );
+		}
+		if ( defined( 'NA_PDF_ILLISIBLE' ) && NA_PDF_ILLISIBLE ) {
+			return array( 'lisible' => false, 'cause' => 'NA_PDF_ILLISIBLE fait comme si la lecture échouait (site d’essai)', 'detail' => '', 'le' => 0 );
+		}
+		$cle = self::cle_de_l_essai();
+		if ( ! $refaire ) {
+			$garde = get_option( self::ESSAI_PDF );
+			if ( is_array( $garde ) && isset( $garde['cle'], $garde['le'], $garde['lisible'] ) && $cle === $garde['cle']
+				&& (int) $garde['le'] > time() - self::ESSAI_PDF_DUREE ) {
+				return $garde + array( 'cause' => '', 'detail' => '' );
+			}
+		}
+		update_option( self::ESSAI_PDF, array(
+			'cle'     => $cle,
+			'le'      => time(),
+			'lisible' => false,
+			'cause'   => 'l’essai n’a pas abouti : le processus s’est arrêté pendant la lecture',
+			'detail'  => '',
+		), true );
+		$verdict = self::lire_un_pdf_d_essai() + array( 'cle' => $cle, 'le' => time() );
+		update_option( self::ESSAI_PDF, $verdict, true );
+		return $verdict;
+	}
+
+	/**
+	 * Ce qui fait refaire l'essai : la version du plugin et celle
+	 * d'ImageMagick. Le plugin se lit dans son en-tête, sans WordPress :
+	 * cette classe sert aussi hors de lui, aux essais des couleurs.
+	 */
+	private static function cle_de_l_essai() {
+		$entete  = (string) @file_get_contents( __DIR__ . '/notice-archeomed.php', false, null, 0, 4096 );
+		$plugin  = preg_match( '/^[ \t\/*#@]*Version:\s*(\S+)/mi', $entete, $m ) ? $m[1] : '';
+		$magick  = '';
+		try {
+			$version = Imagick::getVersion();
+			$magick  = isset( $version['versionString'] ) ? (string) $version['versionString'] : '';
+		} catch ( Throwable $e ) {
+			unset( $e );
+		}
+		return $plugin . ' | ' . $magick;
+	}
+
+	/**
+	 * Un PDF d'une page de dix points de côté, un carré noir au milieu, aux
+	 * renvois exacts : Ghostscript répare un PDF abîmé, mais l'essai ne
+	 * doit éprouver que la lecture, non sa patience.
+	 */
+	public static function pdf_d_essai() {
+		$flux   = "0 0 0 rg 2 2 6 6 re f\n";
+		$objets = array(
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+			'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 10 10] /Contents 4 0 R /Resources << >> >>',
+			'<< /Length ' . strlen( $flux ) . " >>\nstream\n" . $flux . 'endstream',
+		);
+		$pdf    = "%PDF-1.4\n";
+		$places = array();
+		foreach ( $objets as $i => $objet ) {
+			$places[] = strlen( $pdf );
+			$pdf     .= ( $i + 1 ) . " 0 obj\n" . $objet . "\nendobj\n";
+		}
+		$renvois = strlen( $pdf );
+		$pdf    .= "xref\n0 " . ( count( $objets ) + 1 ) . "\n0000000000 65535 f \n";
+		foreach ( $places as $place ) {
+			$pdf .= sprintf( "%010d 00000 n \n", $place );
+		}
+		return $pdf . 'trailer' . "\n<< /Size " . ( count( $objets ) + 1 ) . " /Root 1 0 R >>\nstartxref\n" . $renvois . "\n%%EOF\n";
+	}
+
+	/** L'essai lui-même : le PDF d'essai écrit, lu, effacé. */
+	private static function lire_un_pdf_d_essai() {
+		if ( empty( Imagick::queryFormats( 'PDF' ) ) ) {
+			return array( 'lisible' => false, 'cause' => 'ImageMagick ne connaît pas le format PDF', 'detail' => '' );
+		}
+		$dossier = trailingslashit( get_temp_dir() ) . 'notice-archeomed-tmp';
+		wp_mkdir_p( $dossier );
+		$chemin = $dossier . '/essai-pdf-' . wp_generate_password( 8, false, false ) . '.pdf';
+		if ( false === @file_put_contents( $chemin, self::pdf_d_essai() ) ) {
+			return array( 'lisible' => false, 'cause' => 'le PDF d’essai n’a pas pu s’écrire dans le répertoire temporaire', 'detail' => '' );
+		}
+		$image = null;
+		try {
+			$image = new Imagick();
+			$image->setResolution( 72, 72 );
+			$image->readImage( $chemin . '[0]' );
+			$verdict = ( $image->getImageWidth() > 0 && $image->getImageHeight() > 0 )
+				? array( 'lisible' => true, 'cause' => '', 'detail' => '' )
+				: array( 'lisible' => false, 'cause' => 'ImageMagick ouvre le PDF d’essai sans en tirer d’image', 'detail' => '' );
+		} catch ( Throwable $e ) {
+			$verdict = array(
+				'lisible' => false,
+				'cause'   => self::raison_technique( $e->getMessage() ),
+				'detail'  => self::sans_chemins( $e->getMessage() ),
+			);
+		}
+		if ( $image instanceof Imagick ) {
+			$image->clear();
+		}
+		@unlink( $chemin );
+		return $verdict;
+	}
+
+	/**
+	 * Ce qu'une erreur d'ImageMagick sur un PDF veut dire, en clair, pour
+	 * l'hébergeur à qui l'on demandera d'y remédier.
+	 */
+	public static function raison_technique( $message ) {
+		$m = strtolower( (string) $message );
+		if ( false !== strpos( $m, 'not authorized' ) || false !== strpos( $m, 'security policy' ) ) {
+			return 'la politique de sécurité d’ImageMagick (policy.xml) interdit le PDF';
+		}
+		if ( preg_match( '/\bgs\b|ghostscript|delegate|failedtoexecutecommand/', $m ) ) {
+			return 'Ghostscript, qu’ImageMagick appelle pour dessiner un PDF, manque ou échoue';
+		}
+		return 'ImageMagick n’a pas su dessiner le PDF d’essai';
+	}
+
+	/**
+	 * Une erreur système sans ses chemins, sur une ligne et courte : la page
+	 * Hébergement la montre à qui règle le serveur, et un chemin du serveur
+	 * n'a rien à faire sur une page, fût-elle d'administration.
+	 */
+	public static function sans_chemins( $message ) {
+		$ligne = trim( (string) strtok( (string) $message, "\r\n" ) );
+		$ligne = (string) preg_replace( '#(?:[A-Za-z]:)?(?:[\\\\/][^\s\'"`\\\\/]+){2,}[\\\\/]?#', '…', $ligne );
+		return strlen( $ligne ) > 200 ? substr( $ligne, 0, 200 ) . '…' : $ligne;
+	}
+
+	/**
+	 * Le serveur sait-il lire ce fichier lui-même ? Un JPEG et un PNG, oui
+	 * (Imagick ou GD) ; un TIFF, s'il a Imagick ; un PDF, si l'essai l'a lu.
+	 * Ce qu'il ne lit pas, le navigateur de l'auteur l'a converti.
+	 */
+	public static function lisible_ici( $chemin ) {
+		$ext = strtolower( pathinfo( (string) $chemin, PATHINFO_EXTENSION ) );
+		if ( 'pdf' === $ext ) {
+			return self::pdf_lisible();
+		}
+		if ( 'tif' === $ext || 'tiff' === $ext ) {
+			return self::imagick_disponible();
+		}
+		return true;
+	}
+
+	/**
+	 * Pourquoi une figure n'a pas d'image, dit pour la rédaction : la cause,
+	 * jamais l'erreur du système qui l'a révélée. « gs » et un chemin du
+	 * répertoire temporaire ne lui apprenaient rien, sinon que le plugin
+	 * avait mal fini.
+	 */
+	public static function cause_sans_image( $chemin ) {
+		$ext = strtolower( pathinfo( (string) $chemin, PATHINFO_EXTENSION ) );
+		if ( 'pdf' === $ext && ! self::pdf_lisible() ) {
+			return 'le serveur ne sait pas lire ce PDF';
+		}
+		if ( ( 'tif' === $ext || 'tiff' === $ext ) && ! self::imagick_disponible() ) {
+			return 'le serveur ne sait pas lire ce TIFF';
+		}
+		return 'pdf' === $ext ? 'le serveur n’a pas su lire ce PDF' : 'le serveur n’a pas su lire ce fichier';
 	}
 
 	/**
@@ -870,10 +1090,12 @@ class Notice_Archeomed_Paquet {
 			$reste = substr( $texte, -200 );
 		}
 		fclose( $flux );
-		if ( $cote <= 0 && self::imagick_disponible() ) {
+		if ( $cote <= 0 && self::pdf_lisible() ) {
 			// Rien de lisible : Imagick mesure la première page sans la
 			// dessiner en grand (72 ppp, un pixel par point), pour que le
-			// plafond de pixels tienne quand même.
+			// plafond de pixels tienne quand même. Seulement si le serveur
+			// sait lire un PDF : sans quoi la mesure échouerait comme la
+			// lecture, et pour rien.
 			try {
 				$sonde = new Imagick();
 				$sonde->pingImage( $source . '[0]' );
@@ -901,6 +1123,13 @@ class Notice_Archeomed_Paquet {
 	 * Rend vrai si la cible a été écrite.
 	 */
 	private function reduire( $source, $cible, $largeur, $qualite, $dpi, $poids_max, $tolerance, $ecran = false ) {
+		// Un PDF que l'essai n'a pas su lire ne se tente pas : chaque figure
+		// répétait l'échec, et le lisez-moi recopiait l'erreur de Ghostscript,
+		// chemins du serveur compris. La cause se dit une fois, en clair.
+		if ( ! self::lisible_ici( $source ) ) {
+			$this->derniere_cause = self::cause_sans_image( $source );
+			return false;
+		}
 		if ( ! self::imagick_disponible() ) {
 			return $this->reduire_par_gd( $source, $cible, $largeur, $qualite, $poids_max, $dpi );
 		}
@@ -916,7 +1145,7 @@ class Notice_Archeomed_Paquet {
 			// image, et un processus qui dure les épuise pour les suivantes.
 			$dimensions = @getimagesize( $source );
 			if ( is_array( $dimensions ) && (int) $dimensions[0] * (int) $dimensions[1] > self::MEGAPIXELS_MAX * 1000000 ) {
-				$this->erreurs[] = basename( $source ) . ' : image trop grande (plus de ' . self::MEGAPIXELS_MAX . ' millions de pixels), aperçu non fabriqué.';
+				$this->erreurs[] = $this->nom_de( $source ) . ' : image trop grande (plus de ' . self::MEGAPIXELS_MAX . ' millions de pixels), aperçu non fabriqué.';
 				return false;
 			}
 			$image = new Imagick();
@@ -1056,7 +1285,12 @@ class Notice_Archeomed_Paquet {
 			if ( $image instanceof Imagick ) {
 				$image->clear();
 			}
-			$this->erreurs[] = basename( $source ) . ' : ' . $e->getMessage();
+			// L'erreur d'ImageMagick ne va plus au lisez-moi : elle y portait
+			// la ligne de commande de Ghostscript et les fichiers temporaires
+			// du serveur, que la rédaction ne pouvait que recopier à quelqu'un.
+			// La cause se garde, en clair ; si GD ne rattrape pas la figure,
+			// « poser_une_illustration » la dit une fois.
+			$this->derniere_cause = self::cause_sans_image( $source );
 			// Une figure absente du document vaut moins qu'une figure moins bien
 			// réduite : GD prend le relais pour un JPEG ou un PNG.
 			return $this->reduire_par_gd( $source, $cible, $largeur, $qualite, $poids_max, $dpi );
@@ -1122,7 +1356,7 @@ class Notice_Archeomed_Paquet {
 			return @copy( $source, $cible ) && file_exists( $cible );
 		}
 		if ( ! self::memoire_suffit( $dimensions[0], $dimensions[1] ) ) {
-			$this->erreurs[] = basename( $source ) . ' : image trop grande pour la mémoire du serveur sans Imagick ('
+			$this->erreurs[] = $this->nom_de( $source ) . ' : image trop grande pour la mémoire du serveur sans Imagick ('
 				. number_format_i18n( $dimensions[0] * $dimensions[1] / 1000000, 1 ) . ' millions de pixels), aperçu non fabriqué.';
 			return false;
 		}
@@ -1159,9 +1393,19 @@ class Notice_Archeomed_Paquet {
 			self::poser_la_densite_du_jpeg( $cible, $dpi );
 			return file_exists( $cible );
 		} catch ( Throwable $e ) {
-			$this->erreurs[] = basename( $source ) . ' : ' . $e->getMessage();
+			$this->derniere_cause = self::cause_sans_image( $source );
 			return false;
 		}
+	}
+
+	/**
+	 * Le nom sous lequel le lisez-moi désigne un fichier : celui de la
+	 * figure qu'on pose, et non celui du serveur. Une copie rapatriée de
+	 * sDrive s'appelait « notice-archeomed-sdrive-… », tiré au sort, et ne
+	 * disait pas de quelle figure il s'agissait.
+	 */
+	private function nom_de( $source ) {
+		return '' !== $this->nom_courant ? $this->nom_courant : basename( (string) $source );
 	}
 
 	/**
@@ -1224,6 +1468,13 @@ class Notice_Archeomed_Paquet {
 	 *
 	 * « originaux » garde le fichier tel que l'auteur l'a envoyé. « hr » part
 	 * à la mise en page, « br » sert au lien posé dans le document.
+	 *
+	 * Une figure dont le serveur ne tire aucune basse définition ne rend
+	 * plus null : elle rend { manque, original }, la cause en clair et le
+	 * chemin de l'original dans le dossier. Null la faisait disparaître du
+	 * Word, image, texte de remplacement et tout ; le Word pose maintenant à
+	 * sa place un cadre qui dit pourquoi, où est l'original, et le texte de
+	 * remplacement à lui donner.
 	 */
 	private function poser_une_illustration( $source, $nom_sans_ext, $conversion = array() ) {
 		$ext     = strtolower( pathinfo( $source, PATHINFO_EXTENSION ) );
@@ -1231,6 +1482,8 @@ class Notice_Archeomed_Paquet {
 		$reglage = function ( $clef ) {
 			return Notice_Archeomed_Settings::get( $clef );
 		};
+		$this->nom_courant    = $nom_sans_ext . '.' . $ext;
+		$this->derniere_cause = '';
 
 		if ( $this->avec_originaux ) {
 			@copy( $source, $this->atelier . '/icono/originaux/' . $nom_sans_ext . '.' . $ext );
@@ -1240,10 +1493,12 @@ class Notice_Archeomed_Paquet {
 		$famille = $photo ? 'photo' : 'trait';
 		$en_jpeg = (int) $reglage( 'hr_' . $famille . '_jpeg' );
 		$fait_hr = false;
-		// Sans Imagick, un TIFF a été converti dans le navigateur de l'auteur :
-		// les deux JPEG, la haute et la basse définition, voyagent avec la notice.
-		// Avec Imagick, le serveur sait faire mieux, et ne s'en sert pas.
-		$converti = ! self::imagick_disponible() && ! in_array( $ext, array( 'jpg', 'jpeg', 'png' ), true );
+		// Ce que le serveur ne lit pas — un TIFF sans Imagick, un PDF que
+		// l'essai n'a pas su dessiner — a été converti dans le navigateur de
+		// l'auteur : les deux JPEG, la haute et la basse définition, voyagent
+		// avec la notice. Ce qu'il lit, il sait le faire mieux, et ne s'en
+		// sert pas.
+		$converti = ! in_array( $ext, array( 'jpg', 'jpeg', 'png' ), true ) && ! self::lisible_ici( $source );
 		$conv_hr  = ( $converti && ! empty( $conversion['hr'] ) && is_readable( $conversion['hr'] ) ) ? $conversion['hr'] : '';
 		$conv_br  = ( $converti && ! empty( $conversion['br'] ) && is_readable( $conversion['br'] ) ) ? $conversion['br'] : '';
 		// Un TIFF suit le réglage de sa famille ; un PDF, dont l'auteur voulait la
@@ -1259,32 +1514,51 @@ class Notice_Archeomed_Paquet {
 				(int) $reglage( 'hr_' . $famille . '_dpi' ),
 				self::SANS_PLAFOND, 0 );
 		}
+		$original = '';
 		if ( ! $fait_hr ) {
-			@copy( $source, $this->atelier . '/icono/hr/' . $nom_sans_ext . '.' . $ext );
-			if ( $en_jpeg ) {
-				$this->journal[] = $nom_sans_ext . '.' . $ext
-					. ' : haute définition non convertie (format illisible sur ce serveur), original recopié.';
+			if ( @copy( $source, $this->atelier . '/icono/hr/' . $nom_sans_ext . '.' . $ext ) ) {
+				$original = 'icono/hr/' . $nom_sans_ext . '.' . $ext;
 			}
 		}
+		$cause_hr = $this->derniere_cause;
 
 		// — La basse définition —
 		$cible_br = $this->atelier . '/icono/br/' . $nom_sans_ext . '.jpg';
 		$dpi_br   = (int) $reglage( 'br_dpi' );
+		$this->derniere_cause = '';
 		$fait_br  = ( '' !== $conv_br ) ? @copy( $conv_br, $cible_br ) : $this->reduire( $source, $cible_br,
 			(int) $reglage( 'br_largeur' ), self::QUALITE_HAUTE,
 			$dpi_br, (int) $reglage( 'br_poids' ), (int) $reglage( 'br_tolerance' ), true );
-		if ( ! $fait_br ) {
-			$this->journal[] = $nom_sans_ext . '.' . $ext
-				. ' : pas de basse définition (Imagick absente, et le fichier n’a pas été converti dans le navigateur de l’auteur, ou son format est illisible). Le document ne posera pas cette figure.';
-			return null;
+		$mesure   = $fait_br ? @getimagesize( $cible_br ) : false;
+		$this->nom_courant = '';
+		if ( false === $mesure ) {
+			// Une seule ligne par figure, qui dit la cause, ce que le dossier
+			// en garde et ce que le Word en fait. Il y en avait jusqu'à
+			// quatre — l'erreur d'ImageMagick pour chaque définition, puis
+			// deux lignes du plugin, dont l'une accusait l'absence d'Imagick
+			// sur un serveur qui l'avait.
+			$cause = '' !== $this->derniere_cause ? $this->derniere_cause
+				: ( '' !== $cause_hr ? $cause_hr : self::cause_sans_image( $source ) );
+			if ( $converti ) {
+				$cause .= ', et la figure n’a pas été convertie dans le navigateur de l’auteur';
+			}
+			$this->journal[] = $nom_sans_ext . '.' . $ext . ' : ' . $cause . ' ; ni haute ni basse définition. '
+				. ( '' !== $original ? 'L’original est recopié dans ' . $original . ', et reste parmi les originaux de la notice'
+					: 'L’original reste parmi les originaux de la notice' )
+				. ' ; le Word garde la place de la figure, sa légende et son texte de remplacement.';
+			return array(
+				'manque'   => $cause,
+				'original' => $original,
+			);
+		}
+		if ( $en_jpeg && ! $fait_hr ) {
+			$this->journal[] = $nom_sans_ext . '.' . $ext . ' : haute définition non convertie ('
+				. ( '' !== $cause_hr ? $cause_hr : self::cause_sans_image( $source ) ) . ')'
+				. ( '' !== $original ? ', original recopié dans ' . $original : '' ) . '.';
 		}
 
 		// La mesure du fichier produit, et non celle qu'on aurait calculée :
 		// c'est elle qui dira au document à quelle taille poser la figure.
-		$mesure = @getimagesize( $cible_br );
-		if ( false === $mesure ) {
-			return null;
-		}
 		return array(
 			// Le chemin est donné depuis la racine du paquet. À chacun d'y
 			// ajouter ce qu'il faut : le document vit dans « style/ » et
