@@ -1292,20 +1292,28 @@ $charge      = $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare(
 	"SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = %s", $cle_globale ) );
 na_verifier( 3 === $apres_trois && 1 === $apres_un && in_array( $charge, array( 'no', 'off' ), true ),
 	'un compteur s\'additionne dans la base et rend sa valeur nouvelle, sans se charger à chaque page', array( $apres_trois, $apres_un, $charge ) );
-// Les heures passées s'effacent à la première écriture d'une heure neuve ;
-// l'heure d'avant reste, qu'une requête à cheval peut encore lire.
+// Les heures passées s'effacent au passage du planificateur ; l'heure
+// d'avant reste, qu'une requête à cheval peut encore lire. Les pages
+// retenues de plus d'un jour s'en vont avec elles.
 $wpdb_c = $GLOBALS['wpdb'];
 $vieux   = $plugin::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - 3 * HOUR_IN_SECONDS ) . '_na_envois_global';
 $voisin  = $plugin::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - HOUR_IN_SECONDS ) . '_na_envois_global';
 foreach ( array( $vieux, $voisin ) as $nom ) {
 	$wpdb_c->query( $wpdb_c->prepare( "INSERT INTO {$wpdb_c->options} (option_name, option_value, autoload) VALUES (%s, '7', 'no') ON DUPLICATE KEY UPDATE option_value = '7'", $nom ) );
 }
-delete_option( na_appel( $plugin, 'cle_horaire', array( 'na_essai_neuf' ) ) );
-na_appel( $plugin, 'ajouter_au_compteur', array( 'na_essai_neuf' ) );
-$restent = $wpdb_c->get_col( $wpdb_c->prepare( "SELECT option_name FROM {$wpdb_c->options} WHERE option_name IN (%s, %s)", $vieux, $voisin ) );
-delete_option( $voisin );
-delete_option( na_appel( $plugin, 'cle_horaire', array( 'na_essai_neuf' ) ) );
-na_verifier( array( $voisin ) === $restent, 'les compteurs des heures passées s\'effacent, celui de l\'heure d\'avant demeure', $restent );
+$page_vieille = 'na_page_essai_vieille';
+$page_fraiche = 'na_page_essai_fraiche';
+$wpdb_c->query( $wpdb_c->prepare( "INSERT INTO {$wpdb_c->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no'), (%s, %s, 'no')",
+	$page_vieille, ( time() - 2 * DAY_IN_SECONDS ) . '|', $page_fraiche, time() . '|' ) );
+$balai_branche = false !== has_action( Notice_Archeomed_File::HOOK_RELANCE, array( 'Notice_Archeomed_Pactols', 'balayer_les_lignes_perimees' ) );
+Notice_Archeomed_Pactols::balayer_les_lignes_perimees();
+$restent = $wpdb_c->get_col( $wpdb_c->prepare( "SELECT option_name FROM {$wpdb_c->options} WHERE option_name IN (%s, %s, %s, %s) ORDER BY option_name",
+	$vieux, $voisin, $page_vieille, $page_fraiche ) );
+foreach ( array( $voisin, $page_fraiche ) as $nom ) {
+	delete_option( $nom );
+}
+na_verifier( $balai_branche && array( $voisin, $page_fraiche ) === $restent,
+	'au passage du planificateur, les compteurs des heures passées et les pages retenues d\'avant-hier s\'effacent ; l\'heure d\'avant et la page du jour demeurent', $restent );
 $poser_le_compteur( $global_avant );
 
 // La saisie gardée après un refus ne gonfle pas la base.
