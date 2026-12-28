@@ -74,7 +74,15 @@ function champs( $a ) {
 	}
 	$img = dirname( $a['dossier'] . '/x' ) . '/images/';
 	switch ( $a['defaut'] ) {
-		case 'commune': $c['commune[0]'] = ''; break;
+		// Toutes les communes : la seconde d'une notice à deux lieux restait,
+		// et le plugin, à bon droit, la prenait pour la première.
+		case 'commune':
+			foreach ( array_keys( $c ) as $cle ) {
+				if ( 0 === strpos( $cle, 'commune[' ) ) {
+					$c[ $cle ] = '';
+				}
+			}
+			break;
 		case 'departement': $c['departement'] = ''; break;
 		case 'courriel': $c['resp_email'] = 'pas-une-adresse'; break;
 		case 'periode': $c['pactols_periods'] = ''; break;
