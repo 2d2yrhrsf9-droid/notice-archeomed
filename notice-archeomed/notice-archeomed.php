@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formulaire des notices d’archéologie médiévale
  * Description: Formulaire de soumission de notice d'opération archéologique pour la Chronique d'Archéologie médiévale. Le courriel adressé à la rédaction est accompagné d'un fichier DOCX stylé Métopes. Shortcode : [notice_archeomed_pactols]
- * Version:           3.130
+ * Version:           3.131
  * Author: Rédaction d'Archéologie médiévale
  * Requires at least: 5.6
  * Requires PHP: 7.2
@@ -495,6 +495,9 @@ class Notice_Archeomed_Pactols {
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'template_redirect', array( $this, 'ne_pas_mettre_en_cache' ) );
 		add_action( 'init', array( $this, 'handle_submission' ) );
+		// Les lignes périmées des compteurs et des pages retenues se balaient
+		// au passage du planificateur, non plus dans la requête de l'auteur.
+		add_action( Notice_Archeomed_File::HOOK_RELANCE, array( __CLASS__, 'balayer_les_lignes_perimees' ), 24, 0 );
 		// Après « init » : il faut savoir quelle page est demandée.
 		add_action( 'template_redirect', array( $this, 'refuser_l_envoi_trop_lourd' ) );
 		add_action( 'wp_ajax_na_pactols_search', array( $this, 'ajax_pactols_search' ) );
@@ -16466,17 +16469,15 @@ class Notice_Archeomed_Pactols {
 	 * Retient la page, une fois les contrôles passés, par une écriture qui
 	 * ne réussit qu'une fois : deux renvois de la même page arrivés ensemble
 	 * ne déposent pas deux notices. Le second apprend que le premier est en
-	 * route. Les jetons de plus d'un jour s'effacent au passage.
+	 * route. Les jetons de plus d'un jour s'effacent au passage du
+	 * planificateur (« balayer_les_lignes_perimees »).
 	 */
 	private function reserver_la_page() {
 		if ( '' === $this->page_envoyee ) {
 			return;
 		}
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare(
-			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < %d",
-			$wpdb->esc_like( 'na_page_' ) . '%', time() - DAY_IN_SECONDS ) );
-		$pris = $wpdb->query( $wpdb->prepare(
+		$pris = self::ecrire_sans_interblocage( $wpdb->prepare(
 			"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
 			self::cle_de_la_page( $this->page_envoyee ), time() . '|' ) );
 		if ( 1 !== (int) $pris ) {
@@ -16497,7 +16498,7 @@ class Notice_Archeomed_Pactols {
 			return;
 		}
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s",
+		self::ecrire_sans_interblocage( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s",
 			time() . '|' . (string) $adresse, self::cle_de_la_page( $this->page_envoyee ) ) );
 	}
 
@@ -16507,7 +16508,7 @@ class Notice_Archeomed_Pactols {
 			return;
 		}
 		global $wpdb;
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s",
+		self::ecrire_sans_interblocage( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s",
 			self::cle_de_la_page( $this->page_envoyee ) ) );
 		$this->page_reservee = false;
 	}
@@ -16734,28 +16735,71 @@ class Notice_Archeomed_Pactols {
 	 * compte, et aucun n'attend l'autre — il n'y a ni verrou ni file.
 	 *
 	 * La ligne vit hors des transients, que l'on ne sait pas additionner
-	 * sans les relire. Elle ne se charge jamais d'office, et la première
-	 * écriture de l'heure efface les compteurs des heures passées.
+	 * sans les relire. Elle ne se charge jamais d'office, et le
+	 * planificateur efface les compteurs des heures passées.
 	 */
 	private static function ajouter_au_compteur( $base, $combien = 1 ) {
 		global $wpdb;
 		$cle     = self::cle_horaire( $base );
 		$combien = (int) $combien;
-		$ecrites = $wpdb->query( $wpdb->prepare(
+		self::ecrire_sans_interblocage( $wpdb->prepare(
 			"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no')
 			ON DUPLICATE KEY UPDATE option_value = CAST(option_value AS SIGNED) + %d",
 			$cle, $combien, $combien ) );
-		// Une ligne écrite, c'est une ligne neuve : la première de l'heure
-		// pour ce compteur. On en profite pour balayer l'heure d'avant et
-		// les précédentes ; l'heure en cours reste, avec la précédente,
-		// qu'une requête commencée avant l'heure pleine peut encore lire.
-		if ( 1 === $ecrites ) {
-			$wpdb->query( $wpdb->prepare(
-				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
-				$wpdb->esc_like( self::PREFIXE_DES_COMPTEURS ) . '%',
-				self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - HOUR_IN_SECONDS ) ) );
-		}
 		return self::lire_le_compteur( $base );
+	}
+
+	/**
+	 * Une écriture dans la table des options, refaite si la base l'a
+	 * sacrifiée à un interblocage.
+	 *
+	 * Sous écritures simultanées, InnoDB verrouille aussi les intervalles
+	 * entre les clés qu'il touche ; deux requêtes qui s'attendent l'une
+	 * l'autre, il en annule une (« Deadlock found »), à charge pour qui l'a
+	 * lancée de la refaire. Personne ne la refaisait : une campagne d'essai
+	 * de mille dépôts en a perdu onze, des effacements surtout — mais la
+	 * victime aurait pu être l'ajout d'un compteur, ou la réservation de la
+	 * page, et l'auteur se serait vu prier d'attendre pour rien. Trois
+	 * reprises, après quelques millisecondes au hasard pour que les deux
+	 * requêtes ne se retrouvent pas.
+	 *
+	 * @return int|false Le nombre de lignes touchées, ou false.
+	 */
+	private static function ecrire_sans_interblocage( $requete ) {
+		global $wpdb;
+		$resultat = false;
+		for ( $essai = 0; $essai < 4; $essai++ ) {
+			$resultat = $wpdb->query( $requete );
+			if ( false !== $resultat || false === stripos( (string) $wpdb->last_error, 'deadlock' ) ) {
+				break;
+			}
+			usleep( wp_rand( 5000, 50000 ) );
+		}
+		return $resultat;
+	}
+
+	/**
+	 * Balaie les compteurs des heures passées et les pages retenues de plus
+	 * d'un jour.
+	 *
+	 * Ces deux effacements se faisaient dans la requête de l'auteur, au
+	 * premier compteur de l'heure et à chaque page retenue. Ils parcourent
+	 * une plage de la table des options, et la verrouillent : sous une
+	 * salve de dépôts, ils s'interbloquaient avec les écritures voisines.
+	 * Ils passent désormais avec le planificateur, toutes les cinq minutes,
+	 * où un échec ne coûte rien — le passage suivant refait le ménage.
+	 * L'heure d'avant reste, qu'une requête à cheval sur l'heure pleine
+	 * peut encore lire.
+	 */
+	public static function balayer_les_lignes_perimees() {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
+			$wpdb->esc_like( self::PREFIXE_DES_COMPTEURS ) . '%',
+			self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - HOUR_IN_SECONDS ) ) );
+		$wpdb->query( $wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < %d",
+			$wpdb->esc_like( 'na_page_' ) . '%', time() - DAY_IN_SECONDS ) );
 	}
 
 	/**
