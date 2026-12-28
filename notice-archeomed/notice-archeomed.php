@@ -219,6 +219,9 @@ class Notice_Archeomed_Pactols {
 	// Tous dépôts confondus, par heure : un humain n'y arrive jamais, une
 	// boucle de robots si.
 	const MAX_SENDS_GLOBAL_PER_HOUR = 100;
+	// Le nom des compteurs horaires : l'heure vient avant le compteur, pour
+	// que les heures passées se balaient d'une seule comparaison.
+	const PREFIXE_DES_COMPTEURS = 'na_compteur_';
 	const MAX_FILES           = 3;
 	// Une autorisation de reproduction est une lettre ou un formulaire signé :
 	// dix méga-octets suffisent largement.
@@ -11320,14 +11323,20 @@ class Notice_Archeomed_Pactols {
 		}
 		$part    = Notice_Archeomed_Settings::part_du_disque( $poids );
 		$plein   = null !== $part && $part >= Notice_Archeomed_Settings::PART_SANS_FICHIERS;
-		$deborde = self::lire_le_compteur( 'na_poids_global' ) + $poids
-			> (int) apply_filters( 'notice_archeomed_poids_par_heure', self::MAX_POIDS_PAR_HEURE );
-		if ( ! $plein && ! $deborde ) {
+		$deborde = false;
+		if ( ! $plein ) {
 			// Compté dès maintenant, avant d'être écrit : deux dépôts
-			// simultanés ne se croient pas chacun seuls sur le disque.
-			self::ajouter_au_compteur( 'na_poids_global', $poids );
-			Notice_Archeomed_Settings::noter_le_poids_recu( $poids );
-			return;
+			// simultanés ne se croient pas chacun seuls sur le disque. Le
+			// poids se retient d'abord, puis se compare : lu puis compté,
+			// deux dépôts lisaient la même place libre et la prenaient tous
+			// deux. Celui qui déborde rend sa part.
+			$deborde = self::ajouter_au_compteur( 'na_poids_global', $poids )
+				> (int) apply_filters( 'notice_archeomed_poids_par_heure', self::MAX_POIDS_PAR_HEURE );
+			if ( ! $deborde ) {
+				Notice_Archeomed_Settings::noter_le_poids_recu( $poids );
+				return;
+			}
+			self::ajouter_au_compteur( 'na_poids_global', -$poids );
 		}
 		error_log( 'Notice Archeomed: ' . ( $plein ? 'disque presque plein' : 'poids de l\'heure dépassé' ) . ', notice reçue sans ses fichiers.' );
 		$this->fichiers_refuses = true;
@@ -16544,21 +16553,60 @@ class Notice_Archeomed_Pactols {
 	 * chaque heure pleine, et l'ancien s'efface seul.
 	 */
 	private static function cle_horaire( $base ) {
-		return $base . '_' . gmdate( 'YmdH' );
+		return self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH' ) . '_' . $base;
 	}
 
 	/** La valeur d'un compteur horaire, pour l'heure en cours. */
 	private static function lire_le_compteur( $base ) {
-		return (int) get_transient( self::cle_horaire( $base ) );
+		global $wpdb;
+		return (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
+			self::cle_horaire( $base ) ) );
 	}
 
-	/** Ajoute à un compteur horaire, sans repousser son heure. */
+	/**
+	 * Ajoute à un compteur horaire, sans repousser son heure, et rend sa
+	 * nouvelle valeur.
+	 *
+	 * Le compteur se lisait, puis se réécrivait augmenté : deux dépôts
+	 * simultanés lisaient le même nombre et n'en écrivaient qu'un. Une salve
+	 * de cent dix dépôts à la même seconde laissait le compteur de la revue
+	 * à trente-huit, et les cent dix passaient sous un plafond de cent.
+	 * L'addition se fait désormais dans la base, en une seule requête, que
+	 * la base n'entrelace avec aucune autre : aucun dépôt ne se perd au
+	 * compte, et aucun n'attend l'autre — il n'y a ni verrou ni file.
+	 *
+	 * La ligne vit hors des transients, que l'on ne sait pas additionner
+	 * sans les relire. Elle ne se charge jamais d'office, et la première
+	 * écriture de l'heure efface les compteurs des heures passées.
+	 */
 	private static function ajouter_au_compteur( $base, $combien = 1 ) {
-		$cle = self::cle_horaire( $base );
-		set_transient( $cle, (int) get_transient( $cle ) + (int) $combien, 2 * HOUR_IN_SECONDS );
+		global $wpdb;
+		$cle     = self::cle_horaire( $base );
+		$combien = (int) $combien;
+		$ecrites = $wpdb->query( $wpdb->prepare(
+			"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no')
+			ON DUPLICATE KEY UPDATE option_value = CAST(option_value AS SIGNED) + %d",
+			$cle, $combien, $combien ) );
+		// Une ligne écrite, c'est une ligne neuve : la première de l'heure
+		// pour ce compteur. On en profite pour balayer l'heure d'avant et
+		// les précédentes ; l'heure en cours reste, avec la précédente,
+		// qu'une requête commencée avant l'heure pleine peut encore lire.
+		if ( 1 === $ecrites ) {
+			$wpdb->query( $wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name < %s",
+				$wpdb->esc_like( self::PREFIXE_DES_COMPTEURS ) . '%',
+				self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH', time() - HOUR_IN_SECONDS ) ) );
+		}
+		return self::lire_le_compteur( $base );
 	}
 
-	/** Le plafond de toute la revue : lu avant, incrémenté après un dépôt abouti. */
+	/**
+	 * Le plafond de toute la revue : lu avant, incrémenté après un dépôt
+	 * abouti. Entre les deux, d'autres dépôts peuvent passer — cinq au plus,
+	 * autant que de processus PHP —, et le plafond se dépasse d'autant : un
+	 * verrou l'éviterait, en faisant attendre chaque auteur derrière l'autre.
+	 */
 	private function check_global_limit() {
 		return self::lire_le_compteur( 'na_envois_global' ) < self::MAX_SENDS_GLOBAL_PER_HOUR;
 	}
@@ -16663,11 +16711,9 @@ class Notice_Archeomed_Pactols {
 	 */
 	private function check_lookup_limit() {
 		$key = 'na_pactols_ip_' . md5( $this->get_client_ip() );
-		if ( self::lire_le_compteur( $key ) >= self::MAX_LOOKUPS_PER_HOUR ) {
-			return false;
-		}
-		self::ajouter_au_compteur( $key );
-		return true;
+		// Compté puis comparé, en une fois : lu puis compté, une rafale
+		// simultanée passait tout entière sous le plafond.
+		return self::ajouter_au_compteur( $key ) <= self::MAX_LOOKUPS_PER_HOUR;
 	}
 
 	/**
@@ -16682,11 +16728,9 @@ class Notice_Archeomed_Pactols {
 	 */
 	private function check_attempt_limit() {
 		$key = 'na_essais_ip_' . md5( $this->get_client_ip() );
-		if ( self::lire_le_compteur( $key ) >= self::MAX_ATTEMPTS_PER_HOUR ) {
-			return false;
-		}
-		self::ajouter_au_compteur( $key );
-		return true;
+		// Compté puis comparé, en une fois : lu puis compté, une rafale
+		// simultanée passait tout entière sous le plafond.
+		return self::ajouter_au_compteur( $key ) <= self::MAX_ATTEMPTS_PER_HOUR;
 	}
 
 	/**

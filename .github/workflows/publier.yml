@@ -1034,6 +1034,31 @@ jobs:
           node --check /tmp/relecture-sommaire.js || { echo "::error::Le script du sommaire de la relecture n'est pas du JavaScript valide."; exit 1; }
           node --check /tmp/relecture-coches.js || { echo "::error::Le script des coches de la relecture n'est pas du JavaScript valide."; exit 1; }
 
+      - name: Huit processus comptent ensemble, et aucun ajout ne se perd
+        working-directory: /tmp/wp
+        run: |
+          # Lu puis réécrit, le compteur perdait les ajouts simultanés : cent
+          # dix dépôts à la même seconde laissaient trente-huit au compteur
+          # de la revue, sous un plafond de cent.
+          cat > /tmp/compter.php <<'PHP'
+          <?php
+          $r = new ReflectionMethod( $GLOBALS['notice_archeomed_plugin'], 'ajouter_au_compteur' );
+          $r->setAccessible( true );
+          for ( $i = 0; $i < 250; $i++ ) {
+          	$r->invoke( null, 'na_essai_simultane' );
+          }
+          PHP
+          wp eval 'delete_option( Notice_Archeomed_Pactols::PREFIXE_DES_COMPTEURS . gmdate( "YmdH" ) . "_na_essai_simultane" );'
+          for n in 1 2 3 4 5 6 7 8; do wp eval-file /tmp/compter.php & done
+          wait
+          TOTAL=$(wp eval '$r = new ReflectionMethod( $GLOBALS["notice_archeomed_plugin"], "lire_le_compteur" ); $r->setAccessible( true ); echo $r->invoke( null, "na_essai_simultane" );')
+          wp eval 'delete_option( Notice_Archeomed_Pactols::PREFIXE_DES_COMPTEURS . gmdate( "YmdH" ) . "_na_essai_simultane" );'
+          if [ "$TOTAL" != "2000" ]; then
+            echo "::error::Huit processus ont ajouté 2000 au compteur, qui marque $TOTAL."
+            exit 1
+          fi
+          echo "  ✓ huit processus ont ajouté 2000 au même compteur, et il marque 2000"
+
       - name: Le plugin se désactive
         working-directory: /tmp/wp
         run: wp plugin deactivate notice-archeomed
