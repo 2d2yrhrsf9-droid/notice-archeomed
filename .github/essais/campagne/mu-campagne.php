@@ -49,7 +49,9 @@ if ( is_file( '/tmp/na-plafonds-leves' ) ) {
 	add_action( 'init', function () {
 		if ( isset( $_POST['notice_archeomed_envoi'] ) ) {
 			global $wpdb;
-			$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\\_transient\\_na\\_envois\\_global%' OR option_name LIKE '\\_transient\\_timeout\\_na\\_envois\\_global%'" );
+			// Depuis la 3.129, les compteurs horaires sont des lignes
+			// « na_compteur_<heure>_<nom> » de la table des options.
+			$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'na\\_compteur\\_%\\_na\\_envois\\_global'" );
 		}
 	}, 0 );
 }
