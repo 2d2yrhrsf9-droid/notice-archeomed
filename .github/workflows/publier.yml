@@ -1765,10 +1765,12 @@ jobs:
           ID=$(wp post create --post_type=page --post_status=publish \
             --post_title=Formulaire --post_content='[notice_archeomed_pactols]' --porcelain)
           echo "NA_PAGE_ID=$ID" >> "$GITHUB_ENV"
-          # Sans le cache d'opcodes : le dernier temps change wp-config.php
-          # sous un serveur qui tourne déjà, et un premier passage avait servi
-          # le formulaire d'après l'ancien fichier, resté en cache.
-          php -d opcache.enable_cli=0 -S 127.0.0.1:8080 > /tmp/serveur.log 2>&1 &
+          # Sans le cache d'opcodes, que le serveur intégré de PHP règle par
+          # « opcache.enable » et non par « opcache.enable_cli » : le dernier
+          # temps change wp-config.php sous un serveur qui tourne déjà, et deux
+          # passages avaient servi le formulaire d'après l'ancien fichier.
+          php -d opcache.enable=0 -S 127.0.0.1:8080 > /tmp/serveur.log 2>&1 &
+          echo "NA_SERVEUR=$!" >> "$GITHUB_ENV"
           sleep 2
           php -r '$v = Imagick::getVersion(); echo $v["versionString"], "\n", "PDF déclaré : ", implode(",", Imagick::queryFormats("PDF")), "\n";'
 
@@ -1858,6 +1860,13 @@ jobs:
         run: |
           set -eu
           wp config set NA_PDF_ILLISIBLE true --raw
+          # Le serveur se relance sur le fichier changé : rien de ce qu'il
+          # avait lu avant ne doit répondre à sa place.
+          kill "$NA_SERVEUR" 2>/dev/null || true
+          sleep 1
+          php -d opcache.enable=0 -S 127.0.0.1:8080 >> /tmp/serveur.log 2>&1 &
+          sleep 2
+          grep -n "NA_PDF_ILLISIBLE" wp-config.php
           if ! NA_ESSAI_PDF=simule wp eval-file "$GITHUB_WORKSPACE/.github/essais/pdf-illisible.php" > /tmp/pdf.log 2>&1; then
             cat /tmp/pdf.log
             tail -n 15 /tmp/pdf.log | python3 -c 'import sys; [print("::error::" + l.rstrip("\n")[:400]) for l in sys.stdin]'
