@@ -1,1 +1,14 @@
-[]
+{
+    "Envoi invalide accepté": [
+        "sorte « commune », référence MHALB7"
+    ],
+    "Notice en double en base": [
+        "notice 157 : fiches 156 et 157"
+    ],
+    "Référence affichée différente de la fiche": [
+        "notice 157 : EENDWD \/ MHALB7"
+    ],
+    "Champ modifié à l’enregistrement (commune)": [
+        "notice 157 : « Castelnau-d’Estrétefonds » → « Ifs »"
+    ]
+}

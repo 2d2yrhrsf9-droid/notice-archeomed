@@ -1,22 +1,36 @@
 # Campagne fictive de dépôts
 
-Run 52288012532, version 3.130, 2026-12-28 12:30 UTC.
+Run 52298500329, version 3.131, 2026-12-28 13:25 UTC.
 
 WordPress jetable dans la machine de GitHub : MariaDB, cinq processus PHP (8.3, Imagick), « max_execution_time » 120 s, 64 Mo par envoi, mémoire 256 Mo, protection anti-robot suspendue, faux sDrive, sites extérieurs bloqués.
 
 ## Les écarts relevés
 
-Aucun écart entre l’attendu et le constaté.
+### Envoi invalide accepté (1)
+
+- sorte « commune », référence MHALB7
+
+### Notice en double en base (1)
+
+- notice 157 : fiches 156 et 157
+
+### Référence affichée différente de la fiche (1)
+
+- notice 157 : EENDWD / MHALB7
+
+### Champ modifié à l’enregistrement (commune) (1)
+
+- notice 157 : « Castelnau-d’Estrétefonds » → « Ifs »
 
 Pour reproduire un écart : « notice N » est la notice N de « plan.json » (tous ses champs, figures et textes), déposée par « .github/essais/campagne/deposer.php » ; son adresse est resp.cN@example.invalid.
 
 ## Les dépôts
 
-1090 envois ; **1000 notices acceptées** sur 1000 composées.
-Temps de réponse d’un envoi : médiane 0.31 s, 95 % sous 3 s, maximum 5.56 s (les salves font attendre leur tour devant cinq processus).
+1091 envois ; **1000 notices acceptées** sur 1000 composées.
+Temps de réponse d’un envoi : médiane 0.22 s, 95 % sous 1.51 s, maximum 7.24 s (les salves font attendre leur tour devant cinq processus).
 
-- Cent dix à la même seconde, plafonds du plugin en place : 110 envois en 50 s — {"acceptee":101,"refus:quota":9}
-- Campagne, plafonds levés : 941 envois en 640 s — {"refus:texte_long":17,"refus:champs":46,"acceptee":860,"refus:texte":2,"refus:fichier_format":6,"refus:fichiers_total":4,"refus:trop_lourd":2,"refus:piege":2,"refus:fichiers_nombre":2}
+- Cent dix à la même seconde, plafonds du plugin en place : 110 envois en 47 s — {"acceptee":100,"refus:quota":10}
+- Campagne, plafonds levés : 942 envois en 640 s — {"refus:champs":45,"acceptee":862,"refus:texte_long":17,"refus:texte":2,"refus:fichier_format":6,"refus:fichiers_total":4,"refus:trop_lourd":2,"refus:piege":2,"refus:fichiers_nombre":2}
 - Reprises des refusés : 39 envois en 23 s — {"acceptee":39}
 - 11 salves de vingt à cinquante envois simultanés.
 
@@ -24,25 +38,26 @@ Temps de réponse d’un envoi : médiane 0.31 s, 95 % sous 3 s, maximum 5.56 s 
 
 | sorte → réponse | nombre |
 | --- | --- |
-| cadre_absent → refus:champs (cadre) [HTTP 302] | 3 |
-| cadre_exclu → refus:champs (cadre_exclu) [HTTP 200] | 3 |
+| cadre_absent → refus:champs (cadre) [HTTP 200] | 3 |
+| cadre_exclu → refus:champs (cadre_exclu) [HTTP 302] | 3 |
 | cadre_seul → refus:champs (cadre_seul) [HTTP 200] | 1 |
 | cadre_seul → refus:champs (cadre_seul) [HTTP 302] | 1 |
-| commune → refus:champs (commune) [HTTP 200] | 3 |
-| courriel → refus:champs (resp_email) [HTTP 302] | 3 |
-| departement → refus:champs (departement) [HTTP 302] | 2 |
-| lourd42 → refus:fichiers_total [HTTP 200] | 2 |
-| lourd42 → refus:fichiers_total [HTTP 302] | 2 |
+| commune → acceptee [HTTP 302] | 1 |
+| commune → refus:champs (commune) [HTTP 302] | 2 |
+| courriel → refus:champs (resp_email) [HTTP 200] | 3 |
+| departement → refus:champs (departement) [HTTP 200] | 2 |
+| lourd42 → refus:fichiers_total [HTTP 200] | 1 |
+| lourd42 → refus:fichiers_total [HTTP 302] | 3 |
 | lourd70 → refus:trop_lourd [HTTP 302] | 2 |
-| matiere → refus:champs (rubrique_matiere) [HTTP 302] | 3 |
-| periode → refus:champs (pactols_periods) [HTTP 200] | 1 |
-| periode → refus:champs (pactols_periods) [HTTP 302] | 2 |
+| matiere → refus:champs (rubrique_matiere) [HTTP 200] | 3 |
+| periode → refus:champs (pactols_periods) [HTTP 200] | 2 |
+| periode → refus:champs (pactols_periods) [HTTP 302] | 1 |
 | piege → refus:piege [HTTP 200] | 1 |
 | piege → refus:piege [HTTP 302] | 1 |
 | png → refus:fichier_format [HTTP 200] | 3 |
 | png → refus:fichier_format [HTTP 302] | 3 |
-| sujet → refus:champs (pactols_subjects) [HTTP 200] | 2 |
-| texte_vide → refus:texte (texte) [HTTP 302] | 2 |
+| sujet → refus:champs (pactols_subjects) [HTTP 302] | 2 |
+| texte_vide → refus:texte (texte) [HTTP 200] | 2 |
 | trop_de_figures → refus:fichiers_nombre [HTTP 302] | 2 |
 
 ### Refus de notices valables ou à reprendre
@@ -51,39 +66,39 @@ Temps de réponse d’un envoi : médiane 0.31 s, 95 % sous 3 s, maximum 5.56 s 
 | --- | --- |
 | campagne, alt_vide → refus:champs illus_alt_1 | 22 |
 | campagne, texte_long → refus:texte_long  | 17 |
-| plafonds → refus:quota  | 9 |
+| plafonds → refus:quota  | 10 |
 
 ### La saisie rendue après un refus
 
 | cas | nombre |
 | --- | --- |
-| texte_long : saisie rendue | 17 |
 | alt_vide : saisie rendue | 22 |
+| texte_long : saisie rendue | 17 |
 | courriel : saisie rendue | 3 |
 | periode : saisie rendue | 3 |
 
 ## La file et les courriels
 
-1000 fiches en base, états : {"envoyee":1000} ; 1000 références distinctes.
-2330 courriels interceptés (aucun parti), dont 1000 références distinctes adressées à la rédaction.
+1001 fiches en base, états : {"envoyee":1001} ; 1001 références distinctes.
+2332 courriels interceptés (aucun parti), dont 1001 références distinctes adressées à la rédaction.
 
 | objet (réduit) | nombre |
 | --- | --- |
-| Copie de votre notice - Archéologie médiévale | 1227 |
+| Copie de votre notice - Archéologie médiévale | 1228 |
 | Notice Archéomed - Prény (Meurthe-et-Moselle), Château, salle de l’Échiquier, parcelle ZC N — N — réf. … | 5 |
-| Notice Archéomed - Y (Somme), Rue du Four-à-Chaux, parcelle ZC N — N — réf. … | 4 |
-| Notice Archéomed - Prény (Meurthe-et-Moselle), Les Grands Champs, parcelle ZC N — N — réf. … | 4 |
 | Notice Archéomed - Castelnau-d’Estrétefonds (Haute-Garonne), N, rue des Carmes, parcelle AB N — N — réf. … | 4 |
 | Notice Archéomed - Prény (Meurthe-et-Moselle), Prieuré Sainte-Foy, parcelle AB N — N — réf. … | 4 |
-| Notice Archéomed - Thue et Mue (Calvados), Église Saint-Étienne, parcelle ZC N — N-N — réf. … | 3 |
-| Notice Archéomed - Caen (Calvados), Lœuilly-le-Bas, parcelle AB N — N — réf. … | 3 |
+| Notice Archéomed - Y (Somme), Rue du Four-à-Chaux, parcelle ZC N — N — réf. … | 4 |
+| Notice Archéomed - Prény (Meurthe-et-Moselle), Les Grands Champs, parcelle ZC N — N — réf. … | 4 |
 | Notice Archéomed - Saint-Martin-du-Mont (Saône-et-Loire), La Butte aux Moines, parcelle ZC N — N — réf. … | 3 |
-| Notice Archéomed - Saint-Denis (Seine-Saint-Denis), Le Clos d’Aumône, parcelle ZC N — N-N — réf. … | 3 |
-| Notice Archéomed - Villeneuve (Aveyron), Église Saint-Étienne, parcelle ZC N — N — réf. … | 3 |
+| Notice Archéomed - Caen (Calvados), Lœuilly-le-Bas, parcelle AB N — N — réf. … | 3 |
+| Notice Archéomed - Cluny (Saône-et-Loire), La Butte aux Moines, parcelle ZC N — N — réf. … | 3 |
+| Notice Archéomed - Saint-Martin-du-Mont (Ain), Prieuré Sainte-Foy, parcelle ZC N — N — réf. … | 3 |
 | Notice Archéomed - Y (Somme), N, rue des Carmes, parcelle AB N — N — réf. … | 3 |
-| Notice Archéomed - Ambérieu-en-Bugey (Ain), Rue du Four-à-Chaux, parcelle ZC N — N — réf. … | 3 |
-| Notice Archéomed - Saint-Martin-du-Mont (Côte-d’Or), N, rue des Carmes, parcelle OD N — N — réf. … | 3 |
-| Notice Archéomed - Vix (Côte-d’Or), Château, salle de l’Échiquier, parcelle AB N — N — réf. … | 3 |
+| Notice Archéomed - Castelnau-d’Estrétefonds (Haute-Garonne), La Butte aux Moines, parcelle OD N — N — réf. … | 3 |
+| Notice Archéomed - Aÿ-Champagne (Marne), Lœuilly-le-Bas, parcelle OD N — N — réf. … | 3 |
+| Notice Archéomed - Ambérieu-en-Bugey (Ain), Le Clos d’Aumône, parcelle AB N — N — réf. … | 3 |
+| Notice Archéomed - Béthisy-Saint-Pierre (Oise), Le Clos d’Aumône, parcelle OD N — N — réf. … | 3 |
 
 ## Les figures et leur accessibilité
 
@@ -151,24 +166,24 @@ Notices encore à ranger sur le faux sDrive : 0.
 
 ## Le planificateur
 
-WP-Cron est resté actif pendant les dépôts, comme sur le site : à la fin des dépôts, 665 notices étaient encore en route.
-Quatre passages concurrents, 116 tours, 838 s ; restent en route : 0.
-Rangement sur le faux sDrive : 5 notices à ranger au départ, 0 à l'arrivée, 5 s ; état : {"le":1798459901,"raison":"ok","rangees":0}.
+WP-Cron est resté actif pendant les dépôts, comme sur le site : à la fin des dépôts, 601 notices étaient encore en route.
+Quatre passages concurrents, 89 tours, 602 s ; restent en route : 0.
+Rangement sur le faux sDrive : 4 notices à ranger au départ, 0 à l'arrivée, 3 s ; état : {"le":1798463565,"raison":"ok","rangees":4}.
 Événements restant au tableau de WordPress : 13.
 
 ## Le fascicule en Métopes 3.1
 
-Liste des notices dans l’administration : HTTP 200 en 0.2 s.
+Liste des notices dans l’administration : HTTP 200 en 0.1 s.
 
 | rubrique | notices | retrouvées | images | taille | par le web (120 s au plus) | en ligne de commande |
 | --- | --- | --- | --- | --- | --- | --- |
-| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 209 | 24193 Ko | HTTP 200 en 1.6 s |  |
-| II. Constructions et habitats ecclésiastiques | 143 | 143 | 215 | 24548 Ko | HTTP 200 en 1.6 s |  |
-| III. Constructions et habitats fortifiés | 143 | 143 | 222 | 26029 Ko | HTTP 200 en 1.7 s |  |
-| IV. Sépultures et nécropoles | 143 | 143 | 222 | 25355 Ko | HTTP 200 en 1.6 s |  |
-| V. Installations artisanales | 143 | 143 | 223 | 25322 Ko | HTTP 200 en 1.7 s |  |
-| VI. Archéologie subaquatique | 143 | 143 | 217 | 24164 Ko | HTTP 200 en 1.6 s |  |
-| VII. Diverses chroniques | 143 | 143 | 208 | 23273 Ko | HTTP 200 en 1.6 s |  |
+| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 209 | 24223 Ko | HTTP 200 en 0.9 s |  |
+| II. Constructions et habitats ecclésiastiques | 143 | 143 | 215 | 24579 Ko | HTTP 200 en 0.9 s |  |
+| III. Constructions et habitats fortifiés | 143 | 143 | 222 | 26071 Ko | HTTP 200 en 1 s |  |
+| IV. Sépultures et nécropoles | 144 | 144 | 222 | 25395 Ko | HTTP 200 en 0.9 s |  |
+| V. Installations artisanales | 143 | 143 | 223 | 25343 Ko | HTTP 200 en 0.9 s |  |
+| VI. Archéologie subaquatique | 143 | 143 | 217 | 24204 Ko | HTTP 200 en 0.9 s |  |
+| VII. Diverses chroniques | 143 | 143 | 208 | 23297 Ko | HTTP 200 en 0.9 s |  |
 
 ## Le fascicule en Métopes 3.2
 
@@ -176,17 +191,17 @@ Liste des notices dans l’administration : HTTP 200 en 0.1 s.
 
 | rubrique | notices | retrouvées | images | taille | par le web (120 s au plus) | en ligne de commande |
 | --- | --- | --- | --- | --- | --- | --- |
-| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 209 | 24197 Ko | HTTP 200 en 1.6 s |  |
-| II. Constructions et habitats ecclésiastiques | 143 | 143 | 215 | 24553 Ko | HTTP 200 en 1.6 s |  |
-| III. Constructions et habitats fortifiés | 143 | 143 | 222 | 26033 Ko | HTTP 200 en 1.8 s |  |
-| IV. Sépultures et nécropoles | 143 | 143 | 222 | 25359 Ko | HTTP 200 en 1.8 s |  |
-| V. Installations artisanales | 143 | 143 | 223 | 25326 Ko | HTTP 200 en 1.7 s |  |
-| VI. Archéologie subaquatique | 143 | 143 | 217 | 24169 Ko | HTTP 200 en 1.7 s |  |
-| VII. Diverses chroniques | 143 | 143 | 208 | 23278 Ko | HTTP 200 en 1.6 s |  |
+| I. Constructions et habitats civils – Environnement rural et urbain | 142 | 142 | 209 | 24227 Ko | HTTP 200 en 0.9 s |  |
+| II. Constructions et habitats ecclésiastiques | 143 | 143 | 215 | 24584 Ko | HTTP 200 en 0.9 s |  |
+| III. Constructions et habitats fortifiés | 143 | 143 | 222 | 26076 Ko | HTTP 200 en 1 s |  |
+| IV. Sépultures et nécropoles | 144 | 144 | 222 | 25400 Ko | HTTP 200 en 1 s |  |
+| V. Installations artisanales | 143 | 143 | 223 | 25348 Ko | HTTP 200 en 1 s |  |
+| VI. Archéologie subaquatique | 143 | 143 | 217 | 24208 Ko | HTTP 200 en 0.9 s |  |
+| VII. Diverses chroniques | 143 | 143 | 208 | 23301 Ko | HTTP 200 en 0.9 s |  |
 
 ## L'export du numéro sur le faux sDrive
 
-Durée : 1084 s ; export encore en cours : non. Pas manqués : 0.
+Durée : 730 s ; export encore en cours : non. Pas manqués : 0.
 
 - I. Constructions et habitats civils – Environnement rural et urbain : ok, 421 fichiers, 209 figures, 19 avis au lisez-moi
 - II. Constructions et habitats ecclésiastiques : ok, 433 fichiers, 215 figures, 14 avis au lisez-moi
@@ -198,29 +213,26 @@ Durée : 1084 s ; export encore en cours : non. Pas manqués : 0.
 
 ## Aucun courriel sorti
 
-- courriels interceptés par « pre_wp_mail » : 2330 ;
+- courriels interceptés par « pre_wp_mail » : 2332 ;
 - passés par « sendmail » malgré tout : 0 ;
 - paquets vers un port SMTP (tous rejetés) : 0 ;
 - serveur SMTP à l'écoute sur la machine : 0.
 
 ## Le journal de WordPress
 
-- erreurs fatales PHP : 0 ; avertissements : 7 ; notices : 0 ; obsolescences : 0 ; erreurs de la base : 11.
+- erreurs fatales PHP : 0 ; avertissements : 7 ; notices : 0 ; obsolescences : 0 ; erreurs de la base : 0.
 
 Messages les plus fréquents (nombres remplacés) :
 
          22 Notice Archeomed: missing required fields: illus_alt_N
          17 Notice Archeomed: notice text over the word limit.
-          9 Notice Archeomed: plafond global de dépôts atteint.
-          8 WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', N) AS UNSIGN
+         10 Notice Archeomed: plafond global de dépôts atteint.
           6 Notice Archeomed: upload error: upload_ext
           5 PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendr
           4 Notice Archeomed: upload error: upload_total_size
-          3 WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\_compteur\_%\_na\_envois\_global' made by require('wp-blog-header.ph
           3 Notice Archeomed: missing required fields: rubrique_matiere
           3 Notice Archeomed: missing required fields: resp_email
           3 Notice Archeomed: missing required fields: pactols_periods
-          3 Notice Archeomed: missing required fields: commune
           3 Notice Archeomed: missing required fields: cadre_exclu
           3 Notice Archeomed: missing required fields: cadre
           2 Notice Archeomed: upload error: upload_too_many
@@ -228,30 +240,32 @@ Messages les plus fréquents (nombres remplacés) :
           2 Notice Archeomed: missing required fields: texte
           2 Notice Archeomed: missing required fields: pactols_subjects
           2 Notice Archeomed: missing required fields: departement
+          2 Notice Archeomed: missing required fields: commune
           2 Notice Archeomed: missing required fields: cadre_seul
           2 Notice Archeomed: honeypot triggered.
           1 PHP Warning:  wp_version_check(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre
           1 PHP Warning:  wp_update_themes(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre
+          1 Erreur d’événement de déplanification de tâche pour le crochet na_ranger_sur_sdrive. Code d’erreur : could_not_set. Message d’erreur : La liste des évènements planifiés n’a pas pu être sauvegardée.. Données : {"schedule"
 
 ## Le serveur web
 
-Réponses par code :    2158 [200]:     531 [302]: 
+Réponses par code :    2253 [200]:     531 [302]: 
 
-          1 [3949] [Mon Dec 28 11:57:12 2026] PHP Warning:  POST Content-Length of 73585497 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
-          1 [3942] [Mon Dec 28 11:57:11 2026] PHP Warning:  POST Content-Length of 73588809 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
+          1 [3722] [Mon Dec 28 13:02:13 2026] PHP Warning:  POST Content-Length of 73586619 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
+          1 [3720] [Mon Dec 28 13:02:12 2026] PHP Warning:  POST Content-Length of 73589931 bytes exceeds the limit of 67108864 bytes in Unknown on line 0
 
 ## La place occupée
 
 | dossier | taille |
 | --- | --- |
-| wp-content/uploads | 172M |
+| wp-content/uploads | 173M |
 | temporaire du plugin | 4.0K |
 | faux sDrive | 4.3G |
-| le site entier | 325M |
+| le site entier | 326M |
 | dont uploads : témoins à part (106 fichiers) | 0 Mo |
 | dont uploads : aperçus (1516 fichiers) | 168 Mo |
 | dont uploads : autres (2 fichiers) | 0 Mo |
-| base de données | 36 Mo |
+| base de données | 40 Mo |
 
 Le quota réel est de 2 Go. La mesure ci-dessus est prise après le rangement sur sDrive et l'export.
 

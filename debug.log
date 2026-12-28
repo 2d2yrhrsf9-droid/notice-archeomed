@@ -1,108 +1,98 @@
-[28-Dec-2026 11:45:29 UTC] PHP Warning:  wp_version_check(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 11:45:29 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 11:45:29 UTC] PHP Warning:  wp_update_themes(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 11:45:29 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 11:45:30 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:46:33 UTC] Notice Archeomed: plafond global de dépôts atteint.
-[28-Dec-2026 11:47:01 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:47:01 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:47:01 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:47:01 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:47:01 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372021 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:47:13 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:47:19 UTC] Notice Archeomed: missing required fields: commune
-[28-Dec-2026 11:47:20 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:47:27 UTC] Notice Archeomed: missing required fields: commune
-[28-Dec-2026 11:47:34 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:47:35 UTC] Notice Archeomed: missing required fields: commune
-[28-Dec-2026 11:47:59 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:48:09 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:48:13 UTC] Notice Archeomed: missing required fields: departement
-[28-Dec-2026 11:48:20 UTC] Notice Archeomed: missing required fields: departement
-[28-Dec-2026 11:48:31 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:48:31 UTC] Notice Archeomed: missing required fields: resp_email
-[28-Dec-2026 11:48:57 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:48:58 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:49:10 UTC] Notice Archeomed: missing required fields: resp_email
-[28-Dec-2026 11:49:19 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:49:20 UTC] Notice Archeomed: missing required fields: resp_email
-[28-Dec-2026 11:49:23 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:49:30 UTC] Notice Archeomed: missing required fields: pactols_periods
-[28-Dec-2026 11:49:40 UTC] Notice Archeomed: missing required fields: pactols_periods
-[28-Dec-2026 11:50:05 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:50:06 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:50:18 UTC] Notice Archeomed: missing required fields: pactols_periods
-[28-Dec-2026 11:50:21 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:50:27 UTC] Notice Archeomed: missing required fields: pactols_subjects
-[28-Dec-2026 11:50:36 UTC] Notice Archeomed: missing required fields: pactols_subjects
-[28-Dec-2026 11:50:39 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:51:03 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:51:14 UTC] Notice Archeomed: missing required fields: cadre_exclu
-[28-Dec-2026 11:51:22 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:51:24 UTC] Notice Archeomed: missing required fields: cadre_exclu
-[28-Dec-2026 11:51:29 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:51:33 UTC] Notice Archeomed: missing required fields: cadre_exclu
-[28-Dec-2026 11:51:42 UTC] Notice Archeomed: missing required fields: cadre_seul
-[28-Dec-2026 11:52:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:52:15 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:52:22 UTC] Notice Archeomed: missing required fields: cadre_seul
-[28-Dec-2026 11:52:29 UTC] Notice Archeomed: missing required fields: cadre
-[28-Dec-2026 11:52:32 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:52:36 UTC] Notice Archeomed: missing required fields: cadre
-[28-Dec-2026 11:52:37 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:53:00 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372380 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:53:00 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372380 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:53:00 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\_compteur\_%\_na\_envois\_global' made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, {closure}
-[28-Dec-2026 11:53:01 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\_compteur\_%\_na\_envois\_global' made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, {closure}
-[28-Dec-2026 11:53:01 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372381 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:53:01 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:53:13 UTC] Notice Archeomed: missing required fields: cadre
-[28-Dec-2026 11:53:14 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:53:18 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:53:22 UTC] Notice Archeomed: missing required fields: rubrique_matiere
-[28-Dec-2026 11:53:31 UTC] Notice Archeomed: missing required fields: rubrique_matiere
-[28-Dec-2026 11:53:53 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\_compteur\_%\_na\_envois\_global' made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, {closure}
-[28-Dec-2026 11:53:53 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:53:56 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:54:09 UTC] Notice Archeomed: missing required fields: rubrique_matiere
-[28-Dec-2026 11:54:16 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:54:20 UTC] Notice Archeomed: missing required fields: texte
-[28-Dec-2026 11:54:48 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372488 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:54:48 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:54:49 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372489 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:54:49 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:54:58 UTC] Notice Archeomed: missing required fields: texte
-[28-Dec-2026 11:55:06 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 11:55:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:55:16 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 11:55:22 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:55:26 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 11:55:54 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372554 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:56:05 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 11:56:09 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:56:13 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 11:56:13 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:56:22 UTC] Notice Archeomed: upload error: upload_ext
-[28-Dec-2026 11:56:30 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 11:56:36 UTC] Notice Archeomed: missing required fields: illus_alt_1
-[28-Dec-2026 11:56:59 UTC] WordPress database error Deadlock found when trying to get lock; try restarting transaction for query DELETE FROM wp_options WHERE option_name LIKE 'na\\_page\\_%' AND CAST(SUBSTRING_INDEX(option_value, '|', 1) AS UNSIGNED) < 1798372619 made by require('wp-blog-header.php'), require_once('wp-load.php'), require_once('wp-config.php'), require_once('wp-settings.php'), do_action('init'), WP_Hook->do_action, WP_Hook->apply_filters, Notice_Archeomed_Pactols->handle_submission, Notice_Archeomed_Pactols->reserver_la_page
-[28-Dec-2026 11:56:59 UTC] Notice Archeomed: notice text over the word limit.
-[28-Dec-2026 11:57:09 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 11:57:09 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 11:57:10 UTC] Notice Archeomed: upload error: upload_total_size
-[28-Dec-2026 11:57:11 UTC] Notice Archeomed: requête de 73588809 octets vidée par post_max_size.
-[28-Dec-2026 11:57:12 UTC] Notice Archeomed: requête de 73585497 octets vidée par post_max_size.
-[28-Dec-2026 11:57:13 UTC] Notice Archeomed: honeypot triggered.
-[28-Dec-2026 11:57:14 UTC] Notice Archeomed: honeypot triggered.
-[28-Dec-2026 11:57:15 UTC] Notice Archeomed: upload error: upload_too_many
-[28-Dec-2026 11:57:16 UTC] Notice Archeomed: upload error: upload_too_many
-[28-Dec-2026 12:11:45 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
-[28-Dec-2026 12:11:59 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_version_check(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_update_themes(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 12:50:37 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 12:50:38 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:34 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:51:35 UTC] Notice Archeomed: plafond global de dépôts atteint.
+[28-Dec-2026 12:52:02 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:52:02 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:52:07 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:52:08 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:52:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:52:20 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 12:52:22 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:52:36 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:52:37 UTC] Notice Archeomed: missing required fields: commune
+[28-Dec-2026 12:53:00 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:53:10 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:53:14 UTC] Notice Archeomed: missing required fields: departement
+[28-Dec-2026 12:53:21 UTC] Notice Archeomed: missing required fields: departement
+[28-Dec-2026 12:53:31 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:53:33 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 12:53:59 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:54:00 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:54:12 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 12:54:21 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:54:21 UTC] Notice Archeomed: missing required fields: resp_email
+[28-Dec-2026 12:54:26 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:54:31 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 12:54:42 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 12:55:07 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:55:07 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:55:19 UTC] Notice Archeomed: missing required fields: pactols_periods
+[28-Dec-2026 12:55:22 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:55:24 UTC] Erreur d’événement de déplanification de tâche pour le crochet na_ranger_sur_sdrive. Code d’erreur : could_not_set. Message d’erreur : La liste des évènements planifiés n’a pas pu être sauvegardée.. Données : {"schedule":false,"args":[]}
+[28-Dec-2026 12:55:28 UTC] Notice Archeomed: missing required fields: pactols_subjects
+[28-Dec-2026 12:55:37 UTC] Notice Archeomed: missing required fields: pactols_subjects
+[28-Dec-2026 12:55:40 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:56:05 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:56:16 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 12:56:23 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:56:25 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 12:56:31 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:56:34 UTC] Notice Archeomed: missing required fields: cadre_exclu
+[28-Dec-2026 12:56:43 UTC] Notice Archeomed: missing required fields: cadre_seul
+[28-Dec-2026 12:57:12 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:57:14 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:57:23 UTC] Notice Archeomed: missing required fields: cadre_seul
+[28-Dec-2026 12:57:30 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 12:57:33 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:57:37 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 12:57:39 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:58:03 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:58:14 UTC] Notice Archeomed: missing required fields: cadre
+[28-Dec-2026 12:58:15 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:58:20 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:58:23 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 12:58:32 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 12:58:54 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:58:55 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:59:10 UTC] Notice Archeomed: missing required fields: rubrique_matiere
+[28-Dec-2026 12:59:18 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 12:59:20 UTC] Notice Archeomed: missing required fields: texte
+[28-Dec-2026 12:59:50 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 12:59:51 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:00:00 UTC] Notice Archeomed: missing required fields: texte
+[28-Dec-2026 13:00:08 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:00:17 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:00:17 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:00:23 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:00:27 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:01:06 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:01:11 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:01:14 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:01:15 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:01:23 UTC] Notice Archeomed: upload error: upload_ext
+[28-Dec-2026 13:01:32 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:01:38 UTC] Notice Archeomed: missing required fields: illus_alt_1
+[28-Dec-2026 13:02:00 UTC] Notice Archeomed: notice text over the word limit.
+[28-Dec-2026 13:02:10 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:02:10 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:02:11 UTC] Notice Archeomed: upload error: upload_total_size
+[28-Dec-2026 13:02:12 UTC] Notice Archeomed: requête de 73589931 octets vidée par post_max_size.
+[28-Dec-2026 13:02:13 UTC] Notice Archeomed: requête de 73586619 octets vidée par post_max_size.
+[28-Dec-2026 13:02:14 UTC] Notice Archeomed: honeypot triggered.
+[28-Dec-2026 13:02:15 UTC] Notice Archeomed: honeypot triggered.
+[28-Dec-2026 13:02:16 UTC] Notice Archeomed: upload error: upload_too_many
+[28-Dec-2026 13:02:17 UTC] Notice Archeomed: upload error: upload_too_many
+[28-Dec-2026 13:12:48 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374
+[28-Dec-2026 13:12:56 UTC] PHP Warning:  wp_update_plugins(): Une erreur imprévue s’est produite. Il pourrait y avoir un problème avec WordPress.org ou la configuration de ce serveur. Si vous continuez à rencontrer ce problème, veuillez vous rendre sur les <a href="https://wpfr.net/support">forums de support</a>. (WordPress n’a pas pu établir de connexion sécurisée vers WordPress.org. Veuillez contacter l’administrateur ou l’administratrice de votre serveur.) in /tmp/wp/wp-includes/functions.php on line 6374

@@ -1,5 +1,5 @@
 Paquet de la rubrique : VII. Diverses chroniques
-Exporté le 28 décembre 2026 à 12:30
+Exporté le 28 décembre 2026 à 13:25
 
 143 notice(s), 208 illustration(s).
 
@@ -22,19 +22,19 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
 Ce qui n'a pas pu être fait :
-  - Béthisy-Saint-Pierre (réf. KSQMOZ) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-951.ai ») — https://transfert.example.invalid/d/951-2.
-  - Caen (réf. 7LY9BZ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-853.ai ») — https://transfert.example.invalid/d/853-0.
-  - Châlons-en-Champagne (réf. VI18HB) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-230.ai ») — https://transfert.example.invalid/d/230-0.
-  - Châlons-en-Champagne (réf. PVWKTY) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-433.ai ») — https://transfert.example.invalid/d/433-0.
-  - L'Haÿ-les-Roses (réf. 62KKMM) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-552.ai ») — https://transfert.example.invalid/d/552-1.
-  - Perpignan (réf. GCHDQT) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-699.ai ») — https://transfert.example.invalid/d/699-0.
-  - Saint-Martin-du-Mont (réf. WY8WHI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-804.ai ») — https://transfert.example.invalid/d/804-0.
-  - Caen (réf. EFMANS) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-986.ai ») — https://transfert.example.invalid/d/986-2.
-  - Évreux (réf. PCNGP4) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-937.ai ») — https://transfert.example.invalid/d/937-1.
-  - L’Isle-Adam (réf. 53TKIV) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-167.ai ») — https://transfert.example.invalid/d/167-0.
-  - Perpignan (réf. O6OJVH) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-69.ai ») — https://transfert.example.invalid/d/69-2.
-  - Saint-Martin-du-Mont (réf. HRCGVF) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-916.ai ») — https://transfert.example.invalid/d/916-2.
-  - Y (réf. G8BJ6V) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-545.ai ») — https://transfert.example.invalid/d/545-1.
+  - Béthisy-Saint-Pierre (réf. JEVFDW) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-951.ai ») — https://transfert.example.invalid/d/951-2.
+  - Caen (réf. SXARUV) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-853.ai ») — https://transfert.example.invalid/d/853-0.
+  - Châlons-en-Champagne (réf. OYN7WZ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-230.ai ») — https://transfert.example.invalid/d/230-0.
+  - Châlons-en-Champagne (réf. IHOAW4) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-433.ai ») — https://transfert.example.invalid/d/433-0.
+  - L'Haÿ-les-Roses (réf. FRNBVW) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-552.ai ») — https://transfert.example.invalid/d/552-1.
+  - Perpignan (réf. GCSIKX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-699.ai ») — https://transfert.example.invalid/d/699-0.
+  - Saint-Martin-du-Mont (réf. QLTUUG) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-804.ai ») — https://transfert.example.invalid/d/804-0.
+  - Caen (réf. VV09YH) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-986.ai ») — https://transfert.example.invalid/d/986-2.
+  - Évreux (réf. SAECS9) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-937.ai ») — https://transfert.example.invalid/d/937-1.
+  - L’Isle-Adam (réf. JGJI09) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-167.ai ») — https://transfert.example.invalid/d/167-0.
+  - Perpignan (réf. 6QYYKT) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-69.ai ») — https://transfert.example.invalid/d/69-2.
+  - Saint-Martin-du-Mont (réf. 3BIMCL) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-916.ai ») — https://transfert.example.invalid/d/916-2.
+  - Y (réf. WZFHTJ) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-545.ai ») — https://transfert.example.invalid/d/545-1.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

@@ -1,5 +1,5 @@
 Paquet de la rubrique : I. Constructions et habitats civils – Environnement rural et urbain
-Exporté le 28 décembre 2026 à 12:15
+Exporté le 28 décembre 2026 à 13:14
 
 142 notice(s), 209 illustration(s).
 
@@ -22,25 +22,25 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
 Ce qui n'a pas pu être fait :
-  - Villeneuve (réf. QTHPSX) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-448.ai ») — https://transfert.example.invalid/d/448-1.
-  - Villeneuve (réf. MVAY77) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-854.ai ») — https://transfert.example.invalid/d/854-0.
-  - Caen (réf. ZVF5W2) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-294.ai ») — https://transfert.example.invalid/d/294-0.
-  - Caen (réf. ZVF5W2) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-294.ai ») — https://transfert.example.invalid/d/294-1.
-  - Châlons-en-Champagne (réf. 7L3UM2) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-259.ai ») — https://transfert.example.invalid/d/259-1.
-  - Cluny (réf. RWXAFF) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-413.ai ») — https://transfert.example.invalid/d/413-1.
-  - Cluny (réf. RWXAFF) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-413.ai ») — https://transfert.example.invalid/d/413-2.
-  - Évreux (réf. I1EONS) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-693.ai ») — https://transfert.example.invalid/d/693-1.
-  - Fontevraud-l’Abbaye (réf. DVFS09) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-910.ai ») — https://transfert.example.invalid/d/910-0.
-  - L'Haÿ-les-Roses (réf. EW3RG0) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-784.ai ») — https://transfert.example.invalid/d/784-2.
-  - L'Haÿ-les-Roses (réf. 1OCPTP) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-987.ai ») — https://transfert.example.invalid/d/987-1.
-  - Saint-Martin-du-Mont (réf. CC11LE) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-966.ai ») — https://transfert.example.invalid/d/966-0.
-  - Saint-Rémy-de-Provence (réf. 0UQKOR) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-938.ai ») — https://transfert.example.invalid/d/938-1.
-  - Sainte-Mère-Église (réf. SQLCLB) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-441.ai ») — https://transfert.example.invalid/d/441-1.
-  - Sainte-Mère-Église (réf. WXNTOX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-917.ai ») — https://transfert.example.invalid/d/917-0.
-  - Sainte-Mère-Église (réf. WXNTOX) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-917.ai ») — https://transfert.example.invalid/d/917-2.
-  - Villeneuve (réf. 11R2QG) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-742.ai ») — https://transfert.example.invalid/d/742-0.
-  - Vix (réf. U1CYC7) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-791.ai ») — https://transfert.example.invalid/d/791-0.
-  - Villeneuve (réf. VCNMHN) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-672.ai ») — https://transfert.example.invalid/d/672-1.
+  - Villeneuve (réf. AZWWSI) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-448.ai ») — https://transfert.example.invalid/d/448-1.
+  - Villeneuve (réf. NY8PHX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-854.ai ») — https://transfert.example.invalid/d/854-0.
+  - Caen (réf. ZWZI3K) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-294.ai ») — https://transfert.example.invalid/d/294-0.
+  - Caen (réf. ZWZI3K) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-294.ai ») — https://transfert.example.invalid/d/294-1.
+  - Châlons-en-Champagne (réf. ZHCG0Z) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-259.ai ») — https://transfert.example.invalid/d/259-1.
+  - Cluny (réf. QTLCML) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-413.ai ») — https://transfert.example.invalid/d/413-1.
+  - Cluny (réf. QTLCML) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-413.ai ») — https://transfert.example.invalid/d/413-2.
+  - Évreux (réf. F2OV9O) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-693.ai ») — https://transfert.example.invalid/d/693-1.
+  - Fontevraud-l’Abbaye (réf. CXUZWC) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-910.ai ») — https://transfert.example.invalid/d/910-0.
+  - L'Haÿ-les-Roses (réf. CYVPDB) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-784.ai ») — https://transfert.example.invalid/d/784-2.
+  - L'Haÿ-les-Roses (réf. F2WRB4) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-987.ai ») — https://transfert.example.invalid/d/987-1.
+  - Saint-Martin-du-Mont (réf. GI5ONE) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-966.ai ») — https://transfert.example.invalid/d/966-0.
+  - Saint-Rémy-de-Provence (réf. ZEWLD9) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-938.ai ») — https://transfert.example.invalid/d/938-1.
+  - Sainte-Mère-Église (réf. B5JKME) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-441.ai ») — https://transfert.example.invalid/d/441-1.
+  - Sainte-Mère-Église (réf. WMS3WQ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-917.ai ») — https://transfert.example.invalid/d/917-0.
+  - Sainte-Mère-Église (réf. WMS3WQ) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-917.ai ») — https://transfert.example.invalid/d/917-2.
+  - Villeneuve (réf. BFTFLR) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-742.ai ») — https://transfert.example.invalid/d/742-0.
+  - Vix (réf. B7VZ85) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-791.ai ») — https://transfert.example.invalid/d/791-0.
+  - Villeneuve (réf. I7EUSS) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-672.ai ») — https://transfert.example.invalid/d/672-1.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

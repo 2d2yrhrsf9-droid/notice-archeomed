@@ -1,5 +1,5 @@
 Paquet de la rubrique : VI. Archéologie subaquatique
-Exporté le 28 décembre 2026 à 12:27
+Exporté le 28 décembre 2026 à 13:23
 
 143 notice(s), 217 illustration(s).
 
@@ -22,16 +22,16 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
 Ce qui n'a pas pu être fait :
-  - Caen (réf. FUNZPF) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-824.ai ») — https://transfert.example.invalid/d/824-2.
-  - Cluny (réf. P7AFJZ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-649.ai ») — https://transfert.example.invalid/d/649-0.
-  - Aÿ-Champagne (réf. PJNLJM) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-838.ai ») — https://transfert.example.invalid/d/838-0.
-  - Évreux (réf. WEE9KO) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-614.ai ») — https://transfert.example.invalid/d/614-0.
-  - Fontevraud-l’Abbaye (réf. VMBCXP) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-943.ai ») — https://transfert.example.invalid/d/943-0.
-  - L’Isle-Adam (réf. MKDLOY) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-117.ai ») — https://transfert.example.invalid/d/117-0.
-  - Prény (réf. ZXYQZO) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-509.ai ») — https://transfert.example.invalid/d/509-0.
-  - Saint-Germain-en-Laye (réf. BSCTQL) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-19.ai ») — https://transfert.example.invalid/d/19-0.
-  - Villeneuve (réf. GEDIMU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-887.ai ») — https://transfert.example.invalid/d/887-0.
-  - Saint-Germain-en-Laye (réf. XPYA25) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-222.ai ») — https://transfert.example.invalid/d/222-0.
+  - Caen (réf. B8XHEV) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-824.ai ») — https://transfert.example.invalid/d/824-2.
+  - Cluny (réf. 65VRHZ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-649.ai ») — https://transfert.example.invalid/d/649-0.
+  - Aÿ-Champagne (réf. EPIDWT) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-838.ai ») — https://transfert.example.invalid/d/838-0.
+  - Évreux (réf. FAIWOB) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-614.ai ») — https://transfert.example.invalid/d/614-0.
+  - Fontevraud-l’Abbaye (réf. J5XQDI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-943.ai ») — https://transfert.example.invalid/d/943-0.
+  - L’Isle-Adam (réf. HQKLZG) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-117.ai ») — https://transfert.example.invalid/d/117-0.
+  - Prény (réf. 3RWTSI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-509.ai ») — https://transfert.example.invalid/d/509-0.
+  - Saint-Germain-en-Laye (réf. QDNRBU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-19.ai ») — https://transfert.example.invalid/d/19-0.
+  - Villeneuve (réf. RIHD03) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-887.ai ») — https://transfert.example.invalid/d/887-0.
+  - Saint-Germain-en-Laye (réf. UVORUR) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-222.ai ») — https://transfert.example.invalid/d/222-0.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.
