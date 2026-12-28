@@ -6010,7 +6010,7 @@ $ap_compter = function () {
 };
 $ap_attente = constant( get_class( $plugin ) . '::ATTENTE_D_UN_ENVOI' );
 
-// Un jeton d'avant-hier, que le prochain envoi retenu efface.
+// Un jeton d'avant-hier, que le dépôt laisse — le planificateur l'efface.
 $ap_poser( 'essaivieux000001', ( time() - 2 * DAY_IN_SECONDS ) . '|https://example.org/vieux/' );
 
 $ap_refus = $ap_jouer( $ap_notice( 'essairefus000001', time() - 61, '' ) );
@@ -6023,9 +6023,12 @@ $ap_depot = $ap_jouer( $ap_notice( 'essaidepot000001', time() - 62, '<p>Le four 
 $ap_garde = (string) $ap_lire( 'essaidepot000001' );
 na_verifier( isset( $ap_depot['redirect'] ) && false !== strpos( $ap_depot['redirect'], 'notice_envoyee=1' )
 	&& false !== strpos( $ap_depot['redirect'], 'notice_ref=' ) && $ap_avant + 1 === $ap_compter()
-	&& '|' . $ap_depot['redirect'] === strstr( $ap_garde, '|' ) && null === $ap_lire( 'essaivieux000001' ),
-	'un dépôt répond par la page de confirmation, la retient sous le jeton, et efface les jetons d\'avant-hier',
+	&& '|' . $ap_depot['redirect'] === strstr( $ap_garde, '|' ) && null !== $ap_lire( 'essaivieux000001' ),
+	'un dépôt répond par la page de confirmation et la retient sous le jeton ; il ne balaie pas les jetons d\'avant-hier, qui verrouilleraient la table sous une salve',
 	array( $ap_depot, $ap_garde, $ap_avant, $ap_compter(), $ap_lire( 'essaivieux000001' ) ) );
+Notice_Archeomed_Pactols::balayer_les_lignes_perimees();
+na_verifier( null === $ap_lire( 'essaivieux000001' ) && null !== $ap_lire( 'essaidepot000001' ),
+	'le planificateur efface les jetons d\'avant-hier et garde celui du jour', array( $ap_lire( 'essaivieux000001' ), $ap_lire( 'essaidepot000001' ) ) );
 
 $ap_renvoi = $ap_jouer( $ap_notice( 'essaidepot000001', time() - 63, '<p>Le four du XIIIe siècle.</p>' ) );
 $ap_sondee = $ap_jouer( $ap_sonde( 'essaidepot000001' ) );
