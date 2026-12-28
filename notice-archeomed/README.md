@@ -547,10 +547,20 @@ près) ; la qualité baisse par paliers jusqu'à ce que le fichier tienne. La
 haute définition d'une photographie tient dans la norme de la revue,
 **10 × 15 cm à 300 dpi** (1 181 × 1 772 px), sans jamais agrandir.
 
-### Les TIFF et les PDF, quand le serveur n'a pas Imagick
+### Les TIFF et les PDF, quand le serveur ne sait pas les lire
 
-Sans Imagick, le serveur ne sait pas lire un TIFF ni un PDF. C'est alors le
-**navigateur de l'auteur** qui le lit — UTIF.js pour un TIFF (`assets/utif/`,
+Sans Imagick, le serveur ne sait pas lire un TIFF ni un PDF. Avec Imagick, il
+lit le TIFF, mais pas toujours le PDF : ImageMagick ne dessine un PDF qu'en
+appelant Ghostscript, que beaucoup de serveurs n'ont pas ou que la politique
+d'ImageMagick interdit — le format est alors déclaré, et toute lecture
+échoue. Le serveur **essaie donc pour de bon** : il fabrique un PDF minuscule
+et demande à ImageMagick de le dessiner. Le verdict se garde, et l'essai se
+refait à chaque changement de version du plugin ou d'ImageMagick, au moins une
+fois par jour, et à chaque visite de l'onglet **Hébergement**, qui le montre
+(ligne « Imagick : PDF » : « se lit » ou « ne se lit pas », avec la cause).
+
+Ce que le serveur ne sait pas lire — le TIFF sans Imagick, le PDF que l'essai
+n'a pas su dessiner —, c'est le **navigateur de l'auteur** qui le lit — UTIF.js pour un TIFF (`assets/utif/`,
 chargé seulement dans ce cas), pdf.js pour un PDF (`assets/pdfjs/`, 1,4 Mo,
 chargé seulement quand un auteur choisit un PDF) — et qui en tire des JPEG,
 joints à l'envoi dans des champs cachés par rang de figure (`na_conv_hr_N`,
@@ -576,6 +586,22 @@ rare, fichier abîmé, PDF protégé, lecture qui dépasse une minute), de plus 
 millions de pixels, ou qui ferait dépasser la limite de taille une fois converti.
 Un navigateur sans canvas ou sans `DataTransfer` refuse aussi la conversion.
 Les couleurs suivent le profil de l'image : voir « Les couleurs » ci-dessous.
+
+Une figure que le serveur ne lit pas et que le navigateur n'a pas convertie
+— déposée avant cette conversion, ou par un navigateur qui n'a pas su la
+faire — **ne disparaît pas** : le Word pose à la place de l'image un cadre
+rouge, au style qui s'ôte avant l'import, qui dit pourquoi (« le serveur ne
+sait pas lire ce PDF »), où est l'original (`icono/hr/` dans le dossier, et
+parmi les originaux de la notice) et le **texte de remplacement** à donner à
+l'image qu'on en tirera ; le titre, la légende et les crédits restent à leur
+place. Le lisez-moi du dossier et le courriel de la rédaction disent la même
+cause, en une ligne et en clair, sans recopier l'erreur du système. Rangé et
+vérifié sur sDrive, l'original d'une telle figure quitte le disque du site
+comme les autres, bien qu'il n'ait pas d'aperçu.
+
+Sur un site d'essai, la constante `NA_PDF_ILLISIBLE`, posée à vrai dans
+`wp-config.php`, fait comme si le serveur ne savait pas lire le PDF, Imagick
+restant là pour le TIFF ; `NA_SANS_IMAGICK` fait comme si Imagick manquait.
 
 Les TIFF en 8 et en 16 bits par couche (gris, RVB, CMYK, avec ou sans couche de
 transparence, posée sur du blanc) se lisent dans le formulaire même
@@ -1008,9 +1034,9 @@ tout le texte s'en va : « Inrap (relevé J. Dupont) » reste tel quel.
 La carte montre une vignette de l'image : d'un JPEG, d'un PNG, d'un TIFF
 ou d'un PDF. Le TIFF et le PDF ne s'affichent pas tels quels : le navigateur
 en dessine une vignette pour l'écran seulement (UTIF.js ou pdf.js, chargés à
-ce moment, première page du PDF). Avec Imagick, c'est le serveur qui
-convertit, et rien de cette vignette ne part ; sans lui, c'est la conversion
-du navigateur qui la donne. Un clic l'agrandit dans une fenêtre par-dessus la page, à
+ce moment, première page du PDF). Quand le serveur sait lire le fichier, c'est
+lui qui convertit, et rien de cette vignette ne part ; sinon, c'est la
+conversion du navigateur qui la donne. Un clic l'agrandit dans une fenêtre par-dessus la page, à
 la taille de l'écran : la légende et le texte alternatif s'écrivent mieux
 devant l'image entière. Échap, le bouton « Fermer » ou un clic à côté la
 referment.
