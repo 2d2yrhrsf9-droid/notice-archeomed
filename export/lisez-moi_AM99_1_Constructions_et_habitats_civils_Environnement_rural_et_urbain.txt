@@ -1,7 +1,7 @@
 Paquet de la rubrique : I. Constructions et habitats civils – Environnement rural et urbain
-Exporté le 28 décembre 2026 à 09:59
+Exporté le 28 décembre 2026 à 11:39
 
-142 notice(s), 209 illustration(s).
+15 notice(s), 23 illustration(s).
 
 Les rubriques du numéro partagent ce dossier ; celle-ci y a :
 
@@ -21,26 +21,7 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  version par version : l'export n'y touche jamais.
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
-Ce qui n'a pas pu être fait :
-  - Villeneuve (réf. BZFPNJ) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-448.ai ») — https://transfert.example.invalid/d/448-1.
-  - Villeneuve (réf. UKENCC) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-854.ai ») — https://transfert.example.invalid/d/854-0.
-  - Caen (réf. MBBP7J) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-294.ai ») — https://transfert.example.invalid/d/294-0.
-  - Caen (réf. MBBP7J) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-294.ai ») — https://transfert.example.invalid/d/294-1.
-  - Châlons-en-Champagne (réf. JPXNWF) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-259.ai ») — https://transfert.example.invalid/d/259-1.
-  - Cluny (réf. HCJNU1) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-413.ai ») — https://transfert.example.invalid/d/413-1.
-  - Cluny (réf. HCJNU1) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-413.ai ») — https://transfert.example.invalid/d/413-2.
-  - Évreux (réf. XYZ8PV) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-693.ai ») — https://transfert.example.invalid/d/693-1.
-  - Fontevraud-l’Abbaye (réf. Q6YGVU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-910.ai ») — https://transfert.example.invalid/d/910-0.
-  - L'Haÿ-les-Roses (réf. OVUZC5) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-784.ai ») — https://transfert.example.invalid/d/784-2.
-  - L'Haÿ-les-Roses (réf. UCHL9E) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-987.ai ») — https://transfert.example.invalid/d/987-1.
-  - Saint-Martin-du-Mont (réf. WTMNJZ) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-966.ai ») — https://transfert.example.invalid/d/966-0.
-  - Saint-Rémy-de-Provence (réf. Y2KUV4) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-938.ai ») — https://transfert.example.invalid/d/938-1.
-  - Sainte-Mère-Église (réf. LVUZMD) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-441.ai ») — https://transfert.example.invalid/d/441-1.
-  - Sainte-Mère-Église (réf. FQAUFB) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-917.ai ») — https://transfert.example.invalid/d/917-0.
-  - Sainte-Mère-Église (réf. FQAUFB) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-917.ai ») — https://transfert.example.invalid/d/917-2.
-  - Villeneuve (réf. 63DQLF) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-742.ai ») — https://transfert.example.invalid/d/742-0.
-  - Vix (réf. HT9BVU) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-791.ai ») — https://transfert.example.invalid/d/791-0.
-  - Villeneuve (réf. JQRNLK) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-672.ai ») — https://transfert.example.invalid/d/672-1.
+Toutes les illustrations ont été traitées.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

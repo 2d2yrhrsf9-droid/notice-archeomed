@@ -1,7 +1,7 @@
 Paquet de la rubrique : III. Constructions et habitats fortifiés
-Exporté le 28 décembre 2026 à 10:04
+Exporté le 28 décembre 2026 à 11:40
 
-143 notice(s), 222 illustration(s).
+17 notice(s), 21 illustration(s).
 
 Les rubriques du numéro partagent ce dossier ; celle-ci y a :
 
@@ -21,22 +21,7 @@ originaux/       les fichiers tels que les auteurs les ont envoyés,
                  version par version : l'export n'y touche jamais.
                  Les autres dossiers (indd/, le reste de XML/) non plus.
 
-Ce qui n'a pas pu être fait :
-  - Châlons-en-Champagne (réf. 7LHWIH) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-702.ai ») — https://transfert.example.invalid/d/702-1.
-  - Saint-Martin-du-Mont (réf. PQ3BLL) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-282.ai ») — https://transfert.example.invalid/d/282-1.
-  - Saint-Martin-du-Mont (réf. 9FNMZ9) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-800.ai ») — https://transfert.example.invalid/d/800-0.
-  - Saint-Rémy-de-Provence (réf. 4THAJH) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-681.ai ») — https://transfert.example.invalid/d/681-0.
-  - Thue et Mue (réf. GYJBZF) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-779.ai ») — https://transfert.example.invalid/d/779-0.
-  - Aÿ-Champagne (réf. B47MF5) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-884.ai ») — https://transfert.example.invalid/d/884-1.
-  - Castelnau-d’Estrétefonds (réf. 21KTDI) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-219.ai ») — https://transfert.example.invalid/d/219-0.
-  - Châlons-en-Champagne (réf. ZGBFI2) : Fig. 2 envoyée à part par l’auteur, à reprendre d’après l’original (« original-520.ai ») — https://transfert.example.invalid/d/520-1.
-  - L'Haÿ-les-Roses (réf. F2NEXW) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-163.ai ») — https://transfert.example.invalid/d/163-0.
-  - Perpignan (réf. 0PW7OX) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-989.ai ») — https://transfert.example.invalid/d/989-2.
-  - Saint-Denis (réf. UB5XMX) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-492.ai ») — https://transfert.example.invalid/d/492-0.
-  - Saint-Martin-de-Boscherville (réf. OROEOH) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-961.ai ») — https://transfert.example.invalid/d/961-0.
-  - Saint-Martin-du-Mont (réf. FLPOON) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-191.ai ») — https://transfert.example.invalid/d/191-2.
-  - Saint-Rémy-de-Provence (réf. FJPT1Z) : Fig. 3 envoyée à part par l’auteur, à reprendre d’après l’original (« original-611.ai ») — https://transfert.example.invalid/d/611-2.
-  - Prény (réf. OTW9NC) : Fig. 1 envoyée à part par l’auteur, à reprendre d’après l’original (« original-646.ai ») — https://transfert.example.invalid/d/646-0.
+Toutes les illustrations ont été traitées.
 
 À savoir aussi :
   - XML/indexation est vide : la lecture des termes par le serveur est coupée (page Hébergement, « Lecture des termes par le serveur »). Les identifiants ARK restent en lien dans le Word ; quand le serveur pourra joindre Pactols, rétablissez la lecture et exportez de nouveau la rubrique.

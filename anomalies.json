@@ -1,5 +1,1 @@
-{
-    "Plafond de cent dépôts par heure non tenu en envois simultanés": [
-        "110 dépôts acceptés en 50 s, plafonds en place ; le compteur « na_envois_global » ne marquait ensuite que 38. Reproduire : cent dix envois à la même seconde, adresses IP et électroniques distinctes (première salve de deposer.php)."
-    ]
-}
+[]
