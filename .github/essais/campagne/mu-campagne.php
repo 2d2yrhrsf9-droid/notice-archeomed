@@ -51,7 +51,10 @@ if ( is_file( '/tmp/na-plafonds-leves' ) ) {
 			global $wpdb;
 			// Depuis la 3.129, les compteurs horaires sont des lignes
 			// « na_compteur_<heure>_<nom> » de la table des options.
-			$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'na\\_compteur\\_%\\_na\\_envois\\_global'" );
+			// Sur sa seule clé : un effacement par motif parcourt une plage
+			// de la table, et s'interbloquait avec les dépôts voisins.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s",
+				'na_compteur_' . gmdate( 'YmdH' ) . '_na_envois_global' ) );
 		}
 	}, 0 );
 }
