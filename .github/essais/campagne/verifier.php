@@ -78,7 +78,7 @@ $chiffres['acceptees'] = count( $attendus );
 // n'en reçoit qu'une partie n'a rien éprouvé du reste, et le disait sans
 // écart.
 if ( count( $attendus ) < count( $plan['notices'] ) ) {
-	$noter( 'Notices valables jamais reçues', count( $attendus ) . ' reçues sur ' . count( $plan['notices'] ) . ' composées ; issues des envois : ' . json_encode( array_map( function ( $b ) { return $b['issues']; }, array_intersect_key( $bilans, array_flip( array( 'plafonds', 'campagne', 'reprises' ) ) ) ), JSON_UNESCAPED_UNICODE ) . '.' );
+	$noter( 'Notices valables jamais reçues', count( $attendus ) . ' reçues sur ' . count( $plan['notices'] ) . ' composées ; issues des envois : ' . json_encode( array_map( function ( $b ) { return isset( $b['issues'] ) ? $b['issues'] : $b; }, array_intersect_key( (array) $bilans, array_flip( array( 'plafonds', 'campagne', 'reprises' ) ) ) ), JSON_UNESCAPED_UNICODE ) . '.' );
 }
 $md .= "## Les dépôts\n\n" . count( $envois ) . ' envois ; **' . count( $attendus ) . " notices acceptées** sur 1000 composées.\n";
 $md .= 'Temps de réponse d’un envoi : médiane ' . $pc( 0.5 ) . ' s, 95 % sous ' . $pc( 0.95 ) . ' s, maximum ' . $pc( 0.9999 ) . " s (les salves font attendre leur tour devant cinq processus).\n\n";
