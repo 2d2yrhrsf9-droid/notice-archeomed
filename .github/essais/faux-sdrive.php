@@ -12,7 +12,17 @@
  *
  * Une panne se joue en écrivant dans /tmp/sdrive.panne une méthode et un
  * code : « PUT 507 » refuse les dépôts comme un compte plein, « * 401 »
- * refuse tout comme une liaison révoquée.
+ * refuse tout comme une liaison révoquée, « MKCOL 403 » comme un partage
+ * passé en lecture seule. « PUT 000 » fait attendre cinq secondes sans
+ * rien écrire : le client, qui n'attend pas tant, voit la connexion
+ * coupée. Un code 30x renvoie vers http://localhost:8082, un autre hôte.
+ *
+ * Un dépôt qui porte « If-None-Match: * » est refusé (412) quand le nom
+ * existe déjà, comme sur Nextcloud.
+ *
+ * Servi aussi sur le port 8082, il joue cet autre hôte : il n'y répond
+ * rien, et note dans /tmp/ailleurs.log chaque requête reçue, et si elle
+ * portait un en-tête Authorization.
  */
 
 const RACINE  = '/tmp/sdrive';
@@ -23,6 +33,12 @@ $chemin  = rawurldecode( (string) parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PA
 file_put_contents( '/tmp/sdrive.log', $methode . ' ' . $chemin . "\n", FILE_APPEND | LOCK_EX );
 
 $auth = isset( $_SERVER['HTTP_AUTHORIZATION'] ) ? (string) $_SERVER['HTTP_AUTHORIZATION'] : '';
+if ( '8082' === (string) $_SERVER['SERVER_PORT'] ) {
+	file_put_contents( '/tmp/ailleurs.log', $methode . ' ' . $chemin . ( '' !== $auth || isset( $_SERVER['PHP_AUTH_USER'] ) ? ' AVEC Authorization' : ' sans Authorization' ) . "\n",
+		FILE_APPEND | LOCK_EX );
+	http_response_code( 200 );
+	exit;
+}
 if ( 0 !== stripos( $auth, 'Basic ' ) && ! isset( $_SERVER['PHP_AUTH_USER'] ) ) {
 	http_response_code( 401 );
 	header( 'WWW-Authenticate: Basic realm="essai"' );
@@ -30,7 +46,17 @@ if ( 0 !== stripos( $auth, 'Basic ' ) && ! isset( $_SERVER['PHP_AUTH_USER'] ) ) 
 }
 $panne = is_file( '/tmp/sdrive.panne' ) ? (string) file_get_contents( '/tmp/sdrive.panne' ) : '';
 if ( preg_match( '/^(\S+)\s+(\d{3})/', $panne, $p ) && ( '*' === $p[1] || $methode === $p[1] ) ) {
-	http_response_code( (int) $p[2] );
+	$code = (int) $p[2];
+	if ( 0 === $code ) {
+		sleep( 5 );
+		http_response_code( 504 );
+		exit;
+	}
+	if ( $code >= 300 && $code < 400 ) {
+		header( 'Location: http://localhost:8082' . $_SERVER['REQUEST_URI'], true, $code );
+		exit;
+	}
+	http_response_code( $code );
 	exit;
 }
 if ( 0 !== strpos( $chemin, PREFIXE ) ) {
@@ -101,6 +127,10 @@ switch ( $methode ) {
 			exit;
 		}
 		$existait = file_exists( $local );
+		if ( $existait && isset( $_SERVER['HTTP_IF_NONE_MATCH'] ) && '*' === trim( $_SERVER['HTTP_IF_NONE_MATCH'] ) ) {
+			http_response_code( 412 );
+			exit;
+		}
 		$corps    = (string) file_get_contents( 'php://input' );
 		if ( isset( $_SERVER['HTTP_OC_CHECKSUM'] ) && preg_match( '/^SHA1:([0-9a-f]{40})$/i', $_SERVER['HTTP_OC_CHECKSUM'], $m )
 			&& strtolower( $m[1] ) !== sha1( $corps ) ) {

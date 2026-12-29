@@ -1554,6 +1554,133 @@ jobs:
             if ( $echecs ) { exit( 1 ); }
             echo "Panne sans essai perdu, refus arrêté puis repris : ", $r["message"], "\n";'
 
+      - name: Chaque refus de sDrive se classe, une redirection n'emporte pas le mot de passe, un nom pris n'est pas écrasé
+        working-directory: /tmp/wp
+        run: |
+          # L'autre hôte vers lequel le faux sDrive redirige : il note ce qu'il
+          # reçoit. On s'assure d'abord qu'il note bien un mot de passe.
+          php -S 0.0.0.0:8082 "$GITHUB_WORKSPACE/.github/essais/faux-sdrive.php" > /tmp/faux-ailleurs.log 2>&1 &
+          sleep 2
+          curl -fsS -H 'Authorization: Basic ZXNzYWk6ZXNzYWk=' http://localhost:8082/temoin > /dev/null
+          grep -q 'AVEC Authorization' /tmp/ailleurs.log || { echo "::error::l’autre hôte ne note pas le mot de passe reçu"; exit 1; }
+          rm -f /tmp/ailleurs.log
+          wp eval '
+            $echecs = array();
+            $S = "Notice_Archeomed_Sdrive";
+            $R = "Notice_Archeomed_Rangement";
+            $panne = function ( $p ) { if ( "" === $p ) { @unlink( "/tmp/sdrive.panne" ); } else { file_put_contents( "/tmp/sdrive.panne", $p ); } };
+            $f = "/tmp/essai-refus.bin";
+            file_put_contents( $f, str_repeat( "r", 2048 ) );
+            $S::creer_le_dossier( "AM99/refus" );
+
+            // Chaque refus : la panne du service, ou la faute du fichier.
+            foreach ( array( "PUT 423" => array( "423", true ), "PUT 429" => array( "429", false ), "PUT 503" => array( "503", true ),
+              "PUT 507" => array( "507", false ), "MKCOL 403" => array( "lecture seule", true ), "PUT 000" => array( "coupée", true ) ) as $p => $attendu ) {
+              $panne( $p );
+              $refus = 0 === strpos( $p, "MKCOL" ) ? $S::creer_le_dossier( "AM99/refus/lecture-seule" )
+                : $S::deposer( $f, "AM99/refus/essai.bin", "PUT 000" === $p ? 2 : 30, true );
+              $panne( "" );
+              $c = $R::panne_du_service();
+              if ( "" === $refus || ! is_array( $c ) || false === strpos( $c[0], $attendu[0] ) || $attendu[1] !== $c[2] ) {
+                $echecs[] = $p . " mal classé : " . wp_json_encode( array( $refus, $c ) );
+              } else {
+                echo $p, " : ", $c[0], "\n";
+              }
+            }
+
+            // Une redirection vers un autre hôte n’est pas suivie, et se dit.
+            $panne( "* 302" );
+            $j = $S::joignable();
+            $d = $S::dossiers_du_compte( "" );
+            $refus = $S::deposer( $f, "AM99/refus/redirige.bin", 30, true );
+            $panne( "" );
+            sleep( 1 );
+            foreach ( array( "joignable" => $j, "sélecteur" => $d, "dépôt" => $refus ) as $quoi => $msg ) {
+              if ( ! is_string( $msg ) || false === strpos( $msg, "redirection (code 30" ) ) { $echecs[] = "la redirection ne se dit pas (" . $quoi . ") : " . wp_json_encode( $msg ); }
+            }
+            if ( file_exists( "/tmp/ailleurs.log" ) ) { $echecs[] = "une redirection a été suivie : " . trim( file_get_contents( "/tmp/ailleurs.log" ) ); }
+            echo "Redirection : ", $j, "\n";
+
+            // Un nom déjà pris n’est pas écrasé.
+            $g = "/tmp/essai-refus-court.bin";
+            file_put_contents( $g, "court" );
+            $un   = $S::deposer( $f, "AM99/refus/pris.bin", 30, true );
+            $deux = $S::deposer( $f, "AM99/refus/pris.bin", 30, true );
+            $pris = $S::deposer( $g, "AM99/refus/pris.bin", 30, true );
+            clearstatcache();
+            if ( "" !== $un || "" !== $deux || false === strpos( $pris, "porte déjà ce nom" ) || 2048 !== filesize( "/tmp/sdrive/Revue AM/AM99/refus/pris.bin" ) ) {
+              $echecs[] = "un nom pris : " . wp_json_encode( array( $un, $deux, $pris ) );
+            }
+            echo "Nom pris : ", $pris, "\n";
+
+            // Une figure nommée comme son autorisation : deux fichiers, deux noms.
+            $dir = wp_upload_dir()["basedir"] . "/notice-archeomed/essai-noms";
+            wp_mkdir_p( $dir );
+            file_put_contents( $dir . "/figure.jpg", str_repeat( "f", 3000 ) );
+            file_put_contents( $dir . "/aut.jpg", str_repeat( "a", 1500 ) );
+            $n = wp_insert_post( array( "post_type" => "na_notice", "post_status" => "private", "post_title" => "Noms pris" ) );
+            update_post_meta( $n, "_na_donnees", array( "commune" => "Noms pris", "rubrique_principale" => "I. Constructions et habitats civils",
+              "illustrations" => array( array( "rang" => 1, "fichier_depose" => "Autorisation.jpg" ) ) ) );
+            update_post_meta( $n, "_na_etat", "envoyee" );
+            update_post_meta( $n, "_na_illustrations", array( $dir . "/figure.jpg" ) );
+            update_post_meta( $n, "_na_autorisations", array( 1 => $dir . "/aut.jpg" ) );
+            // Le Word passe pour rangé : seuls les fichiers de la figure sont en jeu.
+            update_post_meta( $n, "_na_sdrive", array( "word:v1" => array( "distant" => "AM99/ailleurs/Noms_pris_v1.docx", "taille" => 1, "le" => time() ) ) );
+            $m = new ReflectionMethod( $R, "ranger" );
+            $m->setAccessible( true );
+            $raison = "";
+            $issue  = $m->invokeArgs( null, array( $n, microtime( true ) + 60, &$raison ) );
+            $dossier = "/tmp/sdrive/Revue AM/" . get_post_meta( $n, "_na_sdrive_dossier", true );
+            $noms = array();
+            foreach ( $R::table_de( $n ) as $cle => $copie ) { $noms[ basename( $copie["distant"] ) ] = is_file( $dossier . "/" . basename( $copie["distant"] ) ) ? filesize( $dossier . "/" . basename( $copie["distant"] ) ) : -1; }
+            if ( 3000 !== ( isset( $noms["Fig_1_v1_Autorisation.jpg"] ) ? $noms["Fig_1_v1_Autorisation.jpg"] : 0 )
+              || 1500 !== ( isset( $noms["Fig_1_v1_autorisation_2.jpg"] ) ? $noms["Fig_1_v1_autorisation_2.jpg"] : 0 ) ) {
+              $echecs[] = "les deux fichiers de la figure : " . wp_json_encode( array( $issue, $raison, $noms ) );
+            }
+            echo "Noms dédoublonnés : ", implode( ", ", array_keys( $noms ) ), " (", $issue, ")\n";
+            wp_delete_post( $n, true );
+            foreach ( array( $f, $g, $dir . "/figure.jpg", $dir . "/aut.jpg" ) as $x ) { @unlink( $x ); }
+            @rmdir( $dir );
+            $panne( "" );
+            foreach ( $echecs as $e ) { echo "::error::", $e, "\n"; }
+            if ( $echecs ) { exit( 1 ); }
+            echo "Refus classés, redirection refusée, noms gardés.\n";'
+
+      - name: Un verrou chez sDrive épargne la notice trois passages, puis compte
+        working-directory: /tmp/wp
+        run: |
+          wp eval '
+            $echecs = array();
+            $R = "Notice_Archeomed_Rangement";
+            $ids = get_posts( array( "post_type" => "na_notice", "post_status" => "any", "posts_per_page" => 1, "fields" => "ids",
+              "meta_key" => "_na_etat", "meta_value" => "envoyee" ) );
+            $n = (int) $ids[0];
+            $t = $R::table_de( $n );
+            unset( $t[ "word:v" . max( 1, (int) get_post_meta( $n, "_na_version", true ) ) ] );
+            update_post_meta( $n, "_na_sdrive", $t );
+            $R::programmer( $n );
+            $lire = function ( $cle ) use ( $n ) { wp_cache_delete( $n, "post_meta" ); return (int) get_post_meta( $n, $cle, true ); };
+            file_put_contents( "/tmp/sdrive.panne", "PUT 423" );
+            for ( $i = 1; $i <= $R::EPARGNES + 1; $i++ ) {
+              wp_clear_scheduled_hook( $R::HOOK );
+              // La plus ancienne des notices dues : elle passe la première.
+              update_post_meta( $n, "_na_sdrive_apres", 1 );
+              $etat = $R::en_tache();
+              $attendus = $i <= $R::EPARGNES ? array( 0, $i ) : array( 1, $R::EPARGNES );
+              if ( array( $lire( "_na_sdrive_essais" ), $lire( "_na_sdrive_epargnes" ) ) !== $attendus ) {
+                $echecs[] = "passage " . $i . " : essais et épargnes " . wp_json_encode( array( $lire( "_na_sdrive_essais" ), $lire( "_na_sdrive_epargnes" ) ) ) . " au lieu de " . wp_json_encode( $attendus );
+              }
+              if ( $i <= $R::EPARGNES && ( ! is_array( $etat ) || false === strpos( $etat["raison"], "423" ) || (int) wp_next_scheduled( $R::HOOK ) < time() + 10 * MINUTE_IN_SECONDS ) ) {
+                $echecs[] = "passage " . $i . " : le verrou ne repousse pas d’un quart d’heure : " . wp_json_encode( $etat );
+              }
+            }
+            unlink( "/tmp/sdrive.panne" );
+            $r = $R::ranger_maintenant();
+            if ( "" !== (string) get_post_meta( $n, "_na_sdrive_apres", true ) || 0 !== $lire( "_na_sdrive_epargnes" ) ) { $echecs[] = "la notice ne se range pas après le verrou : " . wp_json_encode( $r ); }
+            foreach ( $echecs as $e ) { echo "::error::", $e, "\n"; }
+            if ( $echecs ) { exit( 1 ); }
+            echo "Verrou épargné ", $R::EPARGNES, " fois puis compté ; rangée ensuite : ", $r["message"], "\n";'
+
       - name: Le Word de relecture rejoint le dossier de sa notice sur sDrive, et une panne de sDrive ne coûte pas la correction
         working-directory: /tmp/wp
         run: |
