@@ -47,9 +47,17 @@ foreach ( array(
 	'na_annuaire_gardees',
 	'na_essai_pdf',
 	'na_essai_pdf_en_cours',
+	// L'export vers sDrive : le travail en cours, la liste d'attente, les
+	// manifestes des rubriques écrites et le verrou
+	// (Notice_Archeomed_Export::TRAVAIL, ATTENTE, MANIFESTES, VERROU).
+	'na_export',
+	'na_export_attente',
+	'na_export_manifestes',
+	'na_export_verrou',
 ) as $option ) {
 	delete_option( $option );
 }
+wp_clear_scheduled_hook( 'na_exporter_sur_sdrive' );
 
 // Les liens personnels des coordinateurs : sans l'extension, ils
 // n'ouvriraient plus rien, mais le jeton resterait dans la base.
@@ -121,4 +129,49 @@ if ( defined( 'NA_SUPPRIMER_LES_NOTICES' ) && NA_SUPPRIMER_LES_NOTICES ) {
 		}
 		@rmdir( $reel );
 	}
+}
+
+// Le répertoire de passage, hors des téléversements. Les ateliers d'un
+// dossier Métopes et les copies faites pour un courriel n'appartiennent à
+// aucune notice : ils partent toujours. Le reste — les fichiers
+// « notice-archeomed-* » — porte les originaux qu'une notice n'a pas encore
+// rangés sur sDrive, et ce qu'un envoi manqué a mis de côté : cela ne
+// s'efface qu'avec les notices. Le dossier part ensuite, s'il est vide.
+$passage = realpath( trailingslashit( get_temp_dir() ) . 'notice-archeomed-tmp' );
+if ( false !== $passage && 'notice-archeomed-tmp' === basename( $passage ) && is_dir( $passage ) && ! is_link( $passage ) ) {
+	$tout     = defined( 'NA_SUPPRIMER_LES_NOTICES' ) && NA_SUPPRIMER_LES_NOTICES;
+	$a_vider  = array();
+	$fichiers = array();
+	foreach ( (array) scandir( $passage ) as $nom ) {
+		if ( '.' === $nom || '..' === $nom || ! is_string( $nom ) ) {
+			continue;
+		}
+		$chemin = $passage . DIRECTORY_SEPARATOR . $nom;
+		if ( is_link( $chemin ) || is_file( $chemin ) ) {
+			if ( $tout ) {
+				$fichiers[] = $chemin;
+			}
+		} elseif ( is_dir( $chemin ) && ( $tout || 0 === strpos( $nom, 'atelier-' ) || 0 === strpos( $nom, 'courriel-' ) ) ) {
+			$a_vider[] = $chemin;
+		}
+	}
+	foreach ( $fichiers as $chemin ) {
+		@unlink( $chemin );
+	}
+	// Un lien symbolique s'efface sans être suivi : rien ne sort du dossier.
+	foreach ( $a_vider as $dossier ) {
+		$parcours = new RecursiveIteratorIterator(
+			new RecursiveDirectoryIterator( $dossier, FilesystemIterator::SKIP_DOTS ),
+			RecursiveIteratorIterator::CHILD_FIRST
+		);
+		foreach ( $parcours as $element ) {
+			if ( $element->isLink() || $element->isFile() ) {
+				@unlink( $element->getPathname() );
+			} else {
+				@rmdir( $element->getPathname() );
+			}
+		}
+		@rmdir( $dossier );
+	}
+	@rmdir( $passage );
 }

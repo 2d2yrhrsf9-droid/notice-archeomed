@@ -306,6 +306,18 @@ class Notice_Archeomed_Confidentialite {
 	}
 
 	/**
+	 * Les fichiers des notices partent-ils sur un espace de stockage relié
+	 * au site ? Déclaré dans wp-config.php, ou relié depuis les réglages.
+	 */
+	public static function stockage_relie() {
+		if ( ! class_exists( 'Notice_Archeomed_Sdrive' ) ) {
+			return false;
+		}
+		$lien = Notice_Archeomed_Sdrive::liaison();
+		return Notice_Archeomed_Sdrive::par_constantes() || ! empty( $lien['compte'] );
+	}
+
+	/**
 	 * Le texte proposé à la page de politique de confidentialité du site. Il
 	 * décrit ce que l'extension fait, non ce que la revue décide : le
 	 * responsable de traitement, la durée de conservation et la base légale
@@ -318,6 +330,13 @@ class Notice_Archeomed_Confidentialite {
 		$texte  = '<h3>' . esc_html__( 'Dépôt des notices d’archéologie médiévale', 'notice-archeomed' ) . '</h3>';
 		$texte .= '<p>' . esc_html__( 'Le formulaire de dépôt recueille le nom, le prénom, l’institution et l’adresse de courriel du responsable d’opération, du co-responsable et du co-auteur, le nom, le prénom et l’adresse de courriel de qui dépose pour le responsable s’il les donne, le texte de la notice, ses illustrations et les autorisations de reproduction jointes.', 'notice-archeomed' ) . '</p>';
 		$texte .= '<p>' . esc_html__( 'Ces informations sont conservées sur ce site et adressées par courriel à la rédaction de la revue ; une copie est envoyée aux personnes citées. Elles servent à l’instruction éditoriale des notices.', 'notice-archeomed' ) . '</p>';
+		// Les fichiers ne restent plus sur le site : ils partent sur l'espace
+		// de stockage relié, où la suppression d'une notice ne les atteint
+		// pas. Le texte disait « conservés sur ce site », et c'était faux
+		// dès le premier rangement. Aucune durée n'est fixée par l'extension.
+		if ( self::stockage_relie() ) {
+			$texte .= '<p>' . esc_html__( 'Une fois la notice adressée à la rédaction, ses fichiers — le document Word, les illustrations telles qu’elles ont été envoyées et les autorisations de reproduction — sont rangés sur l’espace de stockage en ligne relié au site ; le site n’en garde que des aperçus réduits. Supprimer une notice du site n’efface pas ces fichiers : leur durée de conservation relève de la rédaction, qui les supprime elle-même de cet espace.', 'notice-archeomed' ) . '</p>';
+		}
 		$texte .= '<p>' . esc_html__( 'Pendant la saisie, un brouillon est gardé dans le navigateur, sur l’appareil de l’auteur, trente jours au plus ; il est effacé après l’envoi.', 'notice-archeomed' ) . '</p>';
 		$texte .= '<p>' . esc_html__( 'La recherche des lieux et des mots-clés interroge directement, depuis le navigateur, le service Pactols du réseau Frantiq ; l’adresse IP du visiteur lui est donc transmise. Selon la protection choisie, le service Turnstile de Cloudflare vérifie qu’un visiteur n’est pas un robot.', 'notice-archeomed' ) . '</p>';
 		if ( Notice_Archeomed_Geocodage::actif() ) {
