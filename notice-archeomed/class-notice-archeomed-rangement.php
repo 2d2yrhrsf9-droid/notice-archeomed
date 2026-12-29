@@ -42,11 +42,23 @@ class Notice_Archeomed_Rangement {
 	/** Les passages qu'une notice peut manquer avant qu'on la laisse. */
 	const ESSAIS = 8;
 
+	/**
+	 * Les passages de suite qu'un refus de sDrive peut épargner à une même
+	 * notice quand il pourrait tenir à son fichier (verrou, erreur de sDrive,
+	 * connexion coupée, écriture refusée) : au-delà, il compte. Sans borne,
+	 * un fichier que sDrive refuse toujours retiendrait la file sans fin.
+	 */
+	const EPARGNES = 3;
+
 	/** Le verrou : une seule tâche range à la fois. */
 	const VERROU = 'na_sdrive_verrou';
 
-	/** Un verrou plus vieux que ceci est celui d'une requête morte. */
-	const PERIME = 300;
+	/**
+	 * Un verrou plus vieux que ceci est celui d'une requête morte. Sous les
+	 * cinq minutes du filet : à 300, le passage que le filet relançait à la
+	 * seconde exacte trouvait le verrou encore frais et ne reprogrammait rien.
+	 */
+	const PERIME = 290;
 
 	/** L'option où le dernier passage dit ce qu'il a fait. */
 	const ETAT = 'na_sdrive_etat';
@@ -182,6 +194,7 @@ class Notice_Archeomed_Rangement {
 		delete_post_meta( $id, '_na_sdrive_essais' );
 		delete_post_meta( $id, '_na_sdrive_raison' );
 		delete_post_meta( $id, '_na_sdrive_entame' );
+		delete_post_meta( $id, '_na_sdrive_epargnes' );
 		if ( self::peut_ranger() ) {
 			self::assurer( time() );
 		}
@@ -253,9 +266,10 @@ class Notice_Archeomed_Rangement {
 	 * Prend le verrou par une écriture qui ne réussit qu'une fois : deux
 	 * passages lancés ensemble par deux visites ne rangent pas la même
 	 * notice. Un verrou périmé se reprend de la même façon. L'export du
-	 * numéro a le sien, sous un autre nom.
+	 * numéro a le sien, sous un autre nom ; sa liste d'attente aussi, qui se
+	 * périme en quelques secondes.
 	 */
-	public static function prendre_le_verrou( $nom = self::VERROU ) {
+	public static function prendre_le_verrou( $nom = self::VERROU, $perime = self::PERIME ) {
 		global $wpdb;
 		$maintenant = time();
 		$pris = $wpdb->query( $wpdb->prepare(
@@ -264,7 +278,7 @@ class Notice_Archeomed_Rangement {
 		if ( 1 !== (int) $pris ) {
 			$pris = $wpdb->query( $wpdb->prepare(
 				"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND CAST(option_value AS UNSIGNED) < %d",
-				(string) $maintenant, $nom, $maintenant - self::PERIME ) );
+				(string) $maintenant, $nom, $maintenant - (int) $perime ) );
 		}
 		return 1 === (int) $pris ? $maintenant : 0;
 	}
@@ -289,37 +303,55 @@ class Notice_Archeomed_Rangement {
 		return min( $debut, microtime( true ) ) + self::BUDGET;
 	}
 
-	/** Ce que le passage dit au diagnostic. */
+	/**
+	 * Le délai d'une requête vers sDrive lancée avant l'échéance : ce qui
+	 * reste jusqu'à 110 secondes après le début de la requête du site, sous
+	 * les 120 de l'hébergement, entre 10 secondes et le plafond. Un dépôt
+	 * commencé à 35 secondes pouvait durer 90 secondes, puis sa relecture 30.
+	 */
+	public static function delai_restant( $echeance, $plafond = 90 ) {
+		return max( 10, min( (int) $plafond, (int) ( $echeance + 50 - microtime( true ) ) ) );
+	}
+
+	/** Ce que le passage dit au diagnostic ; rend ce qu'il a noté. */
 	private static function noter( $raison, $rangees = 0 ) {
-		update_option( self::ETAT, array( 'le' => time(), 'raison' => (string) $raison, 'rangees' => (int) $rangees ), false );
+		$etat = array( 'le' => time(), 'raison' => (string) $raison, 'rangees' => (int) $rangees );
+		update_option( self::ETAT, $etat, false );
+		return $etat;
 	}
 
 	/**
 	 * Ce que le planificateur appelle : les notices dues, la plus ancienne
 	 * d'abord, jusqu'à ce que le temps manque.
+	 *
+	 * Rend ce que le passage a noté au diagnostic, ou faux quand il n'a rien
+	 * fait — rien ne peut se ranger, ou un autre passage tient le verrou.
+	 * « Ranger maintenant » le lisait en comparant l'état avant et après, et
+	 * deux passages de la même seconde au même résultat passaient pour un
+	 * passage concurrent.
 	 */
 	public static function en_tache() {
 		if ( ! self::peut_ranger() ) {
 			wp_clear_scheduled_hook( self::HOOK );
-			return;
+			return false;
 		}
 		$jeton = self::prendre_le_verrou();
 		if ( ! $jeton ) {
 			// Un autre passage range ; il réservera le suivant.
-			return;
+			return false;
 		}
 		$echeance = self::echeance();
 		// Le filet : une requête coupée en route ne réserverait rien.
 		self::assurer( time() + 5 * MINUTE_IN_SECONDS );
 		$interrompu = false;
 		$rangees    = 0;
+		$entamees   = 0;
 		try {
 			// sDrive injoignable ou liaison refusée : rien n'est la faute des
 			// notices, aucune ne perd un essai. On repasse dans un quart d'heure.
 			$panne = Notice_Archeomed_Sdrive::joignable();
 			if ( '' !== $panne ) {
-				self::en_panne( 'sDrive ne répond pas : ' . $panne, 15 * MINUTE_IN_SECONDS, 0 );
-				return;
+				return self::en_panne( 'sDrive ne répond pas : ' . $panne, 15 * MINUTE_IN_SECONDS, 0 );
 			}
 			$raison = '';
 			$panne  = null;
@@ -328,6 +360,7 @@ class Notice_Archeomed_Rangement {
 					$interrompu = true;
 					break;
 				}
+				++$entamees;
 				if ( get_post_meta( $id, '_na_sdrive_entame', true ) ) {
 					// Le passage précédent est mort sur cette notice sans rien
 					// noter : le serveur l'a coupé. L'essai compte, sans quoi
@@ -356,6 +389,18 @@ class Notice_Archeomed_Rangement {
 					// la faute de cette notice : elle ne perd pas d'essai,
 					// et les suivantes n'essaient pas en vain.
 					$panne = self::panne_du_service();
+					if ( null !== $panne && $panne[2] ) {
+						// Un refus qui pourrait tenir au fichier : épargné
+						// quelques passages de suite, puis compté.
+						$epargnes = (int) get_post_meta( $id, '_na_sdrive_epargnes', true ) + 1;
+						if ( $epargnes > self::EPARGNES ) {
+							$panne = null;
+						} else {
+							update_post_meta( $id, '_na_sdrive_epargnes', $epargnes );
+							update_post_meta( $id, '_na_sdrive_raison', $raison );
+							$panne[0] .= ' — ' . $raison;
+						}
+					}
 					if ( null !== $panne ) {
 						break;
 					}
@@ -363,10 +408,14 @@ class Notice_Archeomed_Rangement {
 				}
 			}
 			if ( null !== $panne ) {
-				self::en_panne( $panne[0], $panne[1], $rangees );
-				return;
+				return self::en_panne( $panne[0], $panne[1], $rangees );
 			}
-			self::noter( '' !== $raison ? $raison : 'ok', $rangees );
+			// Un passage sorti faute de temps sans rien ranger notait « ok » :
+			// le diagnostic montrait un passage sans défaut qui n'avait rien fait.
+			if ( '' === $raison && $interrompu && 0 === $rangees ) {
+				$raison = 0 === $entamees ? 'le temps a manqué avant la première notice' : 'le temps a manqué avant qu’une notice soit rangée';
+			}
+			$fait = self::noter( '' !== $raison ? $raison : 'ok', $rangees );
 		} finally {
 			self::rendre_le_verrou( $jeton );
 		}
@@ -384,6 +433,7 @@ class Notice_Archeomed_Rangement {
 		if ( $prochain > 0 ) {
 			wp_schedule_single_event( max( $prochain, time() + MINUTE_IN_SECONDS ), self::HOOK );
 		}
+		return $fait;
 	}
 
 	/**
@@ -406,6 +456,7 @@ class Notice_Archeomed_Rangement {
 		$maintenant = time();
 		foreach ( self::laissees() as $id ) {
 			delete_post_meta( (int) $id, '_na_sdrive_essais' );
+			delete_post_meta( (int) $id, '_na_sdrive_epargnes' );
 			update_post_meta( (int) $id, '_na_sdrive_apres', $maintenant );
 		}
 		foreach ( self::dues( 0, -1 ) as $id ) {
@@ -416,10 +467,8 @@ class Notice_Archeomed_Rangement {
 		if ( 0 === self::en_attente() ) {
 			return array( 'ok' => true, 'message' => 'Aucune notice n’attend d’être rangée.' );
 		}
-		$avant = get_option( self::ETAT );
-		self::en_tache();
-		$etat = get_option( self::ETAT );
-		if ( $etat === $avant || ! is_array( $etat ) ) {
+		$etat = self::en_tache();
+		if ( ! is_array( $etat ) ) {
 			return array( 'ok' => false, 'message' => 'Un passage est déjà en cours, lancé par une visite du site : rechargez cette page dans une minute.' );
 		}
 		$rangees = (int) $etat['rangees'];
@@ -437,20 +486,50 @@ class Notice_Archeomed_Rangement {
 	/**
 	 * Après un échec, la faute en revient-elle au service plutôt qu'à la
 	 * notice ? Un compte plein (507) ou un sDrive qui demande de ralentir
-	 * (429) valent pour toutes ; sinon, on regarde si le dossier choisi
-	 * répond encore. Rend la raison et le délai avant le passage suivant,
-	 * ou null quand seule la notice est en cause.
+	 * (429) valent pour toutes, comme un dossier choisi qui ne répond plus.
+	 * Rend la raison, le délai avant le passage suivant, et vrai quand le
+	 * refus pourrait aussi tenir au fichier — l'appelant ne l'épargne alors
+	 * que EPARGNES fois de suite ; null quand seule la notice est en cause.
+	 *
+	 * Seuls 507, 429 et un dossier muet épargnaient : un fichier verrouillé
+	 * (423), un sDrive en erreur (5xx), une connexion coupée en plein dépôt,
+	 * un partage passé en lecture seule (403 à l'écriture, le dossier se
+	 * lisant) coûtaient un essai à chaque notice du moment, et les
+	 * laissaient au bout de huit. Le rangement, l'export et le dépôt des
+	 * relectures en jugent ici de la même façon.
 	 */
-	private static function panne_du_service() {
-		$code = Notice_Archeomed_Sdrive::dernier_code();
+	public static function panne_du_service() {
+		// Lus avant joignable(), qui fait une requête de plus.
+		$code    = Notice_Archeomed_Sdrive::dernier_code();
+		$methode = Notice_Archeomed_Sdrive::derniere_methode();
+		if ( '' === $methode ) {
+			// Rien n'est parti vers sDrive : le fichier ne se lisait pas ici.
+			return null;
+		}
 		if ( 507 === $code ) {
-			return array( 'l’espace du compte sDrive est plein (code HTTP 507)', HOUR_IN_SECONDS );
+			return array( 'l’espace du compte sDrive est plein (code HTTP 507)', HOUR_IN_SECONDS, false );
 		}
 		if ( 429 === $code ) {
-			return array( 'sDrive demande de ralentir (code HTTP 429)', HOUR_IN_SECONDS );
+			return array( 'sDrive demande de ralentir (code HTTP 429)', HOUR_IN_SECONDS, false );
 		}
 		$panne = Notice_Archeomed_Sdrive::joignable();
-		return '' === $panne ? null : array( 'sDrive ne répond plus : ' . $panne, 15 * MINUTE_IN_SECONDS );
+		if ( '' !== $panne ) {
+			return array( 'sDrive ne répond plus : ' . $panne, 15 * MINUTE_IN_SECONDS, false );
+		}
+		if ( 423 === $code ) {
+			return array( 'sDrive tient un fichier verrouillé (code HTTP 423)', 15 * MINUTE_IN_SECONDS, true );
+		}
+		if ( $code >= 500 ) {
+			return array( 'sDrive est en erreur (code HTTP ' . (int) $code . ')', 15 * MINUTE_IN_SECONDS, true );
+		}
+		if ( 0 === $code ) {
+			return array( 'la connexion à sDrive a été coupée en route', 15 * MINUTE_IN_SECONDS, true );
+		}
+		if ( 403 === $code && in_array( $methode, array( 'PUT', 'MKCOL', 'DELETE' ), true ) ) {
+			return array( 'sDrive refuse l’écriture dans un dossier qui se lit (code HTTP 403) : le partage est peut-être passé en lecture seule',
+				15 * MINUTE_IN_SECONDS, true );
+		}
+		return null;
 	}
 
 	/**
@@ -462,11 +541,11 @@ class Notice_Archeomed_Rangement {
 	private static function en_panne( $panne, $delai, $rangees ) {
 		wp_clear_scheduled_hook( self::HOOK );
 		if ( Notice_Archeomed_Sdrive::refusee() ) {
-			self::noter( 'sDrive refuse le mot de passe de la liaison : le rangement est arrêté jusqu’à une nouvelle liaison', $rangees );
-			return;
+			return self::noter( 'sDrive refuse le mot de passe de la liaison : le rangement est arrêté jusqu’à une nouvelle liaison', $rangees );
 		}
-		self::noter( $panne, $rangees );
+		$etat = self::noter( $panne, $rangees );
 		wp_schedule_single_event( time() + (int) $delai, self::HOOK );
+		return $etat;
 	}
 
 	/** La notice n'a plus rien à ranger. */
@@ -475,6 +554,7 @@ class Notice_Archeomed_Rangement {
 		delete_post_meta( $id, '_na_sdrive_essais' );
 		delete_post_meta( $id, '_na_sdrive_raison' );
 		delete_post_meta( $id, '_na_sdrive_entame' );
+		delete_post_meta( $id, '_na_sdrive_epargnes' );
 	}
 
 	/**
@@ -722,7 +802,7 @@ class Notice_Archeomed_Rangement {
 				return 'coupee';
 			}
 			$distant = $dossier . '/' . $nom;
-			$refus   = Notice_Archeomed_Sdrive::deposer( $chemin, $distant );
+			$refus   = Notice_Archeomed_Sdrive::deposer( $chemin, $distant, self::delai_restant( $echeance ), true );
 			if ( '' !== $refus ) {
 				$raison = $nom . ' : ' . $refus;
 				return 'echec';
@@ -740,7 +820,7 @@ class Notice_Archeomed_Rangement {
 			if ( microtime( true ) > $echeance - self::MARGE ) {
 				return 'coupee';
 			}
-			$refus = self::ranger_le_word( $id, $dossier, $version, $table );
+			$refus = self::ranger_le_word( $id, $dossier, $version, $table, $echeance );
 			if ( '' !== $refus ) {
 				$raison = 'Word : ' . $refus;
 				return 'echec';
@@ -753,7 +833,7 @@ class Notice_Archeomed_Rangement {
 			return 'echec';
 		}
 
-		self::purger( $id, array_keys( $a_faire ) );
+		self::purger( $id, array_keys( $a_faire ), $echeance );
 		return 'rangee';
 	}
 
@@ -774,6 +854,12 @@ class Notice_Archeomed_Rangement {
 	 * « Fig_2_v1_hr.jpg », « Fig_2_v1_autorisation.pdf ». Une figure gardée
 	 * d'une version à l'autre n'est pas recopiée : la table la retrouve
 	 * sous le nom de sa première version.
+	 *
+	 * Deux fichiers ne prennent jamais le même nom : une figure déposée sous
+	 * « autorisation.pdf » s'appelait comme son autorisation, le second dépôt
+	 * écrasait le premier chez sDrive, et la purge effaçait les deux du
+	 * serveur. Le second reçoit « _2 », sans égard à la casse ; les noms déjà
+	 * rangés, Word compris, sont réservés.
 	 */
 	private static function fichiers_a_ranger( $id, $d, $version ) {
 		$items = array();
@@ -809,11 +895,36 @@ class Notice_Archeomed_Rangement {
 				$a_faire[ $chemin ] = 'Fig_' . (int) $rang . $v . '_autorisation' . ( '' !== $ext ? '.' . $ext : '' );
 			}
 		}
+		$table = self::table_de( $id );
+		$pris  = array();
+		foreach ( $table as $copie ) {
+			if ( is_array( $copie ) && isset( $copie['distant'] ) ) {
+				$pris[ strtolower( basename( (string) $copie['distant'] ) ) ] = true;
+			}
+		}
+		foreach ( $a_faire as $chemin => $nom ) {
+			if ( isset( $table[ $chemin ] ) ) {
+				continue;
+			}
+			$tige  = pathinfo( $nom, PATHINFO_FILENAME );
+			$ext   = pathinfo( $nom, PATHINFO_EXTENSION );
+			$libre = $nom;
+			for ( $n = 2; isset( $pris[ strtolower( $libre ) ] ); $n++ ) {
+				$libre = $tige . '_' . $n . ( '' !== $ext ? '.' . $ext : '' );
+			}
+			$pris[ strtolower( $libre ) ] = true;
+			$a_faire[ $chemin ]           = $libre;
+		}
 		return $a_faire;
 	}
 
-	/** Refait le Word de la version, le dépose, puis l'efface du serveur. */
-	private static function ranger_le_word( $id, $dossier, $version, &$table ) {
+	/**
+	 * Refait le Word de la version, le dépose, puis l'efface du serveur. Il
+	 * peut récrire son propre nom : refait d'après la saisie, il n'est pas
+	 * l'original de personne, et un passage coupé après son dépôt le
+	 * redéposerait, différent d'un octet, sans fin refusé.
+	 */
+	private static function ranger_le_word( $id, $dossier, $version, &$table, $echeance ) {
 		global $notice_archeomed_plugin;
 		if ( ! ( $notice_archeomed_plugin instanceof Notice_Archeomed_Pactols ) ) {
 			return 'le plugin n’est pas chargé';
@@ -824,7 +935,7 @@ class Notice_Archeomed_Rangement {
 		}
 		$tige    = Notice_Archeomed_Nommage::tige_du_word( get_post_meta( $id, '_na_donnees', true ) );
 		$distant = $dossier . '/' . $tige . '_v' . (int) $version . '.' . ( strtolower( pathinfo( $document, PATHINFO_EXTENSION ) ) ?: 'docx' );
-		$refus   = Notice_Archeomed_Sdrive::deposer( $document, $distant );
+		$refus   = Notice_Archeomed_Sdrive::deposer( $document, $distant, self::delai_restant( $echeance ) );
 		if ( '' === $refus ) {
 			$cle           = 'word:v' . (int) $version;
 			$table[ $cle ] = array( 'distant' => $distant, 'taille' => (int) filesize( $document ), 'le' => time() );
@@ -914,8 +1025,13 @@ class Notice_Archeomed_Rangement {
 	 * PDF ne se lisait, le disque gardait 949 Mo au lieu de 171 : les PDF,
 	 * rangés sur sDrive, restaient aussi ici. Leur copie est sur sDrive,
 	 * vérifiée, d'où l'export et le dossier les rapatrient.
+	 *
+	 * La taille se relit chez sDrive juste avant d'effacer : comparée à la
+	 * seule taille notée au dépôt, elle laissait effacer un fichier que sDrive
+	 * n'avait plus, écrasé depuis par un autre du même nom. Une taille qui
+	 * diffère, ou qui ne se lit pas, garde le fichier.
 	 */
-	private static function purger( $id, $chemins ) {
+	private static function purger( $id, $chemins, $echeance ) {
 		wp_cache_delete( $id, 'post_meta' );
 		if ( self::en_preparation( $id ) || 'envoyee' !== (string) get_post_meta( $id, '_na_etat', true ) ) {
 			return;
@@ -934,7 +1050,8 @@ class Notice_Archeomed_Rangement {
 			if ( ! isset( $encore[ $chemin ], $table[ $chemin ] ) || ! file_exists( $chemin ) ) {
 				continue;
 			}
-			if ( (int) filesize( $chemin ) !== (int) $table[ $chemin ]['taille'] ) {
+			$taille = (int) filesize( $chemin );
+			if ( $taille !== (int) $table[ $chemin ]['taille'] ) {
 				continue;
 			}
 			// Une autorisation ne sert plus à rien d'ici une fois envoyée.
@@ -942,6 +1059,9 @@ class Notice_Archeomed_Rangement {
 			$sans_apercu_possible = $tentes && $rang >= 1 && ! Notice_Archeomed_Paquet::lisible_ici( $chemin );
 			if ( ! isset( $autorisations[ $chemin ] ) && ! $sans_apercu_possible
 				&& ( $rang < 1 || empty( $apercus[ $rang ]['apercu'] ) || ! is_readable( $apercus[ $rang ]['apercu'] ) ) ) {
+				continue;
+			}
+			if ( Notice_Archeomed_Sdrive::taille( (string) $table[ $chemin ]['distant'], self::delai_restant( $echeance, 30 ) ) !== $taille ) {
 				continue;
 			}
 			@unlink( $chemin );
