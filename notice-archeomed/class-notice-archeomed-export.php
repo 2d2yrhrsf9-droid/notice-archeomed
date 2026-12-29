@@ -44,6 +44,14 @@ class Notice_Archeomed_Export {
 	/** Le verrou : un seul passage exporte à la fois. */
 	const VERROU = 'na_export_verrou';
 
+	/**
+	 * Le verrou de la liste d'attente, le temps de la lire et de la récrire.
+	 * Celui de la tâche, tenu jusqu'à une minute, ferait attendre la
+	 * rédaction devant son bouton ; celui-ci ne se tient qu'un instant, et se
+	 * périme en dix secondes.
+	 */
+	const VERROU_ATTENTE = 'na_export_attente_verrou';
+
 	/** Le temps qu'on garde pour une figure avant de la commencer. */
 	const MARGE = 30;
 
@@ -69,7 +77,7 @@ class Notice_Archeomed_Export {
 
 	/** Un export repris par une autre version : ni délai, ni essai, ni coupure comptés. */
 	public static function oublier_l_ancien_code( $travail ) {
-		unset( $travail['apres'], $travail['entame'] );
+		unset( $travail['apres'], $travail['entame'], $travail['epargnes'] );
 		$travail['essais']   = 0;
 		$travail['coupures'] = 0;
 		$travail['raison']   = '';
@@ -123,16 +131,67 @@ class Notice_Archeomed_Export {
 		if ( null !== $travail && $travail['rubrique'] === $rubrique ) {
 			return 'Cette rubrique est déjà en cours d’export.';
 		}
-		$attente = self::attente();
-		if ( in_array( $rubrique, $attente, true ) ) {
+		$deja    = false;
+		$attente = self::retoucher_l_attente( function ( $attente ) use ( $rubrique, &$deja ) {
+			$deja = in_array( $rubrique, $attente, true );
+			if ( ! $deja ) {
+				$attente[] = $rubrique;
+			}
+			return $attente;
+		} );
+		if ( null === $attente ) {
+			return 'La liste des exports est occupée à l’instant : redemandez l’export dans quelques secondes.';
+		}
+		if ( $deja ) {
 			return 'Cette rubrique attend déjà son tour.';
 		}
-		$attente[] = $rubrique;
-		update_option( self::ATTENTE, $attente, false );
 		self::assurer( time() );
 		return ( null === $travail && 1 === count( $attente ) )
 			? 'L’export commence ; il se poursuit seul, une figure après l’autre.'
 			: 'L’export est inscrit : il suivra ceux qui le précèdent.';
+	}
+
+	/**
+	 * Lit puis récrit la liste d'attente sous son propre verrou ; rend la
+	 * liste récrite, ou null si le verrou ne s'est pas libéré en trois
+	 * secondes.
+	 *
+	 * Une demande faite pendant que la tâche retirait la rubrique suivante
+	 * lisait la liste avant le retrait et la récrivait après : la rubrique
+	 * partie revenait, ou une demande voisine se perdait.
+	 */
+	private static function retoucher_l_attente( $changer ) {
+		$jeton = 0;
+		for ( $i = 0; $i < 30; $i++ ) {
+			$jeton = Notice_Archeomed_Rangement::prendre_le_verrou( self::VERROU_ATTENTE, 10 );
+			if ( $jeton ) {
+				break;
+			}
+			usleep( 100000 );
+		}
+		if ( ! $jeton ) {
+			return null;
+		}
+		try {
+			// Relue en base, et non dans ce que la requête a gardé : une liste
+			// crue absente, ou vieille d'un instant, se récrirait par-dessus
+			// celle qu'une autre requête vient d'écrire.
+			wp_cache_delete( self::ATTENTE, 'options' );
+			$absentes = wp_cache_get( 'notoptions', 'options' );
+			if ( is_array( $absentes ) && isset( $absentes[ self::ATTENTE ] ) ) {
+				unset( $absentes[ self::ATTENTE ] );
+				wp_cache_set( 'notoptions', $absentes, 'options' );
+			}
+			$attente = array_values( (array) call_user_func( $changer, self::attente() ) );
+			if ( empty( $attente ) ) {
+				delete_option( self::ATTENTE );
+			} else {
+				update_option( self::ATTENTE, $attente, false );
+			}
+		} finally {
+			Notice_Archeomed_Rangement::rendre_le_verrou( $jeton, self::VERROU_ATTENTE );
+		}
+		return $attente;
 	}
 
 	/** L'export en cours, ou null. */
@@ -332,6 +391,10 @@ class Notice_Archeomed_Export {
 		while ( microtime( true ) < $echeance - self::MARGE ) {
 			if ( null === $travail ) {
 				$travail = self::commencer();
+				if ( false === $travail ) {
+					// La liste est retouchée à l'instant : la suite au passage suivant.
+					return time() + MINUTE_IN_SECONDS;
+				}
 				if ( null === $travail ) {
 					return 0;
 				}
@@ -355,6 +418,26 @@ class Notice_Archeomed_Export {
 				$travail['entame'] = time();
 				update_option( self::TRAVAIL, $travail, false );
 				$issue = self::un_pas( $travail, $echeance, $temporaires, $paquet, $raison );
+				// Un compte plein, un sDrive en erreur ou une connexion coupée
+				// ne sont pas la faute de ce pas : il ne perd pas d'essai, et
+				// l'on repasse plus tard, comme le rangement. Ces pannes
+				// coûtaient un essai, puis la figure ou la rubrique entière.
+				$panne = 'manque' === $issue ? Notice_Archeomed_Rangement::panne_du_service() : null;
+				if ( null !== $panne && $panne[2] ) {
+					$travail['epargnes'] = ( isset( $travail['epargnes'] ) ? (int) $travail['epargnes'] : 0 ) + 1;
+					if ( $travail['epargnes'] > Notice_Archeomed_Rangement::EPARGNES ) {
+						$panne = null;
+					} else {
+						$panne[0] .= ' — ' . $raison;
+					}
+				}
+				if ( null !== $panne ) {
+					unset( $travail['entame'] );
+					$travail['raison'] = $panne[0];
+					$travail['apres']  = time() + (int) $panne[1];
+					update_option( self::TRAVAIL, $travail, false );
+					return (int) $travail['apres'];
+				}
 			}
 			unset( $travail['entame'] );
 			Notice_Archeomed_Rangement::effacer_les_temporaires( $temporaires );
@@ -371,7 +454,7 @@ class Notice_Archeomed_Export {
 				$travail['essais']   = 0;
 				$travail['coupures'] = 0;
 				$travail['raison']   = '';
-				unset( $travail['apres'] );
+				unset( $travail['apres'], $travail['epargnes'] );
 				update_option( self::TRAVAIL, $travail, false );
 				continue;
 			}
@@ -391,6 +474,7 @@ class Notice_Archeomed_Export {
 					$travail['essais']   = 0;
 					$travail['coupures'] = 0;
 					$travail['raison']   = '';
+					unset( $travail['epargnes'] );
 					update_option( self::TRAVAIL, $travail, false );
 					continue;
 				}
@@ -409,14 +493,25 @@ class Notice_Archeomed_Export {
 		return ( null !== $travail || ! empty( self::attente() ) ) ? time() + MINUTE_IN_SECONDS : 0;
 	}
 
-	/** La rubrique suivante sort de l'attente et devient l'export en cours. */
+	/**
+	 * La rubrique suivante sort de l'attente et devient l'export en cours.
+	 * Null s'il n'y en a pas ; faux si la liste, retouchée à l'instant par
+	 * une demande, ne s'est pas libérée.
+	 */
 	private static function commencer() {
-		$attente = self::attente();
-		if ( empty( $attente ) ) {
+		$rubrique = null;
+		$attente  = self::retoucher_l_attente( function ( $attente ) use ( &$rubrique ) {
+			if ( ! empty( $attente ) ) {
+				$rubrique = array_shift( $attente );
+			}
+			return $attente;
+		} );
+		if ( null === $attente ) {
+			return false;
+		}
+		if ( null === $rubrique ) {
 			return null;
 		}
-		$rubrique = array_shift( $attente );
-		update_option( self::ATTENTE, $attente, false );
 		$travail = array(
 			'rubrique' => $rubrique,
 			'numero'   => self::numero(),
@@ -474,10 +569,10 @@ class Notice_Archeomed_Export {
 				return 'avance';
 
 			case 'figures':
-				return self::une_figure( $travail, $temporaires, $paquet, $raison );
+				return self::une_figure( $travail, $temporaires, $paquet, $raison, $echeance );
 
 			case 'rubrique':
-				return self::finir( $travail, $notice_archeomed_plugin, $paquet, $raison );
+				return self::finir( $travail, $notice_archeomed_plugin, $paquet, $raison, $echeance );
 		}
 		$raison = 'étape inconnue';
 		return 'manque';
@@ -540,7 +635,7 @@ class Notice_Archeomed_Export {
 	 * Une figure : rapatriée de sDrive, réduite dans un atelier neuf, ses
 	 * deux définitions déposées dans le dossier du numéro.
 	 */
-	private static function une_figure( &$travail, &$temporaires, &$paquet, &$raison ) {
+	private static function une_figure( &$travail, &$temporaires, &$paquet, &$raison, $echeance ) {
 		$rang = (int) $travail['suivante'];
 		if ( ! isset( $travail['figures'][ $rang ] ) ) {
 			$travail['etape'] = 'rubrique';
@@ -625,7 +720,7 @@ class Notice_Archeomed_Export {
 					continue;
 				}
 				$distant = $numero . '/' . $sous . '/' . basename( $fichier );
-				$refus   = Notice_Archeomed_Sdrive::deposer( $fichier, $distant );
+				$refus   = Notice_Archeomed_Sdrive::deposer( $fichier, $distant, Notice_Archeomed_Rangement::delai_restant( $echeance ) );
 				if ( '' !== $refus ) {
 					$raison = basename( $fichier ) . ' : ' . $refus;
 					return 'manque';
@@ -649,7 +744,7 @@ class Notice_Archeomed_Export {
 	 * Le document, les blocs d'index, la relecture et le lisez-moi, une fois
 	 * toutes les figures posées. Puis la rubrique est faite.
 	 */
-	private static function finir( &$travail, $plugin, &$paquet, &$raison ) {
+	private static function finir( &$travail, $plugin, &$paquet, &$raison, $echeance ) {
 		$numero   = $travail['numero'];
 		$rubrique = $travail['rubrique'];
 		$paquet   = Notice_Archeomed_Paquet::reprendre( $travail['paquet'] );
@@ -678,7 +773,7 @@ class Notice_Archeomed_Export {
 		}
 		$a_deposer[ $assemble['document'] ] = $numero . '/style/' . $nom . '.' . ( strtolower( pathinfo( $assemble['document'], PATHINFO_EXTENSION ) ) ?: 'docx' );
 		foreach ( $a_deposer as $local => $distant ) {
-			$refus = Notice_Archeomed_Sdrive::deposer( $local, $distant );
+			$refus = Notice_Archeomed_Sdrive::deposer( $local, $distant, Notice_Archeomed_Rangement::delai_restant( $echeance ) );
 			if ( '' !== $refus ) {
 				@unlink( $assemble['document'] );
 				$raison = basename( $distant ) . ' : ' . $refus;

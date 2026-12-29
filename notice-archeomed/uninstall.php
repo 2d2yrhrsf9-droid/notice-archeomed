@@ -48,12 +48,13 @@ foreach ( array(
 	'na_essai_pdf',
 	'na_essai_pdf_en_cours',
 	// L'export vers sDrive : le travail en cours, la liste d'attente, les
-	// manifestes des rubriques écrites et le verrou
-	// (Notice_Archeomed_Export::TRAVAIL, ATTENTE, MANIFESTES, VERROU).
+	// manifestes des rubriques écrites, et les deux verrous — celui de la
+	// tâche et celui, bref, de la liste d'attente.
 	'na_export',
 	'na_export_attente',
 	'na_export_manifestes',
 	'na_export_verrou',
+	'na_export_attente_verrou',
 ) as $option ) {
 	delete_option( $option );
 }

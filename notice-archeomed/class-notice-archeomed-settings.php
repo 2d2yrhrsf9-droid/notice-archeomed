@@ -3718,6 +3718,7 @@ class Notice_Archeomed_Settings {
 			return wp_remote_request( $url, array(
 				'method'  => $methode,
 				'timeout' => 20,
+				'redirection' => 0,
 				'headers' => $auth + $entetes,
 				'body'    => $corps,
 			) );

@@ -48,6 +48,13 @@ class Notice_Archeomed_Sdrive {
 	/** Le code de la dernière réponse, zéro quand rien n'a répondu. */
 	private static $dernier_code = 0;
 
+	/**
+	 * La méthode de la dernière requête partie vers sDrive, vide quand rien
+	 * n'est parti : un code nul dit alors un fichier illisible ici, et non
+	 * une connexion coupée.
+	 */
+	private static $derniere_methode = '';
+
 	/** Vrai quand wp-config.php déclare les quatre constantes : elles priment. */
 	public static function par_constantes() {
 		foreach ( self::CONSTANTES as $c ) {
@@ -152,10 +159,13 @@ class Notice_Archeomed_Sdrive {
 		if ( ! $demande ) {
 			return array( 'ok' => false, 'message' => 'Aucune demande en cours, ou elle a expiré après vingt minutes : reliez de nouveau.' );
 		}
+		// Le jeton de relève ne suit pas une redirection : il n'irait qu'à
+		// sDrive, et la réponse porte le mot de passe.
 		$reponse = wp_remote_post( $demande['endpoint'], array(
-			'timeout'    => 15,
-			'user-agent' => self::nom_du_site(),
-			'body'       => array( 'token' => $demande['token'] ),
+			'timeout'     => 15,
+			'redirection' => 0,
+			'user-agent'  => self::nom_du_site(),
+			'body'        => array( 'token' => $demande['token'] ),
 		) );
 		if ( is_wp_error( $reponse ) ) {
 			return self::injoignable( $reponse );
@@ -167,7 +177,7 @@ class Notice_Archeomed_Sdrive {
 		$data = json_decode( wp_remote_retrieve_body( $reponse ), true );
 		if ( 200 !== $code || empty( $data['loginName'] ) || empty( $data['appPassword'] )
 			|| empty( $data['server'] ) || ! self::chez_sdrive( $data['server'] ) ) {
-			return array( 'ok' => false, 'message' => 'sDrive a répondu sans rendre d’accès (code HTTP ' . $code . ').' );
+			return array( 'ok' => false, 'message' => 'sDrive a répondu sans rendre d’accès (' . self::pourquoi( $code, $reponse ) . ').' );
 		}
 		delete_transient( self::cle_de_demande() );
 		$serveur  = untrailingslashit( (string) $data['server'] );
@@ -196,9 +206,10 @@ class Notice_Archeomed_Sdrive {
 	 */
 	private static function identifiant_du_compte( $serveur, $compte, $mot ) {
 		$reponse = wp_remote_get( $serveur . '/ocs/v2.php/cloud/user?format=json', array(
-			'timeout'    => 15,
-			'user-agent' => self::nom_du_site(),
-			'headers'    => array(
+			'timeout'     => 15,
+			'redirection' => 0,
+			'user-agent'  => self::nom_du_site(),
+			'headers'     => array(
 				'Authorization'  => 'Basic ' . base64_encode( $compte . ':' . $mot ),
 				'OCS-APIRequest' => 'true',
 				'Accept'         => 'application/json',
@@ -236,9 +247,15 @@ class Notice_Archeomed_Sdrive {
 		return array( 'ok' => true, 'message' => 'Le site est délié, et son mot de passe d’application révoqué chez sDrive.' );
 	}
 
-	/** Le dossier où ranger, relatif à la racine du compte relié. */
+	/**
+	 * Le dossier où ranger, relatif à la racine du compte relié.
+	 *
+	 * Un chemin collé depuis macOS arrive les accents décomposés, quand
+	 * sDrive range les noms composés : le dossier, pourtant bien écrit, ne se
+	 * trouvait pas (404). Il se recompose à l'enregistrement.
+	 */
 	public static function enregistrer_le_dossier( $dossier ) {
-		$propre = implode( '/', array_filter( array_map( 'trim', explode( '/', str_replace( '\\', '/', (string) $dossier ) ) ),
+		$propre = implode( '/', array_filter( array_map( 'trim', explode( '/', str_replace( '\\', '/', self::compose( $dossier ) ) ) ),
 			function ( $segment ) {
 				return '' !== $segment && '.' !== $segment && '..' !== $segment;
 			} ) );
@@ -248,6 +265,21 @@ class Notice_Archeomed_Sdrive {
 		return array( 'ok' => true, 'message' => '' === $propre
 			? 'Le dossier est effacé : les figures iraient à la racine du compte, l’essai le refusera.'
 			: 'Dossier enregistré : « ' . $propre . ' ».' );
+	}
+
+	/**
+	 * Un texte aux accents composés, comme sDrive écrit les noms. Tel quel
+	 * sans l'extension « intl », comme Notice_Archeomed_Nommage::sans_accents.
+	 */
+	private static function compose( $texte ) {
+		$texte = (string) $texte;
+		if ( class_exists( 'Normalizer' ) ) {
+			$compose = Normalizer::normalize( $texte, Normalizer::FORM_C );
+			if ( is_string( $compose ) ) {
+				$texte = $compose;
+			}
+		}
+		return $texte;
 	}
 
 	/**
@@ -273,16 +305,22 @@ class Notice_Archeomed_Sdrive {
 	/**
 	 * Une requête WebDAV sous le dossier choisi. Rend le code HTTP — zéro
 	 * quand rien n'a répondu — et la réponse, pour qui veut la lire.
+	 *
+	 * Elle ne suit aucune redirection : WordPress en suivait cinq, en
+	 * renvoyant l'en-tête Authorization, et une page de maintenance ou un
+	 * portail sur un autre hôte aurait reçu le mot de passe d'application.
+	 * Un code 30x reste un refus, que pourquoi() dit.
 	 */
 	private static function requete( $methode, $relatif, $options = array() ) {
-		self::$dernier_code = 0;
+		self::oublier_la_derniere_requete();
 		if ( ! self::pret() ) {
 			return array( 0, new WP_Error( 'na_sdrive', 'sDrive n’est pas relié, ou aucun dossier n’est choisi.' ) );
 		}
 		$acces   = self::acces();
 		$entetes = isset( $options['headers'] ) ? (array) $options['headers'] : array();
-		$options = array_merge( array( 'timeout' => 30 ), $options, array( 'method' => $methode ) );
+		$options = array_merge( array( 'timeout' => 30 ), $options, array( 'method' => $methode, 'redirection' => 0 ) );
 		$options['headers'] = array( 'Authorization' => 'Basic ' . base64_encode( $acces['compte'] . ':' . $acces['mot_de_passe'] ) ) + $entetes;
+		self::$derniere_methode = (string) $methode;
 		$reponse = wp_remote_request( self::adresse( $acces, $relatif ), $options );
 		$code    = is_wp_error( $reponse ) ? 0 : (int) wp_remote_retrieve_response_code( $reponse );
 		self::$dernier_code = $code;
@@ -297,6 +335,21 @@ class Notice_Archeomed_Sdrive {
 	/** Le code de la dernière requête WebDAV, zéro si rien n'a répondu. */
 	public static function dernier_code() {
 		return self::$dernier_code;
+	}
+
+	/** La méthode de la dernière requête WebDAV, vide si rien n'est parti. */
+	public static function derniere_methode() {
+		return self::$derniere_methode;
+	}
+
+	/**
+	 * Oublie la dernière requête. Un dépôt qui échouait avant d'envoyer quoi
+	 * que ce soit — un fichier illisible ici — laissait lire le code de la
+	 * requête précédente, et sa faute passait pour celle de sDrive.
+	 */
+	private static function oublier_la_derniere_requete() {
+		self::$dernier_code     = 0;
+		self::$derniere_methode = '';
 	}
 
 	/**
@@ -322,9 +375,19 @@ class Notice_Archeomed_Sdrive {
 		return 207 === $code ? '' : self::pourquoi( $code, $reponse );
 	}
 
-	/** Ce qu'une requête refusée laisse dire : le code, ou l'erreur du transport. */
+	/**
+	 * Ce qu'une requête refusée laisse dire : le code, ou l'erreur du
+	 * transport. Une redirection se nomme : on ne la suit pas, et « code
+	 * HTTP 302 » ne disait pas pourquoi.
+	 */
 	private static function pourquoi( $code, $reponse ) {
-		return is_wp_error( $reponse ) ? $reponse->get_error_message() : 'code HTTP ' . (int) $code;
+		if ( is_wp_error( $reponse ) && false === stripos( $reponse->get_error_message(), 'redirect' ) ) {
+			return $reponse->get_error_message();
+		}
+		if ( is_wp_error( $reponse ) || ( $code >= 300 && $code < 400 ) ) {
+			return 'sDrive a répondu par une redirection (code ' . ( $code ? (int) $code : '30x' ) . '), refusée pour ne pas y envoyer le mot de passe';
+		}
+		return 'code HTTP ' . (int) $code;
 	}
 
 	/**
@@ -332,6 +395,7 @@ class Notice_Archeomed_Sdrive {
 	 * répond 405 : ce n'est pas un refus.
 	 */
 	public static function creer_le_dossier( $relatif ) {
+		self::oublier_la_derniere_requete();
 		list( $code ) = self::requete( 'PROPFIND', $relatif, array( 'headers' => array( 'Depth' => '0' ) ) );
 		if ( 207 === $code ) {
 			return '';
@@ -351,8 +415,20 @@ class Notice_Archeomed_Sdrive {
 	 * Dépose un fichier, puis relit sa taille chez sDrive : un dépôt n'est
 	 * acquis que vérifié, et c'est sur cette vérification qu'on effacera la
 	 * copie du serveur. Rend une raison, vide si tout va bien.
+	 *
+	 * Le délai borne le dépôt et la relecture ensemble : 90 secondes fixes,
+	 * puis 30 pour la taille, dépassaient ce que le passage s'accorde, et un
+	 * serveur qui compte au mur coupait la requête en plein dépôt.
+	 *
+	 * « Nouveau » : le nom ne doit rien écraser. Deux fichiers d'une figure
+	 * pouvaient prendre le même nom, et le second effaçait le premier chez
+	 * sDrive avant que la purge n'efface les deux du serveur. sDrive refuse
+	 * alors (412) ; si la taille concorde, c'est le même fichier, déposé par
+	 * un passage coupé avant de l'avoir noté.
 	 */
-	public static function deposer( $local, $relatif ) {
+	public static function deposer( $local, $relatif, $delai = 90, $nouveau = false ) {
+		self::oublier_la_derniere_requete();
+		$fin = microtime( true ) + max( 1, (int) $delai );
 		if ( ! is_readable( $local ) ) {
 			return 'fichier introuvable sur le serveur';
 		}
@@ -361,16 +437,26 @@ class Notice_Archeomed_Sdrive {
 		if ( false === $corps || strlen( $corps ) !== $taille ) {
 			return 'fichier illisible sur le serveur';
 		}
+		$entetes = array( 'Content-Type' => 'application/octet-stream', 'OC-Checksum' => 'SHA1:' . sha1( $corps ) );
+		if ( $nouveau ) {
+			$entetes['If-None-Match'] = '*';
+		}
 		list( $code, $reponse ) = self::requete( 'PUT', $relatif, array(
-			'timeout' => 90,
+			'timeout' => max( 1, (int) $delai ),
 			'body'    => $corps,
-			'headers' => array( 'Content-Type' => 'application/octet-stream', 'OC-Checksum' => 'SHA1:' . sha1( $corps ) ),
+			'headers' => $entetes,
 		) );
 		unset( $corps );
+		$relire = max( 10, min( 30, (int) ( $fin - microtime( true ) ) ) );
+		if ( $nouveau && 412 === $code ) {
+			$lue = self::taille( $relatif, $relire );
+			return $lue === $taille ? '' : 'un autre fichier porte déjà ce nom chez sDrive ('
+				. ( $lue < 0 ? 'taille illisible' : $lue . ' octets' ) . ' pour ' . $taille . ' ici) : il n’est pas écrasé';
+		}
 		if ( ! in_array( $code, array( 200, 201, 204 ), true ) ) {
 			return 'dépôt refusé (' . self::pourquoi( $code, $reponse ) . ')';
 		}
-		$lue = self::taille( $relatif );
+		$lue = self::taille( $relatif, $relire );
 		return $lue === $taille ? '' : 'dépôt incomplet : ' . $lue . ' octets chez sDrive pour ' . $taille . ' ici';
 	}
 
@@ -383,9 +469,10 @@ class Notice_Archeomed_Sdrive {
 		return in_array( $code, array( 200, 201, 204 ), true ) ? '' : 'écriture refusée (' . self::pourquoi( $code, $reponse ) . ')';
 	}
 
-	/** La taille d'un fichier chez sDrive ; -1 s'il n'y est pas. */
-	public static function taille( $relatif ) {
+	/** La taille d'un fichier chez sDrive ; -1 s'il n'y est pas, ou ne se lit pas. */
+	public static function taille( $relatif, $delai = 30 ) {
 		list( $code, $reponse ) = self::requete( 'PROPFIND', $relatif, array(
+			'timeout' => max( 1, (int) $delai ),
 			'headers' => array( 'Depth' => '0', 'Content-Type' => 'application/xml; charset=utf-8' ),
 			'body'    => '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:getcontentlength/></d:prop></d:propfind>',
 		) );
@@ -421,15 +508,16 @@ class Notice_Archeomed_Sdrive {
 			return 'sDrive n’est pas relié.';
 		}
 		$acces['dossier'] = '';
-		$reponse = wp_remote_request( self::adresse( $acces, (string) $chemin ), array(
-			'method'  => 'PROPFIND',
-			'timeout' => 15,
-			'headers' => array(
+		$reponse = wp_remote_request( self::adresse( $acces, self::compose( $chemin ) ), array(
+			'method'      => 'PROPFIND',
+			'timeout'     => 15,
+			'redirection' => 0,
+			'headers'     => array(
 				'Authorization' => 'Basic ' . base64_encode( $acces['compte'] . ':' . $acces['mot_de_passe'] ),
 				'Depth'         => '1',
 				'Content-Type'  => 'application/xml; charset=utf-8',
 			),
-			'body'    => self::PROPRIETES,
+			'body'        => self::PROPRIETES,
 		) );
 		$code = is_wp_error( $reponse ) ? 0 : (int) wp_remote_retrieve_response_code( $reponse );
 		if ( 207 !== $code ) {
@@ -510,9 +598,10 @@ class Notice_Archeomed_Sdrive {
 			return false;
 		}
 		$reponse = wp_remote_request( $lien['serveur'] . '/ocs/v2.php/core/apppassword', array(
-			'method'  => 'DELETE',
-			'timeout' => 15,
-			'headers' => array(
+			'method'      => 'DELETE',
+			'timeout'     => 15,
+			'redirection' => 0,
+			'headers'     => array(
 				'Authorization'  => 'Basic ' . base64_encode( $lien['compte'] . ':' . $mot ),
 				'OCS-APIRequest' => 'true',
 			),

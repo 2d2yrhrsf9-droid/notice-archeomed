@@ -332,7 +332,41 @@ if ( 'reel' === $mode ) {
 		$gardee => array( 'distant' => 'AM/originaux/Caen/Fig_1_v1_plan.pdf', 'taille' => filesize( $gardee ), 'le' => time() ),
 		$photo  => array( 'distant' => 'AM/originaux/Caen/Fig_2_v1_photo.jpg', 'taille' => filesize( $photo ), 'le' => time() ),
 	) );
-	na_pdf_appel( 'Notice_Archeomed_Rangement', 'purger', array( $id, array( $gardee, $photo ) ) );
+	// Un sDrive relié, qui tient les deux copies à leur taille : la purge la
+	// relit chez lui avant d'effacer.
+	$garde_liaison = get_option( Notice_Archeomed_Sdrive::OPTION );
+	update_option( Notice_Archeomed_Sdrive::OPTION, array(
+		'serveur' => 'https://sdrive.cnrs.fr',
+		'compte'  => 'revue',
+		'id'      => 'revue',
+		'scelle'  => na_pdf_appel( 'Notice_Archeomed_Sdrive', 'sceller', array( 'mot-d-essai' ) ),
+		'dossier' => 'Revue',
+	), false );
+	$base    = 'https://sdrive.cnrs.fr/remote.php/dav/files/revue/Revue/';
+	$tailles = array( 'AM/originaux/Caen/Fig_1_v1_plan.pdf' => filesize( $gardee ), 'AM/originaux/Caen/Fig_2_v1_photo.jpg' => filesize( $photo ) );
+	$distant = function ( $pre, $args, $url ) use ( $base, $tailles ) {
+		if ( 0 !== strpos( $url, $base ) ) {
+			return $pre;
+		}
+		$relatif = rawurldecode( substr( $url, strlen( $base ) ) );
+		$taille  = isset( $tailles[ $relatif ] ) ? (int) $tailles[ $relatif ] : -1;
+		return array(
+			'headers'  => array(),
+			'body'     => $taille < 0 ? '' : '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:propstat><d:prop><d:getcontentlength>'
+				. $taille . '</d:getcontentlength></d:prop></d:propstat></d:response></d:multistatus>',
+			'response' => array( 'code' => $taille < 0 ? 404 : 207, 'message' => '' ),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	add_filter( 'pre_http_request', $distant, 10, 3 );
+	na_pdf_appel( 'Notice_Archeomed_Rangement', 'purger', array( $id, array( $gardee, $photo ), microtime( true ) + 60 ) );
+	remove_filter( 'pre_http_request', $distant, 10 );
+	if ( false === $garde_liaison ) {
+		delete_option( Notice_Archeomed_Sdrive::OPTION );
+	} else {
+		update_option( Notice_Archeomed_Sdrive::OPTION, $garde_liaison, false );
+	}
 	clearstatcache();
 	na_pdf_verifier( ! file_exists( $gardee ) && file_exists( $photo ),
 		'le PDF illisible, rangé et vérifié, quitte le disque ; la photo sans aperçu reste', array( file_exists( $gardee ), file_exists( $photo ) ) );

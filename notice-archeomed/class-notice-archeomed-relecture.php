@@ -1348,6 +1348,7 @@ class Notice_Archeomed_Relecture {
 		update_post_meta( $id, '_na_relecture_apres', time() );
 		delete_post_meta( $id, '_na_relecture_essais' );
 		delete_post_meta( $id, '_na_relecture_raison' );
+		delete_post_meta( $id, '_na_relecture_epargnes' );
 		if ( Notice_Archeomed_Rangement::peut_ranger() && ! wp_next_scheduled( self::HOOK ) ) {
 			wp_schedule_single_event( time(), self::HOOK );
 		}
@@ -1423,17 +1424,29 @@ class Notice_Archeomed_Relecture {
 						$prochain = time() + MINUTE_IN_SECONDS;
 						break;
 					}
-					$raison = self::deposer_les_words( $id );
+					$raison = self::deposer_les_words( $id, $echeance );
 					if ( '' === $raison ) {
 						delete_post_meta( $id, '_na_relecture_apres' );
 						delete_post_meta( $id, '_na_relecture_essais' );
 						delete_post_meta( $id, '_na_relecture_raison' );
+						delete_post_meta( $id, '_na_relecture_epargnes' );
 						continue;
 					}
 					// Le compte plein ou sDrive tombé en route ne sont pas la
-					// faute de cette notice : elle ne perd pas d'essai.
-					if ( in_array( Notice_Archeomed_Sdrive::dernier_code(), array( 429, 507 ), true ) || '' !== Notice_Archeomed_Sdrive::joignable() ) {
-						$prochain = time() + 15 * MINUTE_IN_SECONDS;
+					// faute de cette notice : elle ne perd pas d'essai. Le
+					// rangement en juge, verrou, erreur de sDrive et coupure
+					// compris ; ceux-là ne s'épargnent que quelques fois.
+					$panne = Notice_Archeomed_Rangement::panne_du_service();
+					if ( null !== $panne && $panne[2] ) {
+						$epargnes = (int) get_post_meta( $id, '_na_relecture_epargnes', true ) + 1;
+						if ( $epargnes > Notice_Archeomed_Rangement::EPARGNES ) {
+							$panne = null;
+						} else {
+							update_post_meta( $id, '_na_relecture_epargnes', $epargnes );
+						}
+					}
+					if ( null !== $panne ) {
+						$prochain = time() + (int) $panne[1];
 						break;
 					}
 					$essais = (int) get_post_meta( $id, '_na_relecture_essais', true ) + 1;
@@ -1467,7 +1480,7 @@ class Notice_Archeomed_Relecture {
 	 * d'après les versions gardées, se dépose, puis s'efface du serveur.
 	 * Rend une chaîne vide, ou ce qui a manqué.
 	 */
-	private static function deposer_les_words( $id ) {
+	private static function deposer_les_words( $id, $echeance ) {
 		$plugin  = self::plugin();
 		$dossier = Notice_Archeomed_Rangement::dossier_de( $id );
 		if ( null === $plugin || '' === $dossier ) {
@@ -1490,7 +1503,7 @@ class Notice_Archeomed_Relecture {
 				return 'Word de la version ' . $version . ' : ' . $erreur;
 			}
 			$distant = $dossier . '/' . self::nom_du_word( $id, $version, $gardee['par'] );
-			$refus   = Notice_Archeomed_Sdrive::deposer( $word, $distant );
+			$refus   = Notice_Archeomed_Sdrive::deposer( $word, $distant, Notice_Archeomed_Rangement::delai_restant( $echeance ) );
 			@unlink( $word );
 			if ( '' !== $refus ) {
 				return basename( $distant ) . ' : ' . $refus;

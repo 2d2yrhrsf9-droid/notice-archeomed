@@ -6593,6 +6593,338 @@ update_option( 'timezone_string', $fuseau_avant );
 update_option( 'gmt_offset', $decalage_avant );
 wp_clear_scheduled_hook( $F_audit::HOOK_RECAP );
 $F_audit::poser_le_recapitulatif();
+WP_CLI::log( 'Le rangement sur sDrive : pannes, noms pris, temps compté' );
+// Un sDrive simulé qui garde les tailles de ce qu'on y dépose, et dont
+// chaque méthode peut rendre un code imposé — zéro pour une connexion
+// coupée. Chaque requête est notée avec ses arguments.
+$au_S   = 'Notice_Archeomed_Sdrive';
+$au_R   = 'Notice_Archeomed_Rangement';
+$au_E   = 'Notice_Archeomed_Export';
+$au_mot = 'mot-du-rangement';
+update_option( $au_S::OPTION, array(
+	'serveur' => 'https://sdrive.cnrs.fr',
+	'compte'  => 'revue',
+	'id'      => 'revue',
+	'scelle'  => na_appel( $au_S, 'sceller', array( $au_mot ) ),
+	'dossier' => 'Revue',
+	'le'      => time(),
+), false );
+$au_S::oublier_le_refus();
+$au_numero = function ( $o ) {
+	$o           = (array) $o;
+	$o['numero'] = 'AM99';
+	return $o;
+};
+add_filter( 'option_notice_archeomed_options', $au_numero );
+$au_fichiers = array();
+$au_dossiers = array();
+$au_vus      = array();
+$au_codes    = array();
+$au_simul    = function ( $pre, $args, $url ) use ( &$au_fichiers, &$au_dossiers, &$au_vus, &$au_codes ) {
+	if ( 0 !== strpos( $url, 'https://sdrive.cnrs.fr/' ) ) {
+		return $pre;
+	}
+	$base    = 'https://sdrive.cnrs.fr/remote.php/dav/files/revue/Revue';
+	$methode = isset( $args['method'] ) ? strtoupper( $args['method'] ) : 'GET';
+	$relatif = null;
+	if ( rtrim( $url, '/' ) === $base ) {
+		$relatif = '';
+	} elseif ( 0 === strpos( $url, $base . '/' ) ) {
+		$relatif = trim( rawurldecode( substr( $url, strlen( $base ) + 1 ) ), '/' );
+	}
+	$au_vus[] = array( 'methode' => $methode, 'url' => $url, 'args' => $args );
+	$rep      = function ( $code, $corps = '' ) {
+		return array( 'headers' => array(), 'body' => $corps, 'response' => array( 'code' => $code, 'message' => '' ),
+			'cookies' => array(), 'filename' => null );
+	};
+	if ( isset( $au_codes[ $methode ] ) ) {
+		return 0 === $au_codes[ $methode ]
+			? new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 1000 milliseconds' )
+			: $rep( $au_codes[ $methode ] );
+	}
+	if ( '/status.php' === (string) wp_parse_url( $url, PHP_URL_PATH ) ) {
+		return $rep( 200, wp_json_encode( array( 'installed' => true, 'maintenance' => false, 'versionstring' => '33.0.10' ) ) );
+	}
+	if ( null === $relatif ) {
+		return $rep( 404 );
+	}
+	$est_dossier = function ( $r ) use ( &$au_fichiers, &$au_dossiers ) {
+		if ( '' === $r || isset( $au_dossiers[ $r ] ) ) {
+			return true;
+		}
+		foreach ( array_keys( $au_fichiers ) as $f ) {
+			if ( 0 === strpos( $f, $r . '/' ) ) {
+				return true;
+			}
+		}
+		return false;
+	};
+	$entetes = isset( $args['headers'] ) ? (array) $args['headers'] : array();
+	switch ( $methode ) {
+		case 'PROPFIND':
+			if ( isset( $au_fichiers[ $relatif ] ) ) {
+				return $rep( 207, '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/x</d:href><d:propstat><d:prop>'
+					. '<d:getcontentlength>' . (int) $au_fichiers[ $relatif ] . '</d:getcontentlength></d:prop></d:propstat></d:response></d:multistatus>' );
+			}
+			return $est_dossier( $relatif ) ? $rep( 207, '<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"></d:multistatus>' ) : $rep( 404 );
+		case 'MKCOL':
+			if ( $est_dossier( $relatif ) ) {
+				return $rep( 405 );
+			}
+			$au_dossiers[ $relatif ] = true;
+			return $rep( 201 );
+		case 'PUT':
+			if ( isset( $entetes['If-None-Match'] ) && '*' === $entetes['If-None-Match'] && isset( $au_fichiers[ $relatif ] ) ) {
+				return $rep( 412 );
+			}
+			$existait                = isset( $au_fichiers[ $relatif ] );
+			$au_fichiers[ $relatif ] = strlen( (string) $args['body'] );
+			return $rep( $existait ? 204 : 201 );
+		case 'DELETE':
+			unset( $au_fichiers[ $relatif ] );
+			return $rep( 204 );
+	}
+	return $rep( 405 );
+};
+add_filter( 'pre_http_request', $au_simul, 10, 3 );
+$au_tmp = trailingslashit( get_temp_dir() ) . 'na-essai-rangement-' . wp_generate_password( 6, false, false );
+wp_mkdir_p( $au_tmp );
+$au_mille = $au_tmp . '/mille.bin';
+$au_dix   = $au_tmp . '/dix.bin';
+file_put_contents( $au_mille, str_repeat( 'm', 1000 ) );
+file_put_contents( $au_dix, str_repeat( 'd', 10 ) );
+
+na_verifier( $au_R::PERIME < 5 * MINUTE_IN_SECONDS,
+	'le verrou se périme avant que le filet de cinq minutes ne relance le passage', $au_R::PERIME );
+update_option( 'na_essai_verrou', (string) ( time() - 295 ), false );
+$au_jeton = $au_R::prendre_le_verrou( 'na_essai_verrou' );
+na_verifier( 0 !== $au_jeton, 'un verrou laissé il y a 295 secondes se reprend : le filet trouve la place libre', $au_jeton );
+$au_R::rendre_le_verrou( $au_jeton, 'na_essai_verrou' );
+delete_option( 'na_essai_verrou' );
+
+if ( class_exists( 'Normalizer' ) ) {
+	$au_S::enregistrer_le_dossier( "Revue/Arche\u{0301}ologie me\u{0301}die\u{0301}vale/" );
+	$au_lien = $au_S::liaison();
+	na_verifier( 'Revue/Archéologie médiévale' === $au_lien['dossier'],
+		'un chemin aux accents décomposés, collé depuis macOS, s\'enregistre composé, comme sDrive range les noms', $au_lien['dossier'] );
+} else {
+	na_verifier( true, 'sans l\'extension intl, le chemin du dossier s\'enregistre tel quel' );
+}
+$au_S::enregistrer_le_dossier( 'Revue' );
+
+na_verifier( 90 === $au_R::delai_restant( microtime( true ) + 60 ) && 40 === $au_R::delai_restant( microtime( true ) - 9.5 )
+	&& 10 === $au_R::delai_restant( microtime( true ) - 45 ) && 30 === $au_R::delai_restant( microtime( true ), 30 ),
+	'le délai d\'une requête vers sDrive tient sous 110 secondes de requête, entre 10 secondes et son plafond',
+	array( $au_R::delai_restant( microtime( true ) + 60 ), $au_R::delai_restant( microtime( true ) - 9.5 ),
+		$au_R::delai_restant( microtime( true ) - 45 ), $au_R::delai_restant( microtime( true ), 30 ) ) );
+
+$au_vus   = array();
+$au_refus = $au_S::deposer( $au_mille, 'AM99/essai/mille.bin', 40 );
+$au_put   = null;
+$au_lu    = null;
+foreach ( $au_vus as $au_v ) {
+	if ( 'PUT' === $au_v['methode'] ) {
+		$au_put = $au_v['args'];
+	} elseif ( 'PROPFIND' === $au_v['methode'] ) {
+		$au_lu = $au_v['args'];
+	}
+}
+na_verifier( '' === $au_refus && 40 === (int) $au_put['timeout'] && (int) $au_lu['timeout'] <= 30 && (int) $au_lu['timeout'] >= 10
+	&& ! isset( $au_put['headers']['If-None-Match'] ),
+	'un dépôt prend le délai que le passage lui donne, et sa relecture ce qui en reste, trente secondes au plus',
+	array( $au_refus, $au_put['timeout'], $au_lu['timeout'] ) );
+
+$au_premier = $au_S::deposer( $au_mille, 'AM99/essai/nom.bin', 30, true );
+$au_vus     = array();
+$au_encore  = $au_S::deposer( $au_mille, 'AM99/essai/nom.bin', 30, true );
+$au_codes_vus = wp_list_pluck( $au_vus, 'methode' );
+$au_autre   = $au_S::deposer( $au_dix, 'AM99/essai/nom.bin', 30, true );
+na_verifier( '' === $au_premier && '' === $au_encore && 'PUT PROPFIND' === implode( ' ', $au_codes_vus )
+	&& false !== strpos( $au_autre, 'porte déjà ce nom' ) && 1000 === $au_fichiers['AM99/essai/nom.bin'],
+	'un premier dépôt n\'écrase rien : le même fichier déjà là est acquis, un autre du même nom est refusé et reste intact',
+	array( $au_premier, $au_encore, $au_autre, $au_fichiers['AM99/essai/nom.bin'] ) );
+na_verifier( '' === $au_S::deposer( $au_dix, 'AM99/essai/nom.bin', 30 ) && 10 === $au_fichiers['AM99/essai/nom.bin'],
+	'sans cette précaution, le Word refait d\'après la saisie récrit son propre nom' );
+
+// Chaque refus de sDrive, classé : la panne du service n'est la faute
+// d'aucune notice.
+$au_classe = function ( $methode, $code, $faire ) use ( &$au_codes, $au_R ) {
+	$au_codes = array( $methode => $code );
+	$refus    = $faire();
+	$au_codes = array();
+	return array( $refus, $au_R::panne_du_service() );
+};
+$au_deposer = function () use ( $au_S, $au_mille ) {
+	return $au_S::deposer( $au_mille, 'AM99/essai/panne.bin', 30, true );
+};
+list( $au_refus, $au_p ) = $au_classe( 'PUT', 507, $au_deposer );
+na_verifier( is_array( $au_p ) && false !== strpos( $au_p[0], '507' ) && HOUR_IN_SECONDS === $au_p[1] && false === $au_p[2],
+	'un compte plein (507) arrête le passage une heure, sans essai compté', $au_p );
+list( $au_refus, $au_p ) = $au_classe( 'PUT', 429, $au_deposer );
+na_verifier( is_array( $au_p ) && false !== strpos( $au_p[0], '429' ) && HOUR_IN_SECONDS === $au_p[1] && false === $au_p[2],
+	'un sDrive qui demande de ralentir (429) arrête le passage une heure', $au_p );
+foreach ( array( 423 => '423', 503 => '503', 0 => 'coupée' ) as $au_code => $au_mot_cle ) {
+	list( $au_refus, $au_p ) = $au_classe( 'PUT', $au_code, $au_deposer );
+	na_verifier( '' !== $au_refus && is_array( $au_p ) && false !== strpos( $au_p[0], $au_mot_cle ) && 15 * MINUTE_IN_SECONDS === $au_p[1] && true === $au_p[2],
+		'un dépôt refusé par ' . ( $au_code ? 'le code ' . $au_code : 'une connexion coupée' )
+		. ' arrête le passage un quart d\'heure, sans essai compté, quelques fois de suite au plus', array( $au_refus, $au_p ) );
+}
+list( $au_refus, $au_p ) = $au_classe( 'MKCOL', 403, function () use ( $au_S ) {
+	return $au_S::creer_le_dossier( 'AM99/lecture-seule/dedans' );
+} );
+na_verifier( '' !== $au_refus && is_array( $au_p ) && false !== strpos( $au_p[0], 'lecture seule' ) && true === $au_p[2],
+	'un dossier qui se lit mais refuse qu\'on y crée (403) dit un partage passé en lecture seule', array( $au_refus, $au_p ) );
+list( $au_refus, $au_p ) = $au_classe( 'PUT', 404, $au_deposer );
+na_verifier( '' !== $au_refus && null === $au_p, 'un refus propre au fichier (404) reste la faute de la notice', array( $au_refus, $au_p ) );
+$au_codes = array( 'PUT' => 503 );
+$au_S::deposer( $au_mille, 'AM99/essai/panne.bin', 30, true );
+$au_codes = array();
+$au_refus = $au_S::deposer( $au_tmp . '/absent.bin', 'AM99/essai/absent.bin', 30, true );
+na_verifier( 'fichier introuvable sur le serveur' === $au_refus && 0 === $au_S::dernier_code() && null === $au_R::panne_du_service(),
+	'un fichier absent du serveur ne reprend pas le code du dépôt précédent : rien n\'est parti, la faute n\'est pas à sDrive',
+	array( $au_refus, $au_S::dernier_code() ) );
+$au_codes = array( 'PUT' => 503, 'PROPFIND' => 503 );
+$au_S::deposer( $au_mille, 'AM99/essai/panne.bin', 30, true );
+$au_p     = $au_R::panne_du_service();
+$au_codes = array();
+na_verifier( is_array( $au_p ) && false !== strpos( $au_p[0], 'ne répond plus' ) && false === $au_p[2],
+	'un dossier qui ne répond plus non plus épargne la notice sans compter', $au_p );
+
+// Une redirection n'est pas suivie : le mot de passe n'irait pas ailleurs.
+$au_codes = array( 'PROPFIND' => 302 );
+$au_joint = $au_S::joignable();
+$au_codes = array();
+na_verifier( false !== strpos( $au_joint, 'redirection (code 302)' ) && false !== strpos( $au_joint, 'mot de passe' ),
+	'une redirection de sDrive est un refus lisible', $au_joint );
+$au_vus = array();
+set_transient( 'na_sdrive_demande_' . get_current_user_id(), array(
+	'token' => 'jeton', 'endpoint' => 'https://sdrive.cnrs.fr/login/v2/poll', 'login' => 'https://sdrive.cnrs.fr/login/v2/flow/x',
+), 600 );
+$au_S::finir_la_liaison();
+$au_S::oublier_la_demande();
+na_appel( $au_S, 'identifiant_du_compte', array( 'https://sdrive.cnrs.fr', 'revue', $au_mot ) );
+na_appel( $au_S, 'revoquer' );
+$au_S::dossiers_du_compte( '' );
+na_appel( $pages_reglages, 'test_sdrive' );
+$au_S::joignable();
+$au_suivies = array();
+$au_secrets = 0;
+foreach ( $au_vus as $au_v ) {
+	$au_secret = isset( $au_v['args']['headers']['Authorization'] ) || isset( $au_v['args']['body']['token'] );
+	if ( $au_secret ) {
+		++$au_secrets;
+		if ( ! isset( $au_v['args']['redirection'] ) || 0 !== (int) $au_v['args']['redirection'] ) {
+			$au_suivies[] = $au_v['methode'] . ' ' . $au_v['url'];
+		}
+	}
+}
+na_verifier( $au_secrets >= 8 && empty( $au_suivies ),
+	'aucune requête qui porte le mot de passe ou le jeton de relève ne suit une redirection : liaison, identifiant, révocation, sélecteur, essai, rangement',
+	array( $au_secrets, $au_suivies ) );
+
+// Deux fichiers d'une figure ne prennent jamais le même nom.
+$au_n = na_notice( array( 'commune' => 'Caen', 'illustrations' => array(
+	array( 'rang' => 1, 'fichier_depose' => 'Autorisation.jpg' ),
+	array( 'rang' => 2, 'fichier_depose' => 'plan.jpg' ),
+) ) );
+update_post_meta( $au_n, '_na_illustrations', array( $au_tmp . '/fig1.jpg', $au_tmp . '/fig2.jpg' ) );
+update_post_meta( $au_n, '_na_autorisations', array( 1 => $au_tmp . '/aut1.jpg' ) );
+$au_noms = na_appel( $au_R, 'fichiers_a_ranger', array( $au_n, get_post_meta( $au_n, '_na_donnees', true ), 1 ) );
+na_verifier( array(
+	$au_tmp . '/fig1.jpg' => 'Fig_1_v1_Autorisation.jpg',
+	$au_tmp . '/fig2.jpg' => 'Fig_2_v1_plan.jpg',
+	$au_tmp . '/aut1.jpg' => 'Fig_1_v1_autorisation_2.jpg',
+) === $au_noms, 'une figure nommée « Autorisation » ne prend pas le nom de son autorisation, casse comprise', $au_noms );
+update_post_meta( $au_n, '_na_sdrive', array( $au_tmp . '/ancienne.jpg' => array( 'distant' => 'AM99/x/Fig_2_v1_plan.jpg', 'taille' => 5, 'le' => time() ) ) );
+$au_noms = na_appel( $au_R, 'fichiers_a_ranger', array( $au_n, get_post_meta( $au_n, '_na_donnees', true ), 1 ) );
+na_verifier( 'Fig_2_v1_plan_2.jpg' === $au_noms[ $au_tmp . '/fig2.jpg' ],
+	'un nom déjà rangé pour la notice est réservé', $au_noms );
+wp_delete_post( $au_n, true );
+
+// La purge relit la taille chez sDrive avant d'effacer.
+$au_n = na_notice( array( 'commune' => 'Caen' ) );
+update_post_meta( $au_n, '_na_etat', 'envoyee' );
+update_post_meta( $au_n, '_na_illustrations', array() );
+$au_table = array();
+$au_auts  = array();
+foreach ( array( 1 => 'pareille', 2 => 'ecrasee', 3 => 'absente' ) as $au_rang => $au_quoi ) {
+	$au_local = $au_tmp . '/' . $au_quoi . '.pdf';
+	file_put_contents( $au_local, str_repeat( 'a', 100 ) );
+	$au_auts[ $au_rang ]  = $au_local;
+	$au_table[ $au_local ] = array( 'distant' => 'AM99/purge/' . $au_quoi . '.pdf', 'taille' => 100, 'le' => time() );
+}
+$au_fichiers['AM99/purge/pareille.pdf'] = 100;
+$au_fichiers['AM99/purge/ecrasee.pdf']  = 42;
+update_post_meta( $au_n, '_na_autorisations', $au_auts );
+update_post_meta( $au_n, '_na_sdrive', $au_table );
+na_appel( $au_R, 'purger', array( $au_n, array_values( $au_auts ), microtime( true ) + 60 ) );
+clearstatcache();
+na_verifier( ! file_exists( $au_auts[1] ) && file_exists( $au_auts[2] ) && file_exists( $au_auts[3] ),
+	'la purge n\'efface que ce que sDrive tient à la même taille : un fichier écrasé là-bas, ou absent, reste ici',
+	array( file_exists( $au_auts[1] ), file_exists( $au_auts[2] ), file_exists( $au_auts[3] ) ) );
+wp_delete_post( $au_n, true );
+
+// Un passage sans temps le dit, et un passage qui trouve le verrou pris ne
+// se confond pas avec un passage fait.
+$au_n = na_notice( array( 'commune' => 'Caen' ) );
+update_post_meta( $au_n, '_na_sdrive_apres', time() - 3600 );
+$au_debut                    = isset( $_SERVER['REQUEST_TIME_FLOAT'] ) ? $_SERVER['REQUEST_TIME_FLOAT'] : null;
+$_SERVER['REQUEST_TIME_FLOAT'] = microtime( true ) - 100;
+$au_etat                     = $au_R::en_tache();
+$_SERVER['REQUEST_TIME_FLOAT'] = $au_debut;
+wp_clear_scheduled_hook( $au_R::HOOK );
+na_verifier( is_array( $au_etat ) && 'le temps a manqué avant la première notice' === $au_etat['raison'] && 0 === $au_etat['rangees'],
+	'un passage sorti faute de temps avant la première notice le dit, au lieu de « ok »', $au_etat );
+$au_jeton = $au_R::prendre_le_verrou();
+$au_etat  = $au_R::en_tache();
+$au_force = $au_R::ranger_maintenant();
+$au_R::rendre_le_verrou( $au_jeton );
+wp_clear_scheduled_hook( $au_R::HOOK );
+na_verifier( false === $au_etat && false === $au_force['ok'] && false !== strpos( $au_force['message'], 'déjà en cours' ),
+	'le verrou pris par un autre passage, le passage rend faux, et « Ranger maintenant » dit qu\'un passage est en cours',
+	array( $au_etat, $au_force ) );
+wp_delete_post( $au_n, true );
+
+// La liste d'attente de l'export se retouche sous son propre verrou.
+$au_garde_travail = get_option( $au_E::TRAVAIL );
+$au_garde_attente = get_option( $au_E::ATTENTE );
+delete_option( $au_E::TRAVAIL );
+delete_option( $au_E::ATTENTE );
+$au_jeton   = $au_R::prendre_le_verrou( $au_E::VERROU_ATTENTE, 10 );
+$au_occupee = $au_E::demander( 'I. Essai' );
+$au_rien    = na_appel( $au_E, 'commencer' );
+$au_R::rendre_le_verrou( $au_jeton, $au_E::VERROU_ATTENTE );
+na_verifier( false !== strpos( $au_occupee, 'occupée' ) && array() === $au_E::attente() && false === $au_rien,
+	'la liste tenue par une autre requête : la demande le dit sans écrire, et la tâche attend le passage suivant',
+	array( $au_occupee, $au_E::attente(), $au_rien ) );
+$au_un   = $au_E::demander( 'I. Essai' );
+$au_deux = $au_E::demander( 'II. Essai' );
+$au_bis  = $au_E::demander( 'I. Essai' );
+$au_pris = na_appel( $au_E, 'commencer' );
+na_verifier( false !== strpos( $au_un, 'commence' ) && false !== strpos( $au_deux, 'inscrit' ) && false !== strpos( $au_bis, 'attend déjà' )
+	&& is_array( $au_pris ) && 'I. Essai' === $au_pris['rubrique'] && array( 'II. Essai' ) === $au_E::attente()
+	&& false === get_option( $au_E::VERROU_ATTENTE ),
+	'les demandes s\'inscrivent une fois chacune, la tâche prend la première, et le verrou de la liste est rendu',
+	array( $au_un, $au_deux, $au_bis, $au_pris, $au_E::attente() ) );
+delete_option( $au_E::TRAVAIL );
+delete_option( $au_E::ATTENTE );
+if ( false !== $au_garde_travail ) {
+	update_option( $au_E::TRAVAIL, $au_garde_travail, false );
+}
+if ( false !== $au_garde_attente ) {
+	update_option( $au_E::ATTENTE, $au_garde_attente, false );
+}
+wp_clear_scheduled_hook( $au_E::HOOK );
+
+remove_filter( 'pre_http_request', $au_simul, 10 );
+remove_filter( 'option_notice_archeomed_options', $au_numero );
+delete_option( $au_S::OPTION );
+delete_option( $au_R::ETAT );
+$au_S::oublier_le_refus();
+foreach ( (array) glob( $au_tmp . '/*' ) as $au_f ) {
+	@unlink( $au_f );
+}
+@rmdir( $au_tmp );
 
 WP_CLI::log( 'La désactivation' );
 Notice_Archeomed_Pactols::desactiver();
