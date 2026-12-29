@@ -189,9 +189,12 @@ class Notice_Archeomed_File {
 	 * s'en apercevait avant que la file ne s'allonge.
 	 */
 	public function verifier_les_rendez_vous() {
-		if ( ! wp_next_scheduled( self::HOOK_RELANCE ) || ! wp_next_scheduled( self::HOOK_RECAP ) ) {
+		if ( ! wp_next_scheduled( self::HOOK_RELANCE ) ) {
 			self::activer();
+			return;
 		}
+		// Il n'écrit que s'il manque, ou s'il est encore quotidien.
+		self::poser_le_recapitulatif();
 	}
 
 	/**
@@ -635,7 +638,9 @@ class Notice_Archeomed_File {
 	 * la notice des semaines plus tard. Ce lien-ci ne meurt pas : la
 	 * connexion le garde, WordPress y renvoie après l'identification. Il se
 	 * passe de jeton parce qu'il ne change rien — il ouvre un formulaire ;
-	 * l'enregistrement, lui, a ses propres contrôles.
+	 * l'enregistrement, lui, a ses propres contrôles. Rouvert dix fois, il
+	 * reprend le jeton de correction déjà ouvert, et n'écrit qu'une ligne
+	 * (Notice_Archeomed_Pactols::ouvrir_la_correction).
 	 */
 	public static function lien_pour_corriger( $id ) {
 		return admin_url( 'post.php?post=' . (int) $id . '&action=edit&na_corriger=1' );
@@ -1678,6 +1683,9 @@ class Notice_Archeomed_File {
 	 * ne remplace pas — c'est ce qui a été demandé le temps des essais.
 	 */
 	public function recapituler() {
+		// Le suivant d'abord : un envoi qui échoue ou s'arrête en route ne
+		// doit pas emporter les récapitulatifs des jours d'après.
+		self::poser_le_recapitulatif();
 		$depuis = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
 		$ids = get_posts(
 			array(
@@ -2861,14 +2869,44 @@ class Notice_Archeomed_File {
 		if ( ! wp_next_scheduled( self::HOOK_RELANCE ) ) {
 			wp_schedule_event( time() + 300, 'na_cinq_minutes', self::HOOK_RELANCE );
 		}
-		if ( ! wp_next_scheduled( self::HOOK_RECAP ) ) {
-			// Le lendemain à sept heures, heure du site : le récapitulatif
-			// attend la rédaction quand elle ouvre sa boîte, non au milieu
-			// de la nuit où il se noiera dans le reste.
-			$demain = strtotime( 'tomorrow 07:00', current_time( 'timestamp' ) );
-			wp_schedule_event( $demain - ( get_option( 'gmt_offset' ) * HOUR_IN_SECONDS ),
-				'daily', self::HOOK_RECAP );
+		self::poser_le_recapitulatif();
+	}
+
+	/**
+	 * Le récapitulatif : un rendez-vous unique, au prochain sept heures.
+	 *
+	 * Il était quotidien, posé une fois avec le décalage horaire du jour
+	 * d'activation : l'intervalle de vingt-quatre heures ne connaît pas
+	 * l'heure d'été, et le récapitulatif arrivait à six ou huit heures la
+	 * moitié de l'année. Chaque envoi pose désormais le suivant, calculé
+	 * dans le fuseau du site. Le rendez-vous quotidien d'une version
+	 * d'avant cède la place au premier passage.
+	 */
+	public static function poser_le_recapitulatif() {
+		$prevu = wp_get_scheduled_event( self::HOOK_RECAP );
+		if ( $prevu && false === $prevu->schedule ) {
+			return;
 		}
+		if ( $prevu ) {
+			wp_clear_scheduled_hook( self::HOOK_RECAP );
+		}
+		wp_schedule_single_event( self::prochain_recapitulatif(), self::HOOK_RECAP );
+	}
+
+	/**
+	 * Le prochain sept heures, heure du site, une heure au moins après
+	 * « $maintenant » : le récapitulatif attend la rédaction quand elle ouvre
+	 * sa boîte, non au milieu de la nuit où il se noiera dans le reste. Un
+	 * passage du planificateur en retard ne fait pas repartir le suivant
+	 * dans la minute.
+	 */
+	public static function prochain_recapitulatif( $maintenant = null ) {
+		$maintenant = null === $maintenant ? time() : (int) $maintenant;
+		$sept       = ( new DateTimeImmutable( '@' . $maintenant ) )->setTimezone( wp_timezone() )->setTime( 7, 0, 0 );
+		while ( $sept->getTimestamp() < $maintenant + HOUR_IN_SECONDS ) {
+			$sept = $sept->modify( '+1 day' )->setTime( 7, 0, 0 );
+		}
+		return $sept->getTimestamp();
 	}
 
 	public static function desactiver() {

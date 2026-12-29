@@ -215,13 +215,15 @@ class Notice_Archeomed_Pactols {
 	// le relève.
 	const MAX_SENDS_PER_IP      = 15;
 	const MAX_SENDS_PER_EMAIL   = 25;    // par personne : là, une IP vaut bien une personne
-	const MAX_LOOKUPS_PER_HOUR  = 400;
 	// Tous dépôts confondus, par heure : un humain n'y arrive jamais, une
 	// boucle de robots si.
 	const MAX_SENDS_GLOBAL_PER_HOUR = 100;
 	// Le nom des compteurs horaires : l'heure vient avant le compteur, pour
 	// que les heures passées se balaient d'une seule comparaison.
 	const PREFIXE_DES_COMPTEURS = 'na_compteur_';
+	// Le temps pendant lequel le lien de correction de la rédaction rouvre
+	// le même jeton, au lieu d'en écrire un neuf à chaque ouverture.
+	const REPRISE_DE_LA_REDACTION = 30 * MINUTE_IN_SECONDS;
 	const MAX_FILES           = 3;
 	// Une autorisation de reproduction est une lettre ou un formulaire signé :
 	// dix méga-octets suffisent largement.
@@ -263,8 +265,6 @@ class Notice_Archeomed_Pactols {
 	// Laissée vide, la vérification Turnstile échoue et les envois sont bloqués.
 	const TURNSTILE_SECRET_KEY = '';
 	const TURNSTILE_FAIL_OPEN_ON_NETWORK_ERROR = true;
-	const PACTOLS_API_BASE          = 'https://pactols.frantiq.fr/api/';
-	const PACTOLS_LANG              = 'fr';
 	const PACTOLS_PERIOD_THESO_ID   = 'TH_1';
 	const PACTOLS_SUBJECT_THESO_ID  = 'TH_1';
 	const PACTOLS_PLACE_THESO_ID    = 'th17'; // API Pactols_Lieux (th17 en minuscules)
@@ -500,8 +500,6 @@ class Notice_Archeomed_Pactols {
 		add_action( Notice_Archeomed_File::HOOK_RELANCE, array( __CLASS__, 'balayer_les_lignes_perimees' ), 24, 0 );
 		// Après « init » : il faut savoir quelle page est demandée.
 		add_action( 'template_redirect', array( $this, 'refuser_l_envoi_trop_lourd' ) );
-		add_action( 'wp_ajax_na_pactols_search', array( $this, 'ajax_pactols_search' ) );
-		add_action( 'wp_ajax_nopriv_na_pactols_search', array( $this, 'ajax_pactols_search' ) );
 		// L'expédition ne dépend pas de l'affichage du formulaire : elle a
 		// lieu sur des requêtes où aucune page de la revue n'est rendue.
 		$this->brancher_la_file();
@@ -2277,19 +2275,53 @@ class Notice_Archeomed_Pactols {
 	 * contrôles ; il suffit qu'il écrive dans la notice au lieu d'en déposer
 	 * une autre. Le jeton ne vaut que deux heures, et que pour la personne
 	 * qui l'a demandé.
+	 *
+	 * Le lien du courriel l'ouvre sur un simple GET, et chaque ouverture
+	 * écrivait un jeton neuf : dix clics, dix lignes en base. Un jeton
+	 * ouvert depuis moins d'une demi-heure pour la même notice et la même
+	 * personne se reprend donc tel quel ; il lui reste au moins une heure et
+	 * demie, de quoi corriger. Le jeton se tire de la notice, de la personne
+	 * et de la demi-heure, signés par les clés du site : rien d'autre ne
+	 * s'écrit pour le retrouver, et nul ne le devine. Il ne vaut, comme
+	 * avant, que pour qui l'a demandé (contexte_valide).
 	 */
 	public function ouvrir_la_correction( $id ) {
 		$page = $this->page_du_formulaire();
 		if ( '' === $page ) {
 			return '';
 		}
-		$jeton = strtolower( wp_generate_password( 12, false, false ) );
+		$id         = (int) $id;
+		$qui        = get_current_user_id();
+		$maintenant = time();
+		$tranche    = (int) floor( $maintenant / self::REPRISE_DE_LA_REDACTION );
+		// La demi-heure en cours, puis la précédente : un lien rouvert juste
+		// après le changement de tranche reprend encore le même jeton.
+		foreach ( array( $tranche, $tranche - 1 ) as $t ) {
+			$jeton = $this->jeton_de_la_redaction( $id, $qui, $t );
+			$garde = get_transient( 'na_reprise_' . $jeton );
+			if ( is_array( $garde ) && ! empty( $garde['vivant'] ) && empty( $garde['demande'] )
+				&& isset( $garde['corrige_id'], $garde['par_la_redaction'], $garde['ouvert'] )
+				&& $id === (int) $garde['corrige_id'] && $qui === (int) $garde['par_la_redaction']
+				&& $maintenant - (int) $garde['ouvert'] < self::REPRISE_DE_LA_REDACTION ) {
+				return add_query_arg( 'notice_reprise', $jeton, $page );
+			}
+		}
+		$jeton = $this->jeton_de_la_redaction( $id, $qui, $tranche );
 		set_transient( 'na_reprise_' . $jeton, array(
-			'corrige_id'       => (int) $id,
+			'corrige_id'       => $id,
 			'vivant'           => true,
-			'par_la_redaction' => get_current_user_id(),
+			'par_la_redaction' => $qui,
+			'ouvert'           => $maintenant,
 		), 2 * HOUR_IN_SECONDS );
 		return add_query_arg( 'notice_reprise', $jeton, $page );
+	}
+
+	/**
+	 * Le jeton de correction d'une notice, pour une personne de la
+	 * rédaction et une demi-heure : vingt signes, signés par les clés du site.
+	 */
+	private function jeton_de_la_redaction( $id, $qui, $tranche ) {
+		return substr( wp_hash( 'na_reprise|' . (int) $id . '|' . (int) $qui . '|' . (int) $tranche, 'auth' ), 0, 20 );
 	}
 
 	/**
@@ -2838,108 +2870,6 @@ class Notice_Archeomed_Pactols {
 		$html .= '</fieldset>';
 		return $html;
 	}
-	/**
-	 * Le relais vers le thésaurus Pactols : ouvert, mais ni sans mémoire ni
-	 * sans limite.
-	 *
-	 * Il l'était : accessible sans être connecté, sans jeton, sans cache, une
-	 * requête sortante de huit secondes par frappe au-delà de trois
-	 * caractères. N'importe qui pouvait faire marteler frantiq.fr par le site
-	 * de la revue et saturer ses processus PHP au passage.
-	 *
-	 * Un thésaurus ne bouge guère : le même terme cherché deux fois dans la
-	 * journée n'a aucune raison de ressortir deux fois. Le cache protège donc
-	 * autant qu'il accélère — la seconde frappe répond sans réseau.
-	 */
-	public function ajax_pactols_search() {
-		$type = isset( $_GET['type'] ) ? sanitize_key( wp_unslash( $_GET['type'] ) ) : '';
-		$q    = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '';
-		$q    = $this->limit_string( trim( $q ), 80 );
-		if ( strlen( $q ) < 3 || ! in_array( $type, array( 'period', 'subject', 'place' ), true ) ) {
-			wp_send_json_success( array() );
-		}
-
-		// Une recherche déjà faite ressort de la réserve, sans réseau.
-		// « mbstring » n'est pas garantie sur tous les hébergements : sans
-		// elle, on se contente de la casse ASCII plutôt que d'échouer.
-		$clef  = function_exists( 'mb_strtolower' ) ? mb_strtolower( $q ) : strtolower( $q );
-		$cache = 'na_pactols_' . md5( $type . '|' . $clef );
-		$connu = get_transient( $cache );
-		if ( is_array( $connu ) ) {
-			wp_send_json_success( $connu );
-		}
-
-		// Au-delà, on cesse d'interroger Pactols pour cette connexion. La
-		// borne est large : elle laisse taper tout un formulaire sans la voir.
-		if ( ! $this->check_lookup_limit() ) {
-			error_log( 'Notice Archeomed: Pactols lookup limit reached.' );
-			wp_send_json_success( array() );
-		}
-		$theso = self::PACTOLS_SUBJECT_THESO_ID;
-		if ( 'period' === $type ) {
-			$theso = self::PACTOLS_PERIOD_THESO_ID;
-		} elseif ( 'place' === $type ) {
-			$theso = self::PACTOLS_PLACE_THESO_ID;
-		}
-		// API Opentheso : le terme cherché fait partie du chemin, theso et lang en paramètres.
-		$url = self::PACTOLS_API_BASE . 'autocomplete/' . rawurlencode( $q )
-			. '?lang=' . rawurlencode( self::PACTOLS_LANG )
-			. '&theso=' . rawurlencode( $theso );
-		// Périodes : restreindre à la branche P2-Entités temporelles (groupe g124).
-		if ( 'period' === $type ) {
-			$url .= '&group=g124';
-		}
-		$response = wp_remote_get(
-			$url,
-			array(
-				'timeout' => 8,
-				'headers' => array(
-					'Accept' => 'application/json',
-				),
-			)
-		);
-		if ( is_wp_error( $response ) ) {
-			error_log( 'Notice Archeomed: Pactols request failed: ' . $response->get_error_message() );
-			// Une panne de réseau ne se met pas en réserve : la frappe
-			// suivante doit pouvoir réessayer.
-			wp_send_json_success( array() );
-		}
-		$code = (int) wp_remote_retrieve_response_code( $response );
-		if ( 200 !== $code ) {
-			error_log( 'Notice Archeomed: Pactols HTTP status ' . $code . ' for URL ' . $url );
-			wp_send_json_success( array() );
-		}
-		$raw  = wp_remote_retrieve_body( $response );
-		$data = json_decode( $raw, true );
-		if ( ! is_array( $data ) ) {
-			error_log( 'Notice Archeomed: Pactols invalid JSON.' );
-			wp_send_json_success( array() );
-		}
-		// Format autocomplete : tableau plat d'objets { identifier, uri, label }.
-		$out  = array();
-		$seen = array();
-		foreach ( $data as $item ) {
-			if ( ! is_array( $item ) || empty( $item['label'] ) || empty( $item['uri'] ) ) {
-				continue;
-			}
-			$uri = (string) $item['uri'];
-			// Dédoublonnage par URI (l'API renvoie le même concept pour prefLabel + altLabels).
-			if ( isset( $seen[ $uri ] ) ) {
-				continue;
-			}
-			$seen[ $uri ] = true;
-			$out[] = array(
-				'label'     => trim( wp_strip_all_tags( (string) $item['label'] ) ),
-				'ark'       => trim( $uri ),
-				'idConcept' => isset( $item['identifier'] ) ? trim( (string) $item['identifier'] ) : '',
-				'fullpath'  => '',
-			);
-		}
-		$out = array_slice( $out, 0, 20 );
-		set_transient( $cache, $out, DAY_IN_SECONDS );
-		wp_send_json_success( $out );
-	}
-
 	/**
 	 * Ce qu'on dit à l'auteur quand la soumission n'aboutit pas.
 	 *
@@ -16940,18 +16870,6 @@ class Notice_Archeomed_Pactols {
 			'cause'  => in_array( $cause, array( 'reseau', 'cle', 'panne' ), true ) ? $cause : 'reseau',
 		);
 	}
-	/**
-	 * Combien d'interrogations du thésaurus une même connexion peut lancer.
-	 * Assez pour remplir un formulaire entier sans jamais s'en apercevoir,
-	 * trop peu pour servir de relais à qui voudrait marteler Pactols.
-	 */
-	private function check_lookup_limit() {
-		$key = 'na_pactols_ip_' . md5( $this->get_client_ip() );
-		// Compté puis comparé, en une fois : lu puis compté, une rafale
-		// simultanée passait tout entière sous le plafond.
-		return self::ajouter_au_compteur( $key ) <= self::MAX_LOOKUPS_PER_HOUR;
-	}
-
 	/**
 	 * Le garde-fou contre le martèlement : il compte toutes les soumissions,
 	 * abouties ou non, et son plafond est large.
