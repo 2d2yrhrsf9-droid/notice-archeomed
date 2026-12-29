@@ -6415,6 +6415,185 @@ na_verifier( $porte( $fasc_32, array( 'Titre', 'TEITitre1rubrique', 'TEITitre2no
 
 $poser_les_reglages( $reglages_version );
 
+WP_CLI::log( 'Le numéro laissé vide' );
+// Enregistrer l'onglet sans numéro écrivait « fichier » : les notices se
+// rangeaient sur sDrive sous « fichier/ », et y restaient.
+$S_audit        = 'Notice_Archeomed_Settings';
+$reglages_audit = get_option( $S_audit::OPTION_NAME, null );
+$base_audit     = (array) $reglages_audit;
+foreach ( $S_audit::SECRETS as $cle_audit ) {
+	unset( $base_audit[ $cle_audit ], $base_audit[ $cle_audit . '_scelle' ] );
+}
+$nettoie_audit = ( new ReflectionClass( $S_audit ) )->newInstanceWithoutConstructor();
+$num_vide      = $nettoie_audit->sanitize( array( 'numero' => '' ) );
+$num_blanc     = $nettoie_audit->sanitize( array( 'numero' => '   ' ) );
+$num_rien      = $nettoie_audit->sanitize( array( 'numero' => '???' ) );
+$num_am        = $nettoie_audit->sanitize( array( 'numero' => 'AM 55' ) );
+na_verifier( '' === $num_vide['numero'] && '' === $num_blanc['numero'] && '' === $num_rien['numero'] && 'AM_55' === $num_am['numero'],
+	'un numéro laissé vide s\'enregistre vide, et non « fichier »', array( $num_vide['numero'], $num_blanc['numero'], $num_rien['numero'], $num_am['numero'] ) );
+update_option( $S_audit::OPTION_NAME, array_merge( $base_audit, array( 'numero' => 'fichier' ) ) );
+$repli_fichier = $S_audit::numero_de_repli();
+$range_fichier = na_notice( array( 'commune' => 'Caen' ) );
+update_post_meta( $range_fichier, '_na_sdrive_dossier', 'fichier/originaux/I/Caen' );
+update_option( $S_audit::OPTION_NAME, array_merge( $base_audit, array( 'numero' => 'AM55' ) ) );
+$repli_range = $S_audit::numero_de_repli();
+wp_delete_post( $range_fichier, true );
+$repli_net = $S_audit::numero_de_repli();
+na_verifier( false !== strpos( $repli_fichier, '« fichier »' ) && false !== strpos( $repli_range, '1 notice est déjà rangée' )
+	&& false === strpos( $repli_range, 'Le numéro enregistré' ) && '' === $repli_net,
+	'le numéro « fichier » laissé par une version d\'avant, et les notices rangées sous « fichier/ », se signalent sans rien changer',
+	array( $repli_fichier, $repli_range, $repli_net ) );
+
+WP_CLI::log( 'Les secrets scellés' );
+// Le mot de passe du relais, le jeton GitHub et la clé Turnstile étaient en
+// clair dans l'option, à côté de l'accès à sDrive, seul scellé.
+update_option( $S_audit::OPTION_NAME, array_merge( $base_audit, array( 'smtp_motdepasse' => 'ancien-en-clair' ) ) );
+$lu_en_clair = $S_audit::get( 'smtp_motdepasse' );
+$migre       = $nettoie_audit->sanitize( array( 'smtp_motdepasse' => '' ) );
+update_option( $S_audit::OPTION_NAME, $migre );
+$lu_migre    = $S_audit::get( 'smtp_motdepasse' );
+$neufs       = $nettoie_audit->sanitize( array( 'github_jeton' => 'jeton-neuf', 'turnstile_secret' => 'cle-neuve' ) );
+update_option( $S_audit::OPTION_NAME, $neufs );
+$sceau_brut  = base64_decode( (string) ( isset( $neufs['github_jeton_scelle'] ) ? $neufs['github_jeton_scelle'] : '' ), true );
+$en_base     = maybe_serialize( get_option( $S_audit::OPTION_NAME ) );
+na_verifier( 'ancien-en-clair' === $lu_en_clair && 'ancien-en-clair' === $lu_migre
+	&& '' === $migre['smtp_motdepasse'] && ! empty( $migre['smtp_motdepasse_scelle'] ),
+	'un secret d\'avant le sceau se lit encore en clair, et se scelle au premier enregistrement, champ laissé vide', array( $lu_en_clair, $lu_migre, $migre['smtp_motdepasse'] ) );
+na_verifier( 'jeton-neuf' === $S_audit::get( 'github_jeton' ) && 'cle-neuve' === $S_audit::get( 'turnstile_secret' ) && 'ancien-en-clair' === $S_audit::get( 'smtp_motdepasse' )
+	&& false === strpos( $en_base, 'jeton-neuf' ) && false === strpos( $en_base, 'cle-neuve' ) && false === strpos( $en_base, 'ancien-en-clair' )
+	&& false !== $sceau_brut && 24 + 16 + strlen( 'jeton-neuf' ) === strlen( $sceau_brut ),
+	'le mot de passe du relais, le jeton GitHub et la clé Turnstile se rangent scellés, au format de l\'accès à sDrive, et se lisent en clair', $en_base );
+$efface = $nettoie_audit->sanitize( array( 'effacer_jeton' => '1', 'github_jeton' => '' ) );
+update_option( $S_audit::OPTION_NAME, $efface );
+na_verifier( '' === $S_audit::get( 'github_jeton' ) && ! isset( $efface['github_jeton_scelle'] ) && 'cle-neuve' === $S_audit::get( 'turnstile_secret' ),
+	'« Effacer le jeton » ôte le jeton et son sceau, et rien d\'autre' );
+update_option( $S_audit::OPTION_NAME, array_merge( $base_audit, array( 'smtp_motdepasse_scelle' => base64_encode( random_bytes( 64 ) ) ) ) );
+na_verifier( '' === $S_audit::get( 'smtp_motdepasse' ) && $S_audit::secret_illisible( 'smtp_motdepasse' ) && ! $S_audit::secret_illisible( 'github_jeton' ),
+	'un sceau qui ne s\'ouvre plus rend un secret vide, et se signale' );
+$etat_illisible = array();
+foreach ( $S_audit::etat_du_serveur() as $l_audit ) {
+	$etat_illisible[ $l_audit['quoi'] ] = $l_audit;
+}
+na_verifier( isset( $etat_illisible['Secrets des réglages'] ) && 'manque' === $etat_illisible['Secrets des réglages']['etat']
+	&& false !== strpos( $etat_illisible['Secrets des réglages']['pourquoi'], 'relais' ),
+	'l\'onglet Hébergement nomme le secret à ressaisir' );
+
+WP_CLI::log( 'Les clés du sceau' );
+// Hors de wp-config.php, WordPress tire les clés de la base : le sceau ne
+// protège plus de rien.
+$cles_site = $S_audit::cles_exposees();
+na_verifier( array() === $cles_site && isset( $etat_illisible['Clés de wp-config.php'] ) && 'ok' === $etat_illisible['Clés de wp-config.php']['etat'],
+	'les clés du site d\'essai sont dans wp-config.php, et l\'onglet Hébergement le dit', $cles_site );
+na_verifier( array( 'AUTH_KEY', 'AUTH_SALT' ) === $S_audit::cles_exposees( array( 'AUTH_KEY' => 'put your unique phrase here' ) )
+	&& array( 'AUTH_SALT' ) === $S_audit::cles_exposees( array( 'AUTH_KEY' => 'une-cle-propre-au-site', 'AUTH_SALT' => '' ) )
+	&& array() === $S_audit::cles_exposees( array( 'AUTH_KEY' => 'une-cle', 'AUTH_SALT' => 'un-sel' ) ),
+	'une clé absente ou laissée à la valeur d\'exemple se signale' );
+if ( null === $reglages_audit ) {
+	delete_option( $S_audit::OPTION_NAME );
+} else {
+	update_option( $S_audit::OPTION_NAME, $reglages_audit );
+}
+
+WP_CLI::log( 'Le relais Pactols retiré' );
+// Une porte anonyme qui faisait sortir le serveur et écrivait une réserve
+// par recherche : le navigateur interroge Pactols lui-même.
+na_verifier( false === has_action( 'wp_ajax_nopriv_na_pactols_search' ) && false === has_action( 'wp_ajax_na_pactols_search' )
+	&& ! method_exists( $plugin, 'ajax_pactols_search' ) && ! method_exists( $plugin, 'check_lookup_limit' )
+	&& ! defined( 'Notice_Archeomed_Pactols::MAX_LOOKUPS_PER_HOUR' ),
+	'le relais Pactols public et son quota ont disparu' );
+
+WP_CLI::log( 'Le chemin du dossier sDrive' );
+// « sanitize_text_field » réduisait deux espaces à une et ôtait « %41 » : le
+// dossier ainsi nommé ne se retrouvait plus.
+$chemin_tape = $S_audit::chemin_saisi( wp_slash( "Revue  AM/%41rchives\x07/Notices" ) );
+$chemin_nfd  = $S_audit::chemin_saisi( "Archéologie me\u{0301}die\u{0301}vale/Notices" );
+na_verifier( 'Revue  AM/%41rchives/Notices' === $chemin_tape && '' === $S_audit::chemin_saisi( array( 'x' ) )
+	&& ( ! class_exists( 'Normalizer' ) || "Archéologie m\u{00E9}di\u{00E9}vale/Notices" === $chemin_nfd ),
+	'le chemin tapé garde ses espaces et ses « % », perd ses caractères de contrôle, et passe en NFC', array( $chemin_tape, $chemin_nfd ) );
+
+WP_CLI::log( 'Le lien de correction de la rédaction' );
+// Ouvert sur un simple GET, il écrivait un jeton neuf à chaque fois.
+global $wpdb;
+$compter_les_reprises = function () use ( $wpdb ) {
+	return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s",
+		$wpdb->esc_like( '_transient_na_reprise_' ) . '%' ) );
+};
+$admins_m8 = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+$admin_m8  = (int) $admins_m8[0];
+$notice_m8 = na_notice( array( 'commune' => 'Caen', 'lieu_dit' => 'Château' ) );
+wp_set_current_user( $admin_m8 );
+$avant_m8 = $compter_les_reprises();
+$liens_m8 = array();
+for ( $i = 0; $i < 10; $i++ ) {
+	$liens_m8[] = $plugin->ouvrir_la_correction( $notice_m8 );
+}
+$apres_m8 = $compter_les_reprises();
+parse_str( (string) wp_parse_url( $liens_m8[0], PHP_URL_QUERY ), $requete_m8 );
+$jeton_m8 = isset( $requete_m8['notice_reprise'] ) ? (string) $requete_m8['notice_reprise'] : '';
+$garde_m8 = get_transient( 'na_reprise_' . $jeton_m8 );
+$valide_m8 = is_array( $garde_m8 ) ? na_appel( $plugin, 'contexte_valide', array( $garde_m8 ) ) : 0;
+wp_set_current_user( 0 );
+$autre_m8 = $plugin->ouvrir_la_correction( $notice_m8 );
+parse_str( (string) wp_parse_url( $autre_m8, PHP_URL_QUERY ), $requete_autre );
+$jeton_autre = isset( $requete_autre['notice_reprise'] ) ? (string) $requete_autre['notice_reprise'] : '';
+delete_transient( 'na_reprise_' . $jeton_m8 );
+delete_transient( 'na_reprise_' . $jeton_autre );
+wp_delete_post( $notice_m8, true );
+na_verifier( '' !== $jeton_m8 && 1 === count( array_unique( $liens_m8 ) ) && 1 === $apres_m8 - $avant_m8 && sanitize_key( $jeton_m8 ) === $jeton_m8,
+	'le lien de correction ouvert dix fois n\'écrit qu\'une réserve', array( $avant_m8, $apres_m8, array_unique( $liens_m8 ) ) );
+na_verifier( is_array( $garde_m8 ) && $notice_m8 === (int) $garde_m8['corrige_id'] && $admin_m8 === (int) $garde_m8['par_la_redaction']
+	&& ! empty( $garde_m8['vivant'] ) && $notice_m8 === $valide_m8 && '' !== $jeton_autre && $jeton_autre !== $jeton_m8,
+	'le jeton repris ouvre la notice à qui l\'a demandé, et une autre personne en reçoit un autre', array( $garde_m8, $valide_m8 ) );
+
+WP_CLI::log( 'Le récapitulatif de sept heures' );
+// Posé une fois en quotidien, il glissait d'une heure au changement d'heure.
+$F_audit         = 'Notice_Archeomed_File';
+$fuseau_avant    = get_option( 'timezone_string' );
+$decalage_avant  = get_option( 'gmt_offset' );
+update_option( 'timezone_string', 'Europe/Paris' );
+$sept_ete    = $F_audit::prochain_recapitulatif( gmmktime( 8, 0, 0, 3, 28, 2026 ) );
+$sept_hiver  = $F_audit::prochain_recapitulatif( gmmktime( 8, 0, 0, 10, 24, 2026 ) );
+$sept_proche = $F_audit::prochain_recapitulatif( gmmktime( 5, 30, 0, 1, 10, 2026 ) );
+$sept_juste  = $F_audit::prochain_recapitulatif( gmmktime( 5, 0, 0, 1, 10, 2026 ) );
+na_verifier( gmmktime( 5, 0, 0, 3, 29, 2026 ) === $sept_ete && gmmktime( 6, 0, 0, 10, 25, 2026 ) === $sept_hiver
+	&& gmmktime( 6, 0, 0, 1, 11, 2026 ) === $sept_proche && gmmktime( 6, 0, 0, 1, 10, 2026 ) === $sept_juste,
+	'le récapitulatif tombe à sept heures, heure de Paris, de part et d\'autre du changement d\'heure',
+	array( gmdate( 'c', $sept_ete ), gmdate( 'c', $sept_hiver ), gmdate( 'c', $sept_proche ), gmdate( 'c', $sept_juste ) ) );
+$compter_les_recaps = function () use ( $F_audit ) {
+	$n = 0;
+	foreach ( (array) _get_cron_array() as $evenements ) {
+		if ( isset( $evenements[ $F_audit::HOOK_RECAP ] ) ) {
+			$n += count( $evenements[ $F_audit::HOOK_RECAP ] );
+		}
+	}
+	return $n;
+};
+wp_clear_scheduled_hook( $F_audit::HOOK_RECAP );
+wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', $F_audit::HOOK_RECAP );
+$GLOBALS['notice_archeomed_file']->verifier_les_rendez_vous();
+$recap_pose = wp_get_scheduled_event( $F_audit::HOOK_RECAP );
+$attendu    = $F_audit::prochain_recapitulatif();
+$GLOBALS['notice_archeomed_file']->verifier_les_rendez_vous();
+$recaps_vus = $compter_les_recaps();
+na_verifier( $recap_pose && false === $recap_pose->schedule && $attendu === (int) $recap_pose->timestamp && 1 === $recaps_vus,
+	'l\'ancien rendez-vous quotidien cède la place à un rendez-vous unique au prochain sept heures, posé une seule fois',
+	array( $recap_pose, gmdate( 'c', $attendu ), $recaps_vus ) );
+// Le planificateur retire le rendez-vous avant de le servir : le passage
+// doit poser le suivant, courriel parti ou non.
+if ( $recap_pose ) {
+	wp_unschedule_event( (int) $recap_pose->timestamp, $F_audit::HOOK_RECAP );
+}
+add_filter( 'pre_wp_mail', '__return_true' );
+do_action( $F_audit::HOOK_RECAP );
+remove_filter( 'pre_wp_mail', '__return_true' );
+$recap_suivant = wp_get_scheduled_event( $F_audit::HOOK_RECAP );
+na_verifier( $recap_suivant && false === $recap_suivant->schedule && $F_audit::prochain_recapitulatif() === (int) $recap_suivant->timestamp && 1 === $compter_les_recaps(),
+	'chaque récapitulatif pose le suivant', $recap_suivant );
+update_option( 'timezone_string', $fuseau_avant );
+update_option( 'gmt_offset', $decalage_avant );
+wp_clear_scheduled_hook( $F_audit::HOOK_RECAP );
+$F_audit::poser_le_recapitulatif();
+
 WP_CLI::log( 'La désactivation' );
 Notice_Archeomed_Pactols::desactiver();
 na_verifier( false === wp_next_scheduled( Notice_Archeomed_Pactols::HOOK_TERMES ),

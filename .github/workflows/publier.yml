@@ -186,6 +186,10 @@ jobs:
           python3 -c 'import re,sys; t=open("/tmp/page.html",encoding="utf-8").read(); s=[m for m in re.findall(r"<script(?![^>]*src)[^>]*>(.*?)</script>",t,re.S) if "na-form" in m]; open("/tmp/formulaire.js","w",encoding="utf-8").write("\n;\n".join(s)); sys.exit(0 if s else 1)' \
             || { echo "::error::Le script du formulaire manque à la page."; exit 1; }
           node --check /tmp/formulaire.js || { echo "::error::Le script du formulaire, tel que la page le sert, n'est pas du JavaScript valide."; exit 1; }
+          # Le relais Pactols du serveur est retiré : rien ne doit plus l'appeler.
+          if grep -q 'na_pactols_search' /tmp/page.html; then
+            echo "::error::La page appelle encore le relais Pactols retiré."; exit 1
+          fi
           # Le caractère qu'aucune adresse ne porte se dit dès la frappe ;
           # une adresse seulement inachevée attend la sortie du champ.
           python3 - <<'PY'
@@ -1062,6 +1066,36 @@ jobs:
       - name: Le plugin se désactive
         working-directory: /tmp/wp
         run: wp plugin deactivate notice-archeomed
+
+      - name: La désinstallation efface l'export et les ateliers, et garde les fichiers des notices
+        working-directory: /tmp/wp
+        run: |
+          set -eu
+          # Les options de l'export restaient, et le répertoire de passage
+          # gardait ses ateliers. Les fichiers « notice-archeomed-* » portent
+          # les originaux pas encore rangés : ils ne partent qu'avec les
+          # notices (NA_SUPPRIMER_LES_NOTICES).
+          PASSAGE=$(wp eval 'echo trailingslashit( get_temp_dir() ) . "notice-archeomed-tmp";')
+          mkdir -p "$PASSAGE/atelier-essai/XML" "$PASSAGE/courriel-essai"
+          echo x > "$PASSAGE/atelier-essai/XML/notice.xml"
+          echo x > "$PASSAGE/courriel-essai/figure.jpg"
+          echo x > "$PASSAGE/notice-archeomed-garde-essai.jpg"
+          for o in na_export na_export_attente na_export_manifestes na_export_verrou; do
+            wp option update "$o" 1 > /dev/null
+          done
+          wp plugin uninstall notice-archeomed --skip-delete
+          RESTE=$(wp eval 'foreach ( array( "na_export", "na_export_attente", "na_export_manifestes", "na_export_verrou", "notice_archeomed_options" ) as $o ) { if ( false !== get_option( $o ) ) { echo $o, " "; } }')
+          [ -z "$RESTE" ] || { echo "::error::La désinstallation laisse les options : $RESTE"; exit 1; }
+          [ ! -e "$PASSAGE/atelier-essai" ] && [ ! -e "$PASSAGE/courriel-essai" ] \
+            || { echo "::error::La désinstallation laisse les ateliers du répertoire de passage."; ls -la "$PASSAGE"; exit 1; }
+          [ -f "$PASSAGE/notice-archeomed-garde-essai.jpg" ] \
+            || { echo "::error::La désinstallation a effacé un fichier de notice, les notices restant."; exit 1; }
+          echo "  ✓ la désinstallation efface l'export et les ateliers, et garde les fichiers des notices"
+          wp config set NA_SUPPRIMER_LES_NOTICES true --raw
+          wp plugin uninstall notice-archeomed --skip-delete
+          wp config delete NA_SUPPRIMER_LES_NOTICES
+          [ ! -e "$PASSAGE" ] || { echo "::error::Les notices supprimées, le répertoire de passage reste."; ls -la "$PASSAGE"; exit 1; }
+          echo "  ✓ les notices supprimées avec l'extension, le répertoire de passage part aussi"
 
       - name: Aucune erreur fatale au journal de WordPress
         if: always()
