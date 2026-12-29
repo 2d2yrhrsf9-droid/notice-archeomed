@@ -160,6 +160,26 @@ class Notice_Archeomed_Settings {
 		'{n}'        => 'le rang de la figure dans la notice',
 	);
 
+	/**
+	 * Les secrets de l'option, scellés comme l'accès à sDrive : le mot de
+	 * passe du relais de courriel, le jeton GitHub, la clé secrète de
+	 * Turnstile. Ils restaient en clair à côté du seul secret scellé, et une
+	 * copie de la base les livrait.
+	 *
+	 * Chacun se range scellé sous « <clé>_scelle » ; la clé en clair reste
+	 * vide. Une valeur d'avant le sceau s'y lit encore, et se scelle au
+	 * premier enregistrement de la page : une mise à jour ne coupe ni le
+	 * courriel, ni Turnstile, ni les mises à jour.
+	 */
+	const SECRETS = array( 'turnstile_secret', 'smtp_motdepasse', 'github_jeton' );
+
+	/**
+	 * Les sceaux déjà ouverts dans la requête : le jeton GitHub se lit à
+	 * chaque requête sortante du site, et le sceau n'a pas à se rouvrir
+	 * chaque fois.
+	 */
+	private static $descelles = array();
+
 	/** La dernière valeur rendue par sanitize(), que add_option repasse. */
 	private static $dernier_nettoye = null;
 
@@ -206,10 +226,104 @@ class Notice_Archeomed_Settings {
 			}
 		}
 		$options = get_option( self::OPTION_NAME, array() );
-		if ( isset( $options[ $key ] ) && '' !== trim( (string) $options[ $key ] ) ) {
-			return trim( (string) $options[ $key ] );
+		$options = is_array( $options ) ? $options : array();
+		$valeur  = in_array( $key, self::SECRETS, true )
+			? self::secret_de( $options, $key )
+			: ( isset( $options[ $key ] ) ? $options[ $key ] : '' );
+		if ( '' !== trim( (string) $valeur ) ) {
+			return trim( (string) $valeur );
 		}
 		return isset( self::$defaults[ $key ] ) ? self::$defaults[ $key ] : '';
+	}
+
+	/**
+	 * Un secret de l'option, en clair : descellé, ou tel qu'une version
+	 * d'avant le sceau l'a laissé. Vide si rien n'est enregistré, ou si le
+	 * sceau ne s'ouvre plus.
+	 */
+	private static function secret_de( $options, $cle ) {
+		if ( ! empty( $options[ $cle . '_scelle' ] ) ) {
+			return self::desceller( $options[ $cle . '_scelle' ] );
+		}
+		return isset( $options[ $cle ] ) && is_scalar( $options[ $cle ] ) ? (string) $options[ $cle ] : '';
+	}
+
+	/**
+	 * Un secret enregistré dont le sceau ne s'ouvre plus : les clés de
+	 * wp-config.php ont changé depuis. Il faut le saisir de nouveau.
+	 */
+	public static function secret_illisible( $cle ) {
+		$options = get_option( self::OPTION_NAME, array() );
+		return is_array( $options ) && ! empty( $options[ $cle . '_scelle' ] )
+			&& '' === self::desceller( $options[ $cle . '_scelle' ] );
+	}
+
+	/**
+	 * Scelle un secret avec les clés de wp-config.php, au format de l'accès
+	 * à sDrive (Notice_Archeomed_Sdrive::sceller) : 24 octets de nonce, puis
+	 * la boîte de sodium, le tout en base64. Vide si le sceau a manqué :
+	 * le secret reste alors en clair, plutôt que perdu.
+	 */
+	private static function sceller( $clair ) {
+		try {
+			$nonce = random_bytes( 24 );
+			return base64_encode( $nonce . sodium_crypto_secretbox( (string) $clair, $nonce, self::cle_du_sceau() ) );
+		} catch ( Throwable $e ) {
+			error_log( 'Notice Archeomed: secret non scellé (' . $e->getMessage() . ').' );
+			return '';
+		}
+	}
+
+	/** Le secret scellé, en clair ; vide s'il ne se descelle pas. */
+	private static function desceller( $scelle ) {
+		$scelle = (string) $scelle;
+		if ( isset( self::$descelles[ $scelle ] ) ) {
+			return self::$descelles[ $scelle ];
+		}
+		$brut  = base64_decode( $scelle, true );
+		$clair = false;
+		if ( false !== $brut && strlen( $brut ) > 24 ) {
+			try {
+				$clair = sodium_crypto_secretbox_open( substr( $brut, 24 ), substr( $brut, 0, 24 ), self::cle_du_sceau() );
+			} catch ( Throwable $e ) {
+				$clair = false;
+			}
+		}
+		self::$descelles[ $scelle ] = false === $clair ? '' : (string) $clair;
+		return self::$descelles[ $scelle ];
+	}
+
+	/**
+	 * La clé du sceau, tirée des clés d'authentification du site comme
+	 * celle de sDrive, mais à part : l'une ne rouvre pas les secrets de
+	 * l'autre.
+	 */
+	private static function cle_du_sceau() {
+		return sodium_crypto_generichash( wp_salt( 'auth' ) . '|' . self::OPTION_NAME, '', 32 );
+	}
+
+	/**
+	 * Ce qui expose les sceaux : une clé d'authentification que
+	 * wp-config.php ne déclare pas, ou qu'il déclare à la valeur d'exemple.
+	 * WordPress la tire alors de la base, et une copie de la base suffit à
+	 * rouvrir l'accès à sDrive, le mot de passe du relais, le jeton GitHub
+	 * et la clé Turnstile. Rend les constantes en cause, vide si tout va.
+	 *
+	 * « $valeurs » remplace les constantes, pour les essais.
+	 */
+	public static function cles_exposees( $valeurs = null ) {
+		$manquent = array();
+		foreach ( array( 'AUTH_KEY', 'AUTH_SALT' ) as $constante ) {
+			if ( is_array( $valeurs ) ) {
+				$valeur = array_key_exists( $constante, $valeurs ) ? $valeurs[ $constante ] : null;
+			} else {
+				$valeur = defined( $constante ) ? constant( $constante ) : null;
+			}
+			if ( ! is_string( $valeur ) || '' === trim( $valeur ) || 'put your unique phrase here' === trim( $valeur ) ) {
+				$manquent[] = $constante;
+			}
+		}
+		return $manquent;
 	}
 
 	/**
@@ -588,6 +702,7 @@ class Notice_Archeomed_Settings {
 		// Case à cocher explicite pour effacer la clé enregistrée.
 		if ( ! empty( $input['clear_secret'] ) ) {
 			$out['turnstile_secret'] = '';
+			unset( $out['turnstile_secret_scelle'] );
 		}
 
 		if ( isset( $input['mode_envoi'] ) ) {
@@ -638,6 +753,7 @@ class Notice_Archeomed_Settings {
 		}
 		if ( ! empty( $input['effacer_motdepasse'] ) ) {
 			$out['smtp_motdepasse'] = '';
+			unset( $out['smtp_motdepasse_scelle'] );
 		}
 		if ( isset( $input['smtp_expediteur'] ) ) {
 			$adresse = sanitize_email( $input['smtp_expediteur'] );
@@ -688,14 +804,21 @@ class Notice_Archeomed_Settings {
 		}
 		if ( ! empty( $input['effacer_jeton'] ) ) {
 			$out['github_jeton'] = '';
+			unset( $out['github_jeton_scelle'] );
 		}
 
 		// — L'iconographie —
-		if ( isset( $input['numero'] ) ) {
+		if ( isset( $input['numero'] ) && is_scalar( $input['numero'] ) ) {
 			// Le numéro ouvre des noms de fichiers : il suit la même règle
 			// qu'eux, sans quoi il ferait entrer par la porte ce que le
 			// nettoyage chasse par la fenêtre.
-			$out['numero'] = Notice_Archeomed_Nommage::assainir( $input['numero'] );
+			//
+			// Laissé vide, il reste vide : la règle rendait son nom de repli,
+			// et la page enregistrée sans numéro écrivait « fichier ». Les
+			// notices se rangeaient alors sur sDrive sous « fichier/ », et y
+			// restaient, leur dossier étant fixé au premier rangement.
+			$out['numero'] = '' === trim( (string) $input['numero'] )
+				? '' : Notice_Archeomed_Nommage::assainir( $input['numero'], '' );
 		}
 		if ( isset( $input['nom_modele'] ) ) {
 			$modele = trim( sanitize_text_field( $input['nom_modele'] ) );
@@ -748,6 +871,20 @@ class Notice_Archeomed_Settings {
 			$out['hr_photo_jpeg']    = empty( $input['hr_photo_jpeg'] ) ? 0 : 1;
 			$out['hr_trait_jpeg']    = empty( $input['hr_trait_jpeg'] ) ? 0 : 1;
 			$out['garder_originaux'] = empty( $input['garder_originaux'] ) ? 0 : 1;
+		}
+
+		// Les secrets se rangent scellés : celui qu'on vient de saisir, et
+		// celui qu'une version d'avant le sceau a laissé en clair.
+		foreach ( self::SECRETS as $cle ) {
+			$clair = isset( $out[ $cle ] ) && is_scalar( $out[ $cle ] ) ? (string) $out[ $cle ] : '';
+			if ( '' === $clair ) {
+				continue;
+			}
+			$scelle = self::sceller( $clair );
+			if ( '' !== $scelle ) {
+				$out[ $cle . '_scelle' ] = $scelle;
+				$out[ $cle ]             = '';
+			}
 		}
 
 		self::$dernier_nettoye = $out;
@@ -1235,6 +1372,42 @@ class Notice_Archeomed_Settings {
 			);
 		}
 
+		// — Les clés du sceau —
+		// L'accès à sDrive et les secrets des réglages sont scellés avec les
+		// clés d'authentification du site. Hors de wp-config.php, WordPress
+		// les range dans la base : le sceau ne protège plus de rien, et cela
+		// ne se voyait nulle part.
+		$exposees = self::cles_exposees();
+		$lignes[] = array(
+			'quoi'     => 'Clés de wp-config.php',
+			'requis'   => 'AUTH_KEY et AUTH_SALT propres au site',
+			'constate' => empty( $exposees ) ? 'déclarées' : implode( ', ', $exposees ) . ' absente(s) ou d’exemple',
+			'etat'     => empty( $exposees ) ? 'ok' : 'manque',
+			'ecart'    => empty( $exposees ) ? '' : 'à déclarer',
+			'pourquoi' => empty( $exposees )
+				? 'Elles scellent l’accès à sDrive, le mot de passe du relais de courriel, le jeton GitHub et la clé secrète de Turnstile : une copie de la base ne les livre pas.'
+				: 'WordPress tire alors ces clés de la base : une copie de la base suffit à desceller l’accès à sDrive, le mot de passe du relais de courriel, le jeton GitHub et la clé secrète de Turnstile. Demandez à l’hébergeur de déclarer des clés propres au site dans wp-config.php (le générateur de WordPress en donne) ; il faudra ensuite relier sDrive et ressaisir ces secrets, que les nouvelles clés ne rouvrent pas.',
+		);
+		$illisibles = array_values( array_filter( self::SECRETS, array( __CLASS__, 'secret_illisible' ) ) );
+		if ( ! empty( $illisibles ) ) {
+			$noms = array(
+				'turnstile_secret' => 'la clé secrète de Turnstile (onglet Formulaire)',
+				'smtp_motdepasse'  => 'le mot de passe du relais (onglet Courriel)',
+				'github_jeton'     => 'le jeton GitHub (onglet Mises à jour)',
+			);
+			$lignes[] = array(
+				'quoi'     => 'Secrets des réglages',
+				'requis'   => 'lisibles',
+				'constate' => count( $illisibles ) . ' illisible(s)',
+				'etat'     => 'manque',
+				'ecart'    => 'à ressaisir',
+				'pourquoi' => 'Les clés de wp-config.php ont changé depuis leur enregistrement : '
+					. implode( ', ', array_map( function ( $cle ) use ( $noms ) {
+						return $noms[ $cle ];
+					}, $illisibles ) ) . '. Saisissez-les de nouveau.',
+			);
+		}
+
 		// — Le planificateur —
 		$cron_coupe = defined( 'DISABLE_WP_CRON' ) && constant( 'DISABLE_WP_CRON' );
 		$lignes[] = array(
@@ -1344,7 +1517,7 @@ class Notice_Archeomed_Settings {
 				! empty( $_POST['na_purge_noms'] ) );
 		} elseif ( 'sdrive_dossier' === $quoi ) {
 			$resultat = Notice_Archeomed_Sdrive::enregistrer_le_dossier(
-				isset( $_POST['na_sdrive_dossier'] ) ? sanitize_text_field( wp_unslash( $_POST['na_sdrive_dossier'] ) ) : '' );
+				isset( $_POST['na_sdrive_dossier'] ) ? self::chemin_saisi( $_POST['na_sdrive_dossier'] ) : '' );
 		} else {
 			if ( $notice_archeomed_maj instanceof Notice_Archeomed_MiseAJour ) {
 				$notice_archeomed_maj->oublier();
@@ -2114,9 +2287,42 @@ class Notice_Archeomed_Settings {
 		Notice_Archeomed_Relecture::onglet();
 	}
 
+	/**
+	 * Ce que l'enregistrement sans numéro des versions d'avant a laissé :
+	 * « fichier » pour numéro, et les notices déjà rangées sous
+	 * « fichier/ ». Rien ne se change d'office : le dossier d'une notice
+	 * rangée est fixé dans « _na_sdrive_dossier », et le déplacer sur sDrive
+	 * revient à la rédaction. Rend le message, vide s'il n'y a rien à dire.
+	 */
+	public static function numero_de_repli() {
+		global $wpdb;
+		$rangees = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$wpdb->postmeta} WHERE meta_key = '_na_sdrive_dossier' AND meta_value LIKE %s",
+			$wpdb->esc_like( 'fichier/' ) . '%' ) );
+		$fichier = 'fichier' === self::get( 'numero' );
+		if ( ! $fichier && 0 === $rangees ) {
+			return '';
+		}
+		$dit = $fichier
+			? 'Le numéro enregistré est « fichier » : c’est la trace d’un enregistrement de cette page sans numéro, que les versions précédentes ne savaient pas garder vide. Indiquez le vrai numéro, ou videz le champ.'
+			: '';
+		if ( $rangees > 0 ) {
+			$dit .= ( '' !== $dit ? ' ' : '' ) . sprintf(
+				1 === $rangees
+					? '%d notice est déjà rangée sur sDrive sous « fichier/ » : elle y reste, son dossier étant fixé au premier rangement. Déplacez-la sur sDrive si elle doit rejoindre le bon numéro.'
+					: '%d notices sont déjà rangées sur sDrive sous « fichier/ » : elles y restent, leur dossier étant fixé au premier rangement. Déplacez-les sur sDrive si elles doivent rejoindre le bon numéro.',
+				$rangees );
+		}
+		return $dit;
+	}
+
 	/** Le numéro en préparation et ce qu'on fait des illustrations. */
 	private function onglet_numero( $essai ) {
 		self::ouvrir_les_reglages();
+		$repli = self::numero_de_repli();
+		if ( '' !== $repli ) {
+			echo '<div class="notice inline notice-warning"><p>' . esc_html( $repli ) . '</p></div>';
+		}
 		?>
 		<h2>Iconographie du numéro</h2>
 		<p class="description" style="max-width:46em">
@@ -2366,6 +2572,8 @@ class Notice_Archeomed_Settings {
 							<p class="description">
 								<?php if ( $has_secret ) : ?>
 									Une clé est enregistrée. Laissez ce champ vide pour la conserver, ou saisissez-en une nouvelle pour la remplacer.
+								<?php elseif ( self::secret_illisible( 'turnstile_secret' ) ) : ?>
+									La clé enregistrée ne se lit plus : les clés de <code>wp-config.php</code> ont changé depuis. Collez-la de nouveau.
 								<?php else : ?>
 									Collez ici la clé secrète fournie par Cloudflare.
 								<?php endif; ?>
@@ -2563,6 +2771,8 @@ class Notice_Archeomed_Settings {
 					<?php if ( '' !== (string) self::get( 'smtp_motdepasse' ) ) : ?>
 						<label style="margin-left:8px"><input type="checkbox" value="1"
 							name="<?php echo esc_attr( self::OPTION_NAME ); ?>[effacer_motdepasse]"> Effacer le mot de passe enregistré</label>
+					<?php elseif ( self::secret_illisible( 'smtp_motdepasse' ) ) : ?>
+						<p class="description">Le mot de passe enregistré ne se lit plus&nbsp;: les clés de <code>wp-config.php</code> ont changé depuis. Saisissez-le de nouveau.</p>
 					<?php endif; ?>
 				</td>
 			</tr>
@@ -2922,6 +3132,8 @@ class Notice_Archeomed_Settings {
 					<?php if ( '' !== trim( self::get( 'github_jeton' ) ) ) : ?>
 						<p><label><input type="checkbox" value="1"
 							name="<?php echo esc_attr( self::OPTION_NAME ); ?>[effacer_jeton]"> Effacer le jeton enregistré</label></p>
+					<?php elseif ( self::secret_illisible( 'github_jeton' ) ) : ?>
+						<p class="description">Le jeton enregistré ne se lit plus&nbsp;: les clés de <code>wp-config.php</code> ont changé depuis. Saisissez-le de nouveau.</p>
 					<?php endif; ?>
 					<p class="description">
 						Nécessaire seulement si le dépôt est privé. Il n’est envoyé qu’aux
@@ -3315,7 +3527,7 @@ class Notice_Archeomed_Settings {
 					placeholder="Archéologie médiévale/Notices">
 				<button type="submit" class="button" name="na_quoi" value="sdrive_dossier">Enregistrer le dossier</button>
 				<?php if ( ! empty( $lien['compte'] ) && ! Notice_Archeomed_Sdrive::liaison_illisible() ) : ?>
-					<a class="button" href="<?php echo esc_url( add_query_arg( 'na_parcourir', isset( $lien['dossier'] ) ? $lien['dossier'] : '', self::url( 'diagnostic' ) ) . '#na-sdrive-parcourir' ); ?>">Parcourir sDrive</a>
+					<a class="button" href="<?php echo esc_url( add_query_arg( 'na_parcourir', rawurlencode( isset( $lien['dossier'] ) ? (string) $lien['dossier'] : '' ), self::url( 'diagnostic' ) ) . '#na-sdrive-parcourir' ); ?>">Parcourir sDrive</a>
 				<?php endif; ?>
 			</p>
 			<p class="description" style="max-width:46em">Le chemin depuis la racine du compte, tel que
@@ -3324,9 +3536,43 @@ class Notice_Archeomed_Settings {
 		</form>
 		<?php
 		if ( ! empty( $lien['compte'] ) && isset( $_GET['na_parcourir'] ) ) {
-			self::parcourir_sdrive( sanitize_text_field( wp_unslash( $_GET['na_parcourir'] ) ) );
+			self::parcourir_sdrive( self::chemin_saisi( $_GET['na_parcourir'] ) );
 		}
 		self::destination_sdrive( isset( $lien['dossier'] ) ? (string) $lien['dossier'] : '' );
+	}
+
+	/**
+	 * Un chemin de dossier sDrive tel qu'on l'a tapé ou choisi : sans les
+	 * barres obliques inverses de PHP, sans caractère de contrôle, en NFC.
+	 *
+	 * « sanitize_text_field » l'abîmait : deux espaces de suite n'en
+	 * faisaient qu'une, une suite comme « %41 » disparaissait, et le dossier
+	 * ainsi nommé ne se retrouvait plus (404). Les segments vides, « . » et
+	 * « .. » s'écartent ensuite, côté sDrive comme dans le sélecteur.
+	 */
+	public static function chemin_saisi( $brut ) {
+		if ( ! is_string( $brut ) ) {
+			return '';
+		}
+		$chemin = preg_replace( '/[\x00-\x1F\x7F]+/', '', wp_unslash( $brut ) );
+		$chemin = self::en_nfc( (string) $chemin );
+		return function_exists( 'mb_substr' ) ? mb_substr( $chemin, 0, 500 ) : substr( $chemin, 0, 500 );
+	}
+
+	/**
+	 * Un nom en NFC. Collé depuis le Finder, un chemin arrive décomposé :
+	 * l'accent y est une lettre à part, et sDrive, qui range les noms
+	 * composés, répondait 404 au dossier qu'on voyait pourtant.
+	 */
+	private static function en_nfc( $texte ) {
+		$texte = (string) $texte;
+		if ( class_exists( 'Normalizer' ) ) {
+			$compose = Normalizer::normalize( $texte, Normalizer::FORM_C );
+			if ( is_string( $compose ) ) {
+				return $compose;
+			}
+		}
+		return $texte;
 	}
 
 	/**
@@ -3336,14 +3582,18 @@ class Notice_Archeomed_Settings {
 	 * accent ou d'une espace ; cliquer, non.
 	 */
 	private static function parcourir_sdrive( $chemin ) {
+		$chemin   = self::en_nfc( $chemin );
 		$segments = array_values( array_filter( array_map( 'trim', explode( '/', str_replace( '\\', '/', $chemin ) ) ),
 			function ( $s ) {
 				return '' !== $s && '.' !== $s && '..' !== $s;
 			} ) );
 		$chemin   = implode( '/', $segments );
 		$lu       = Notice_Archeomed_Sdrive::dossiers_du_compte( $chemin );
+		// Le chemin s'encode dans l'adresse : « add_query_arg » le pose tel
+		// quel, et un dossier nommé avec « & », « # », « + » ou « %41 »
+		// revenait autre qu'il n'était parti.
 		$vers     = function ( $c ) {
-			return esc_url( add_query_arg( 'na_parcourir', $c, self::url( 'diagnostic' ) ) . '#na-sdrive-parcourir' );
+			return esc_url( add_query_arg( 'na_parcourir', rawurlencode( $c ), self::url( 'diagnostic' ) ) . '#na-sdrive-parcourir' );
 		};
 		?>
 		<div id="na-sdrive-parcourir" class="card" style="max-width:46em;margin:1em 0">
