@@ -1336,12 +1336,16 @@ wp_schedule_single_event( time(), Notice_Archeomed_Pactols::HOOK_APERCUS, array(
 $raison_attente = '';
 $issue_attente  = na_appel( 'Notice_Archeomed_Rangement', 'ranger', array( $attente_id, time() + 60, &$raison_attente ) );
 $attendus       = Notice_Archeomed_Pactols::apercus_attendus( $attente_id );
+// Un rendez-vous resté dans WP-Cron après que la tâche a tenté les
+// aperçus ne retient plus rien.
+update_post_meta( $attente_id, '_na_apercus_tente', time() );
+$fantome_attente = Notice_Archeomed_Pactols::apercus_attendus( $attente_id );
 wp_clear_scheduled_hook( Notice_Archeomed_Pactols::HOOK_APERCUS, array( (int) $attente_id ) );
 $libre_attente  = Notice_Archeomed_Pactols::apercus_attendus( $attente_id );
 $issue_libre    = na_appel( 'Notice_Archeomed_Rangement', 'ranger', array( $attente_id, time() + 60, &$raison_attente ) );
 wp_delete_post( $attente_id, true );
-na_verifier( true === $attendus && 'reportee' === $issue_attente && false === $libre_attente && 'reportee' !== $issue_libre,
-	'le rangement attend les aperçus programmés d\'une notice, puis la reprend', array( $attendus, $issue_attente, $libre_attente, $issue_libre ) );
+na_verifier( true === $attendus && 'reportee' === $issue_attente && false === $fantome_attente && false === $libre_attente && 'reportee' !== $issue_libre,
+	'le rangement attend les aperçus programmés d\'une notice, non un rendez-vous resté après qu\'ils ont été tentés, puis la reprend', array( $attendus, $issue_attente, $fantome_attente, $libre_attente, $issue_libre ) );
 $source_correction = (string) file_get_contents( dirname( __DIR__, 2 ) . '/notice-archeomed/notice-archeomed.php' );
 na_verifier( 1 === preg_match( '/if \( \$redaction \) \{.*?if \( \'envoyee\' === \$etat_avant \) \{\s*Notice_Archeomed_Rangement::programmer\( \$id \);/s', $source_correction ),
 	'une notice partie que la rédaction corrige est inscrite au rangement' );

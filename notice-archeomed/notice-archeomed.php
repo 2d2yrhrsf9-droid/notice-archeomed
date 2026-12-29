@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formulaire des notices d’archéologie médiévale
  * Description: Formulaire de soumission de notice d'opération archéologique pour la Chronique d'Archéologie médiévale. Le courriel adressé à la rédaction est accompagné d'un fichier DOCX stylé Métopes. Shortcode : [notice_archeomed_pactols]
- * Version:           3.132
+ * Version:           3.133
  * Author: Rédaction d'Archéologie médiévale
  * Requires at least: 5.6
  * Requires PHP: 7.2
@@ -14919,15 +14919,24 @@ class Notice_Archeomed_Pactols {
 	}
 
 	/**
-	 * Des aperçus sont-ils attendus pour cette notice : leur tâche est
-	 * programmée, ou travaille et n'est pas morte en route ? Le rangement
-	 * attend alors : il porterait sur sDrive un Word sans les images d'une
-	 * correction.
+	 * Des aperçus sont-ils attendus pour cette notice : leur tâche travaille
+	 * et n'est pas morte en route, ou elle est programmée et ne les a pas
+	 * encore tentés ? Le rangement attend alors : il porterait sur sDrive un
+	 * Word sans les images d'une correction.
+	 *
+	 * La tâche programmée ne suffit pas à elle seule. WP-Cron garde ses
+	 * rendez-vous dans une seule option, que chaque requête réécrit
+	 * entière : sous une salve, une requête qui l'avait lue avant qu'une
+	 * tâche parte la remet en place. Ce fantôme ne fait rien en passant —
+	 * les aperçus sont tentés —, mais il retenait le rangement dix minutes.
 	 */
 	public static function apercus_attendus( $id ) {
 		$id = (int) $id;
-		return false !== wp_next_scheduled( self::HOOK_APERCUS, array( $id ) )
-			|| (int) get_post_meta( $id, '_na_apercus_en_cours', true ) > time() - Notice_Archeomed_File::ABANDON;
+		if ( (int) get_post_meta( $id, '_na_apercus_en_cours', true ) > time() - Notice_Archeomed_File::ABANDON ) {
+			return true;
+		}
+		return ! get_post_meta( $id, '_na_apercus_tente', true )
+			&& false !== wp_next_scheduled( self::HOOK_APERCUS, array( $id ) );
 	}
 
 	/** La tâche des aperçus travaille sur la notice, et n'est pas morte en route. */
