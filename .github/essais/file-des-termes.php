@@ -1292,6 +1292,17 @@ $charge      = $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare(
 	"SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = %s", $cle_globale ) );
 na_verifier( 3 === $apres_trois && 1 === $apres_un && in_array( $charge, array( 'no', 'off' ), true ),
 	'un compteur s\'additionne dans la base et rend sa valeur nouvelle, sans se charger à chaque page', array( $apres_trois, $apres_un, $charge ) );
+// Une heure fixée par l'appelant : l'ajout, la relecture et le retrait
+// visent la même ligne, même si l'heure pleine sonne entre eux.
+$heure_fixe = gmdate( 'YmdH', time() - 2 * HOUR_IN_SECONDS );
+$cle_fixe   = $plugin::PREFIXE_DES_COMPTEURS . $heure_fixe . '_na_essai_heure';
+delete_option( $cle_fixe );
+$fixe_pris  = na_appel( $plugin, 'ajouter_au_compteur', array( 'na_essai_heure', 40, $heure_fixe ) );
+$fixe_rendu = na_appel( $plugin, 'ajouter_au_compteur', array( 'na_essai_heure', -40, $heure_fixe ) );
+$fixe_ici   = na_appel( $plugin, 'lire_le_compteur', array( 'na_essai_heure' ) );
+delete_option( $cle_fixe );
+na_verifier( 40 === $fixe_pris && 0 === $fixe_rendu && 0 === $fixe_ici,
+	'un poids pris à une heure se rend à la même heure, sans toucher au compteur de l\'heure en cours', array( $fixe_pris, $fixe_rendu, $fixe_ici ) );
 // Les heures passées s'effacent au passage du planificateur ; l'heure
 // d'avant reste, qu'une requête à cheval peut encore lire. Les pages
 // retenues de plus d'un jour s'en vont avec elles.

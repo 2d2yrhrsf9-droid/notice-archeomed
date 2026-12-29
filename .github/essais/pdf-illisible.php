@@ -171,6 +171,50 @@ if ( 'reel' === $mode ) {
 	na_pdf_verifier( empty( Notice_Archeomed_Paquet::essai_du_pdf( true )['lisible'] ) && false === Notice_Archeomed_Paquet::pdf_lisible(),
 		'l’essai demandé se refait, quel que soit le verdict gardé' );
 
+	WP_CLI::log( 'Le verdict pendant l’essai' );
+	global $wpdb;
+	$marquer = function ( $debut ) use ( $wpdb, $P ) {
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s", $P::ESSAI_PDF_EN_COURS ) );
+		if ( null !== $debut ) {
+			$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				$P::ESSAI_PDF_EN_COURS, (string) $debut ) );
+		}
+	};
+	$marque = function () use ( $wpdb, $P ) {
+		return $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $P::ESSAI_PDF_EN_COURS ) );
+	};
+	$garde = get_option( $P::ESSAI_PDF );
+	na_pdf_verifier( null === $marque(), 'un essai fini ne laisse pas de marque' );
+	// Un verdict périmé « se lit », et un essai en route ailleurs : on s'en
+	// tient au verdict d'avant, sans rien écrire.
+	$perime = array_merge( $garde, array( 'lisible' => true, 'le' => time() - 2 * DAY_IN_SECONDS ) );
+	update_option( $P::ESSAI_PDF, $perime );
+	$marquer( time() - 10 );
+	na_pdf_verifier( true === Notice_Archeomed_Paquet::pdf_lisible() && get_option( $P::ESSAI_PDF ) === $perime,
+		'pendant l’essai d’une autre requête, le verdict d’avant sert et reste en place', get_option( $P::ESSAI_PDF ) );
+	// La marque d'un essai qui n'a jamais rendu : le processus est tombé.
+	$marquer( time() - $P::ESSAI_PDF_LIMITE - 60 );
+	$tombe = Notice_Archeomed_Paquet::essai_du_pdf();
+	$garde = get_option( $P::ESSAI_PDF );
+	na_pdf_verifier( empty( $tombe['lisible'] ) && $P::ESSAI_PDF_TOMBE === $tombe['cause'] && ! empty( $garde['durable'] )
+		&& (int) $garde['le'] >= time() - 5 && null === $marque(),
+		'un essai mort se dit, pour un jour, sans se refaire', array( $tombe, $garde, $marque() ) );
+	// Un échec qui peut être passager ne vaut qu'une heure.
+	$passager = array_merge( $garde, array( 'durable' => false, 'cause' => 'ImageMagick n’a pas su dessiner le PDF d’essai' ) );
+	update_option( $P::ESSAI_PDF, array_merge( $passager, array( 'le' => time() - 30 * MINUTE_IN_SECONDS ) ) );
+	Notice_Archeomed_Paquet::essai_du_pdf();
+	na_pdf_verifier( (int) get_option( $P::ESSAI_PDF )['le'] <= time() - 29 * MINUTE_IN_SECONDS,
+		'un échec passager d’une demi-heure se garde', get_option( $P::ESSAI_PDF ) );
+	update_option( $P::ESSAI_PDF, array_merge( $passager, array( 'le' => time() - 2 * HOUR_IN_SECONDS ) ) );
+	Notice_Archeomed_Paquet::essai_du_pdf();
+	na_pdf_verifier( (int) get_option( $P::ESSAI_PDF )['le'] >= time() - 60 && null === $marque(),
+		'un échec passager de plus d’une heure se refait', get_option( $P::ESSAI_PDF ) );
+	update_option( $P::ESSAI_PDF, array_merge( $passager, array( 'durable' => true, 'le' => time() - 2 * HOUR_IN_SECONDS ) ) );
+	Notice_Archeomed_Paquet::essai_du_pdf();
+	na_pdf_verifier( (int) get_option( $P::ESSAI_PDF )['le'] <= time() - 2 * HOUR_IN_SECONDS + 60,
+		'un refus durable de deux heures se garde', get_option( $P::ESSAI_PDF ) );
+	Notice_Archeomed_Paquet::essai_du_pdf( true );
+
 	WP_CLI::log( 'Le PDF traité comme sans Imagick, le TIFF non' );
 	na_pdf_verifier( false === Notice_Archeomed_Paquet::lisible_ici( $pdf ) && true === Notice_Archeomed_Paquet::lisible_ici( $tif )
 		&& true === Notice_Archeomed_Paquet::lisible_ici( $conv_br ),

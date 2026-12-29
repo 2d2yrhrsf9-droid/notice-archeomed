@@ -807,6 +807,31 @@ class Notice_Archeomed_Paquet {
 	const ESSAI_PDF_DUREE = 86400;
 
 	/**
+	 * Un échec qui peut n'être que passager — Ghostscript qui tombe faute de
+	 * mémoire sous une salve de dépôts, un répertoire temporaire plein — ne
+	 * vaut qu'une heure. Il valait un jour : un seul essai malchanceux
+	 * privait les PDF de toute une journée de dépôts. Seuls durent le jour
+	 * entier le verdict « se lit », et les refus qui ne passeront pas seuls :
+	 * le format inconnu, la politique d'ImageMagick, l'essai qui fait tomber
+	 * le processus.
+	 */
+	const ESSAI_PDF_REPRISE = 3600;
+
+	/**
+	 * La marque d'un essai en route, et le temps au-delà duquel un essai
+	 * marqué sans verdict est tenu pour mort : plus que la durée d'une
+	 * requête (120 s sur le serveur de la revue).
+	 */
+	const ESSAI_PDF_EN_COURS = 'na_essai_pdf_en_cours';
+	const ESSAI_PDF_LIMITE   = 300;
+
+	/** La cause d'un essai qui a fait tomber le processus. */
+	const ESSAI_PDF_TOMBE = 'l’essai n’a pas abouti : le processus s’est arrêté pendant la lecture';
+
+	/** La cause d'un refus de la politique d'ImageMagick. */
+	const ESSAI_PDF_POLITIQUE = 'la politique de sécurité d’ImageMagick (policy.xml) interdit le PDF';
+
+	/**
 	 * Le serveur sait-il lire un PDF — vraiment, et non sur parole ?
 	 *
 	 * On croyait Imagick sur parole : présente, elle lisait le TIFF et le
@@ -832,14 +857,20 @@ class Notice_Archeomed_Paquet {
 	 * Il se fait une fois, puis son verdict se garde dans un réglage,
 	 * chargé avec les autres : le formulaire, qui le demande à chaque
 	 * affichage, ne paie rien. Il se refait quand la version du plugin ou
-	 * celle d'ImageMagick change, quand il a plus d'un jour, et chaque fois
-	 * que « $refaire » le demande — la page Hébergement le fait, pour dire
-	 * ce qui est et non ce qui était.
+	 * celle d'ImageMagick change, quand son temps est passé (un jour, une
+	 * heure pour un échec qui peut être passager), et chaque fois que
+	 * « $refaire » le demande — la page Hébergement le fait, pour dire ce
+	 * qui est et non ce qui était.
 	 *
-	 * Le verdict prudent, « ne se lit pas », s'écrit avant l'essai : un
-	 * Ghostscript qui ferait tomber le processus laisserait sinon le réglage
-	 * vide, et chaque visite referait l'essai qui tue. Prudent, il ne coûte
-	 * rien : un PDF que le serveur ne lit pas, le navigateur le convertit.
+	 * Le verdict gardé reste en place pendant l'essai, et sert à toutes les
+	 * autres requêtes. On écrivait d'abord « ne se lit pas » à sa place : le
+	 * temps de l'essai, un dépôt ou un export voisin croyait le serveur
+	 * incapable, et posait un cadre rouge au lieu de l'image d'un PDF qu'il
+	 * savait lire. Une marque à part dit qu'un essai est en route : une seule
+	 * requête le fait, les autres s'en tiennent au verdict d'avant. Une
+	 * marque qui reste au-delà d'ESSAI_PDF_LIMITE est celle d'un essai qui a
+	 * fait tomber son processus : il ne se refait pas, et le verdict le dit
+	 * pour un jour — sans quoi chaque visite referait l'essai qui tue.
 	 *
 	 * « NA_PDF_ILLISIBLE », posée à vrai dans wp-config.php d'un site
 	 * d'essai, fait comme si la lecture échouait, Imagick restant là pour
@@ -852,24 +883,65 @@ class Notice_Archeomed_Paquet {
 		if ( defined( 'NA_PDF_ILLISIBLE' ) && NA_PDF_ILLISIBLE ) {
 			return array( 'lisible' => false, 'cause' => 'NA_PDF_ILLISIBLE fait comme si la lecture échouait (site d’essai)', 'detail' => '', 'le' => 0 );
 		}
-		$cle = self::cle_de_l_essai();
-		if ( ! $refaire ) {
-			$garde = get_option( self::ESSAI_PDF );
-			if ( is_array( $garde ) && isset( $garde['cle'], $garde['le'], $garde['lisible'] ) && $cle === $garde['cle']
-				&& (int) $garde['le'] > time() - self::ESSAI_PDF_DUREE ) {
-				return $garde + array( 'cause' => '', 'detail' => '' );
-			}
+		global $wpdb;
+		$cle   = self::cle_de_l_essai();
+		$garde = get_option( self::ESSAI_PDF );
+		$garde = ( is_array( $garde ) && isset( $garde['cle'], $garde['le'], $garde['lisible'] ) )
+			? $garde + array( 'cause' => '', 'detail' => '' ) : null;
+		if ( ! $refaire && null !== $garde && $cle === $garde['cle']
+			&& (int) $garde['le'] > time() - self::duree_du_verdict( $garde ) ) {
+			return $garde;
 		}
-		update_option( self::ESSAI_PDF, array(
-			'cle'     => $cle,
-			'le'      => time(),
-			'lisible' => false,
-			'cause'   => 'l’essai n’a pas abouti : le processus s’est arrêté pendant la lecture',
-			'detail'  => '',
-		), true );
+		// En attendant un verdict, celui d'avant ; sans verdict d'avant, le
+		// prudent : un PDF que le serveur ne lit pas, le navigateur le convertit.
+		$en_attendant = null !== $garde ? $garde
+			: array( 'lisible' => false, 'cause' => 'l’essai de lecture est en cours', 'detail' => '', 'le' => 0 );
+		if ( ! $refaire ) {
+			$debut = (int) $wpdb->get_var( $wpdb->prepare(
+				"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::ESSAI_PDF_EN_COURS ) );
+			if ( $debut > time() - self::ESSAI_PDF_LIMITE ) {
+				return $en_attendant;
+			}
+			if ( $debut > 0 ) {
+				// La marque d'un essai qui n'a jamais rendu son verdict.
+				$verdict = array(
+					'lisible' => false,
+					'cause'   => self::ESSAI_PDF_TOMBE,
+					'detail'  => '',
+					'durable' => true,
+					'cle'     => $cle,
+					'le'      => time(),
+				);
+				update_option( self::ESSAI_PDF, $verdict, true );
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s", self::ESSAI_PDF_EN_COURS ) );
+				return $verdict;
+			}
+			// Une seule requête prend l'essai : l'écriture ne réussit qu'une fois.
+			$pris = $wpdb->query( $wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				self::ESSAI_PDF_EN_COURS, (string) time() ) );
+			if ( 1 !== (int) $pris ) {
+				return $en_attendant;
+			}
+		} else {
+			$wpdb->query( $wpdb->prepare(
+				"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')
+				ON DUPLICATE KEY UPDATE option_value = VALUES(option_value)",
+				self::ESSAI_PDF_EN_COURS, (string) time() ) );
+		}
 		$verdict = self::lire_un_pdf_d_essai() + array( 'cle' => $cle, 'le' => time() );
 		update_option( self::ESSAI_PDF, $verdict, true );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s", self::ESSAI_PDF_EN_COURS ) );
 		return $verdict;
+	}
+
+	/**
+	 * Combien de temps un verdict vaut : un jour s'il dit que le PDF se lit,
+	 * ou si son refus ne passera pas seul ; une heure sinon.
+	 */
+	private static function duree_du_verdict( $verdict ) {
+		return ( ! empty( $verdict['lisible'] ) || ! empty( $verdict['durable'] ) )
+			? self::ESSAI_PDF_DUREE : self::ESSAI_PDF_REPRISE;
 	}
 
 	/**
@@ -920,7 +992,7 @@ class Notice_Archeomed_Paquet {
 	/** L'essai lui-même : le PDF d'essai écrit, lu, effacé. */
 	private static function lire_un_pdf_d_essai() {
 		if ( empty( Imagick::queryFormats( 'PDF' ) ) ) {
-			return array( 'lisible' => false, 'cause' => 'ImageMagick ne connaît pas le format PDF', 'detail' => '' );
+			return array( 'lisible' => false, 'cause' => 'ImageMagick ne connaît pas le format PDF', 'detail' => '', 'durable' => true );
 		}
 		$dossier = trailingslashit( get_temp_dir() ) . 'notice-archeomed-tmp';
 		wp_mkdir_p( $dossier );
@@ -937,10 +1009,12 @@ class Notice_Archeomed_Paquet {
 				? array( 'lisible' => true, 'cause' => '', 'detail' => '' )
 				: array( 'lisible' => false, 'cause' => 'ImageMagick ouvre le PDF d’essai sans en tirer d’image', 'detail' => '' );
 		} catch ( Throwable $e ) {
+			$cause   = self::raison_technique( $e->getMessage() );
 			$verdict = array(
 				'lisible' => false,
-				'cause'   => self::raison_technique( $e->getMessage() ),
+				'cause'   => $cause,
 				'detail'  => self::sans_chemins( $e->getMessage() ),
+				'durable' => self::ESSAI_PDF_POLITIQUE === $cause,
 			);
 		}
 		if ( $image instanceof Imagick ) {
@@ -957,7 +1031,7 @@ class Notice_Archeomed_Paquet {
 	public static function raison_technique( $message ) {
 		$m = strtolower( (string) $message );
 		if ( false !== strpos( $m, 'not authorized' ) || false !== strpos( $m, 'security policy' ) ) {
-			return 'la politique de sécurité d’ImageMagick (policy.xml) interdit le PDF';
+			return self::ESSAI_PDF_POLITIQUE;
 		}
 		if ( preg_match( '/\bgs\b|ghostscript|delegate|failedtoexecutecommand/', $m ) ) {
 			return 'Ghostscript, qu’ImageMagick appelle pour dessiner un PDF, manque ou échoue';

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Formulaire des notices d’archéologie médiévale
  * Description: Formulaire de soumission de notice d'opération archéologique pour la Chronique d'Archéologie médiévale. Le courriel adressé à la rédaction est accompagné d'un fichier DOCX stylé Métopes. Shortcode : [notice_archeomed_pactols]
- * Version:           3.131
+ * Version:           3.132
  * Author: Rédaction d'Archéologie médiévale
  * Requires at least: 5.6
  * Requires PHP: 7.2
@@ -11354,14 +11354,17 @@ class Notice_Archeomed_Pactols {
 			// simultanés ne se croient pas chacun seuls sur le disque. Le
 			// poids se retient d'abord, puis se compare : lu puis compté,
 			// deux dépôts lisaient la même place libre et la prenaient tous
-			// deux. Celui qui déborde rend sa part.
-			$deborde = self::ajouter_au_compteur( 'na_poids_global', $poids )
+			// deux. Celui qui déborde rend sa part, à l'heure où il l'a
+			// prise : rendue à l'heure suivante, elle y aurait ouvert un
+			// crédit au-delà du plafond.
+			$heure   = gmdate( 'YmdH' );
+			$deborde = self::ajouter_au_compteur( 'na_poids_global', $poids, $heure )
 				> (int) apply_filters( 'notice_archeomed_poids_par_heure', self::MAX_POIDS_PAR_HEURE );
 			if ( ! $deborde ) {
 				Notice_Archeomed_Settings::noter_le_poids_recu( $poids );
 				return;
 			}
-			self::ajouter_au_compteur( 'na_poids_global', -$poids );
+			self::ajouter_au_compteur( 'na_poids_global', -$poids, $heure );
 		}
 		error_log( 'Notice Archeomed: ' . ( $plein ? 'disque presque plein' : 'poids de l\'heure dépassé' ) . ', notice reçue sans ses fichiers.' );
 		$this->fichiers_refuses = true;
@@ -16710,16 +16713,19 @@ class Notice_Archeomed_Pactols {
 	 * La clé porte désormais l'heure en cours : le compteur repart de zéro à
 	 * chaque heure pleine, et l'ancien s'efface seul.
 	 */
-	private static function cle_horaire( $base ) {
-		return self::PREFIXE_DES_COMPTEURS . gmdate( 'YmdH' ) . '_' . $base;
+	private static function cle_horaire( $base, $heure = '' ) {
+		return self::PREFIXE_DES_COMPTEURS . ( '' !== $heure ? $heure : gmdate( 'YmdH' ) ) . '_' . $base;
 	}
 
-	/** La valeur d'un compteur horaire, pour l'heure en cours. */
-	private static function lire_le_compteur( $base ) {
+	/**
+	 * La valeur d'un compteur horaire, pour l'heure en cours, ou pour
+	 * « $heure » (« YmdH ») quand l'appelant l'a fixée.
+	 */
+	private static function lire_le_compteur( $base, $heure = '' ) {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare(
 			"SELECT option_value FROM {$wpdb->options} WHERE option_name = %s",
-			self::cle_horaire( $base ) ) );
+			self::cle_horaire( $base, $heure ) ) );
 	}
 
 	/**
@@ -16737,16 +16743,22 @@ class Notice_Archeomed_Pactols {
 	 * La ligne vit hors des transients, que l'on ne sait pas additionner
 	 * sans les relire. Elle ne se charge jamais d'office, et le
 	 * planificateur efface les compteurs des heures passées.
+	 *
+	 * L'heure se fixe une fois : l'ajout et la relecture visent la même
+	 * ligne, même si l'heure pleine sonne entre les deux. Recalculée, la
+	 * relecture d'un ajout fait à 10 h 59 lisait le compteur vide de 11 h.
+	 * Qui rend plus tard ce qu'il a ajouté passe la même « $heure ».
 	 */
-	private static function ajouter_au_compteur( $base, $combien = 1 ) {
+	private static function ajouter_au_compteur( $base, $combien = 1, $heure = '' ) {
 		global $wpdb;
-		$cle     = self::cle_horaire( $base );
+		$heure   = '' !== $heure ? $heure : gmdate( 'YmdH' );
+		$cle     = self::cle_horaire( $base, $heure );
 		$combien = (int) $combien;
 		self::ecrire_sans_interblocage( $wpdb->prepare(
 			"INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %d, 'no')
 			ON DUPLICATE KEY UPDATE option_value = CAST(option_value AS SIGNED) + %d",
 			$cle, $combien, $combien ) );
-		return self::lire_le_compteur( $base );
+		return self::lire_le_compteur( $base, $heure );
 	}
 
 	/**

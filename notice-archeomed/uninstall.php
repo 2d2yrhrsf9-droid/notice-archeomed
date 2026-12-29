@@ -46,6 +46,7 @@ foreach ( array(
 	'na_annuaire_supprimes',
 	'na_annuaire_gardees',
 	'na_essai_pdf',
+	'na_essai_pdf_en_cours',
 ) as $option ) {
 	delete_option( $option );
 }
