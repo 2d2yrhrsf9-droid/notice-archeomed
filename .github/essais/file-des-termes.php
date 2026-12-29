@@ -1327,6 +1327,25 @@ na_verifier( $balai_branche && array( $voisin, $page_fraiche ) === $restent,
 	'au passage du planificateur, les compteurs des heures passées et les pages retenues d\'avant-hier s\'effacent ; l\'heure d\'avant et la page du jour demeurent', $restent );
 $poser_le_compteur( $global_avant );
 
+// Une notice partie que la rédaction corrige se range de nouveau, mais
+// après les aperçus de sa correction : le Word rangé les porterait sinon
+// sans eux.
+$attente_id = wp_insert_post( array( 'post_type' => Notice_Archeomed_File::CPT, 'post_status' => 'private', 'post_title' => 'Rangement après aperçus' ) );
+update_post_meta( $attente_id, '_na_etat', 'envoyee' );
+wp_schedule_single_event( time(), Notice_Archeomed_Pactols::HOOK_APERCUS, array( (int) $attente_id ) );
+$raison_attente = '';
+$issue_attente  = na_appel( 'Notice_Archeomed_Rangement', 'ranger', array( $attente_id, time() + 60, &$raison_attente ) );
+$attendus       = Notice_Archeomed_Pactols::apercus_attendus( $attente_id );
+wp_clear_scheduled_hook( Notice_Archeomed_Pactols::HOOK_APERCUS, array( (int) $attente_id ) );
+$libre_attente  = Notice_Archeomed_Pactols::apercus_attendus( $attente_id );
+$issue_libre    = na_appel( 'Notice_Archeomed_Rangement', 'ranger', array( $attente_id, time() + 60, &$raison_attente ) );
+wp_delete_post( $attente_id, true );
+na_verifier( true === $attendus && 'reportee' === $issue_attente && false === $libre_attente && 'reportee' !== $issue_libre,
+	'le rangement attend les aperçus programmés d\'une notice, puis la reprend', array( $attendus, $issue_attente, $libre_attente, $issue_libre ) );
+$source_correction = (string) file_get_contents( dirname( __DIR__, 2 ) . '/notice-archeomed/notice-archeomed.php' );
+na_verifier( 1 === preg_match( '/if \( \$redaction \) \{.*?if \( \'envoyee\' === \$etat_avant \) \{\s*Notice_Archeomed_Rangement::programmer\( \$id \);/s', $source_correction ),
+	'une notice partie que la rédaction corrige est inscrite au rangement' );
+
 // La saisie gardée après un refus ne gonfle pas la base.
 $_POST = array( 'texte_notice' => str_repeat( 'a', 900000 ), 'commentaires' => str_repeat( 'b', 900000 ), 'illus_titre' => array_fill( 0, 40, str_repeat( 'c', 9000 ) ) );
 $jeton_gros = na_appel( $plugin, 'garder_la_saisie', array( 60 ) );

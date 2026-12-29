@@ -950,6 +950,12 @@ class Notice_Archeomed_Paquet {
 	 * cette classe sert aussi hors de lui, aux essais des couleurs.
 	 */
 	private static function cle_de_l_essai() {
+		// Une fois par requête : l'export d'une rubrique la demandait à
+		// chaque figure, et relisait chaque fois le fichier et ImageMagick.
+		static $cle = null;
+		if ( null !== $cle ) {
+			return $cle;
+		}
 		$entete  = (string) @file_get_contents( __DIR__ . '/notice-archeomed.php', false, null, 0, 4096 );
 		$plugin  = preg_match( '/^[ \t\/*#@]*Version:\s*(\S+)/mi', $entete, $m ) ? $m[1] : '';
 		$magick  = '';
@@ -959,7 +965,8 @@ class Notice_Archeomed_Paquet {
 		} catch ( Throwable $e ) {
 			unset( $e );
 		}
-		return $plugin . ' | ' . $magick;
+		$cle = $plugin . ' | ' . $magick;
+		return $cle;
 	}
 
 	/**
@@ -1080,7 +1087,10 @@ class Notice_Archeomed_Paquet {
 		if ( ( 'tif' === $ext || 'tiff' === $ext ) && ! self::imagick_disponible() ) {
 			return 'le serveur ne sait pas lire ce TIFF';
 		}
-		return 'pdf' === $ext ? 'le serveur n’a pas su lire ce PDF' : 'le serveur n’a pas su lire ce fichier';
+		// Un format que le serveur lit : c'est l'image qui n'a pas pu se
+		// tirer (trop grande, abîmée), non le format qu'il ignore. Un JPEG
+		// de soixante-dix millions de pixels se disait « non lu ».
+		return 'pdf' === $ext ? 'le serveur n’a pas su lire ce PDF' : 'le serveur n’a pas pu en tirer d’image';
 	}
 
 	/**
@@ -1613,16 +1623,27 @@ class Notice_Archeomed_Paquet {
 			// sur un serveur qui l'avait.
 			$cause = '' !== $this->derniere_cause ? $this->derniere_cause
 				: ( '' !== $cause_hr ? $cause_hr : self::cause_sans_image( $source ) );
-			if ( $converti ) {
+			// Le navigateur n'est en cause que s'il n'a rien envoyé : une
+			// haute définition arrivée seule dit une basse perdue en route.
+			if ( $converti && '' === $conv_hr && '' === $conv_br ) {
 				$cause .= ', et la figure n’a pas été convertie dans le navigateur de l’auteur';
+			} elseif ( $converti && '' === $conv_br ) {
+				$cause .= ', et la basse définition convertie dans le navigateur de l’auteur n’est pas arrivée';
 			}
-			$this->journal[] = $nom_sans_ext . '.' . $ext . ' : ' . $cause . ' ; ni haute ni basse définition. '
-				. ( '' !== $original ? 'L’original est recopié dans ' . $original . ', et reste parmi les originaux de la notice'
-					: 'L’original reste parmi les originaux de la notice' )
+			// La haute définition faite reste au dossier : la ligne et le
+			// cadre y renvoient, au lieu d'annoncer qu'il n'y a rien.
+			$haute = $fait_hr ? 'icono/hr/' . $nom_sans_ext . '.jpg' : '';
+			$this->journal[] = $nom_sans_ext . '.' . $ext . ' : ' . $cause
+				. ( '' !== $haute
+					? ' ; pas de basse définition, la haute est dans ' . $haute . '. L’original reste parmi les originaux de la notice'
+					: ' ; ni haute ni basse définition. '
+						. ( '' !== $original ? 'L’original est recopié dans ' . $original . ', et reste parmi les originaux de la notice'
+							: 'L’original reste parmi les originaux de la notice' ) )
 				. ' ; le Word garde la place de la figure, sa légende et son texte de remplacement.';
 			return array(
 				'manque'   => $cause,
 				'original' => $original,
+				'haute'    => $haute,
 			);
 		}
 		if ( $en_jpeg && ! $fait_hr ) {

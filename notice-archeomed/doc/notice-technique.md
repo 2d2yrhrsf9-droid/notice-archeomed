@@ -157,7 +157,7 @@ Refuse une notice en préparation, fait fabriquer d'abord les versions allégée
 - si l'auteur a donné un lien de transfert (figure envoyée à part, ou lien vers ses originaux), un courriel d'alerte à part (`alerter_pour_les_originaux()`), dont l'objet dit le délai et la date d'expiration la plus proche ; son échec est consigné sans faire échouer la notice ;
 - puis une copie à chaque personne citée — responsable, co-responsable, co-auteur, déposant —, avec le Word et le lien de correction (valable un mois, vers la dernière page publiée qui porte le formulaire) ; le sort de chaque copie, partie ou refusée avec sa raison, est gardé dans `_na_copies` et se lit sur la fiche.
 
-Rendu vrai : état `envoyee`, note, effacement du Word temporaire, puis rangement sur sDrive réservé (`Notice_Archeomed_Rangement::programmer()`). Rendu faux : `compter_un_essai()`. L'erreur réelle de PHPMailer est captée par `wp_mail_failed` et traduite pour la rédaction (`expliquer_l_erreur()`).
+Rendu vrai : état `envoyee`, note, effacement du Word temporaire, puis rangement sur sDrive réservé (`Notice_Archeomed_Rangement::programmer()`). Une notice déjà partie que la rédaction corrige ne repart pas : la correction l'inscrit elle-même au rangement (depuis la 3.132), qui attend que les aperçus de la correction soient faits (`Notice_Archeomed_Pactols::apercus_attendus()`, rangement « reporté »). Rendu faux : `compter_un_essai()`. L'erreur réelle de PHPMailer est captée par `wp_mail_failed` et traduite pour la rédaction (`expliquer_l_erreur()`).
 
 ### Tâches planifiées (WP-Cron)
 

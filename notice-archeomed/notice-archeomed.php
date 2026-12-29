@@ -1362,7 +1362,8 @@ class Notice_Archeomed_Pactols {
 					// La même cause que le cadre du Word et le lisez-moi : « pas de
 					// basse définition » ne disait pas pourquoi.
 					$h .= '<p class="absente">Figure non reproduite : ' . esc_html( $item['figure']['manque'] )
-						. ( ! empty( $item['figure']['original'] ) ? ' ; l’original est dans « ' . esc_html( $item['figure']['original'] ) . ' »' : '' )
+						. ( ! empty( $item['figure']['haute'] ) ? ' ; sa haute définition est dans « ' . esc_html( $item['figure']['haute'] ) . ' »'
+							: ( ! empty( $item['figure']['original'] ) ? ' ; l’original est dans « ' . esc_html( $item['figure']['original'] ) . ' »' : '' ) )
 						. '.</p>';
 				} else {
 					$h .= '<p class="absente">Pas de basse définition pour cette figure.</p>';
@@ -12459,9 +12460,11 @@ class Notice_Archeomed_Pactols {
 	private function poser_le_cadre_sans_image( $doc, $figure, $descr = '' ) {
 		$cause = trim( (string) $figure['manque'] );
 		$xml   = $doc->plain( 'Figure non reproduite : ' . $cause . '. '
-			. ( ! empty( $figure['original'] )
+			. ( ! empty( $figure['haute'] )
+				? 'Sa haute définition est dans « ' . $figure['haute'] . ' » : la placer ici, à la place de ce cadre.'
+				: ( ! empty( $figure['original'] )
 				? 'L’original est dans « ' . $figure['original'] . ' » : en tirer l’image et la placer ici, à la place de ce cadre.'
-				: 'L’original est gardé avec la notice — sur sa fiche, puis dans « originaux/ » une fois rangé : en tirer l’image et la placer ici, à la place de ce cadre.' ) );
+				: 'L’original est gardé avec la notice — sur sa fiche, puis dans « originaux/ » une fois rangé : en tirer l’image et la placer ici, à la place de ce cadre.' ) ) );
 		$this->poser_le_cadre( $doc, $xml . self::texte_a_reporter( $doc, $descr ) );
 	}
 
@@ -14985,6 +14988,18 @@ class Notice_Archeomed_Pactols {
 		$this->file()->programmer( $id );
 	}
 
+	/**
+	 * Des aperçus sont-ils attendus pour cette notice : leur tâche est
+	 * programmée, ou travaille et n'est pas morte en route ? Le rangement
+	 * attend alors : il porterait sur sDrive un Word sans les images d'une
+	 * correction.
+	 */
+	public static function apercus_attendus( $id ) {
+		$id = (int) $id;
+		return false !== wp_next_scheduled( self::HOOK_APERCUS, array( $id ) )
+			|| (int) get_post_meta( $id, '_na_apercus_en_cours', true ) > time() - Notice_Archeomed_File::ABANDON;
+	}
+
 	/** La tâche des aperçus travaille sur la notice, et n'est pas morte en route. */
 	private function apercus_en_cours( $id ) {
 		return (int) get_post_meta( (int) $id, '_na_apercus_en_cours', true ) > time() - Notice_Archeomed_File::ABANDON;
@@ -15076,6 +15091,14 @@ class Notice_Archeomed_Pactols {
 		$apercus = $this->apercus_de( (int) $id, $saisie );
 		$masques = self::rangs_masques( $saisie );
 		$tentes  = (bool) get_post_meta( (int) $id, '_na_apercus_tente', true );
+		// Le numéro que le Word donne : les figures masquées ôtées, les
+		// suivantes se numérotent à la suite. Le rang brut nommait « Fig. 2 »
+		// la figure que le Word appelle « Fig. 1 ».
+		$numero_au_word = function ( $rang ) use ( $masques ) {
+			return $rang - count( array_filter( $masques, function ( $m ) use ( $rang ) {
+				return $m < $rang;
+			} ) );
+		};
 		$lignes  = array();
 		foreach ( self::illustrations_rangees( (int) $id ) as $i => $original ) {
 			$rang = $i + 1;
@@ -15085,7 +15108,7 @@ class Notice_Archeomed_Pactols {
 				|| ( ! $tentes && Notice_Archeomed_Paquet::lisible_ici( $original ) ) ) {
 				continue;
 			}
-			$lignes[] = Notice_Archeomed_Normes::numero_de_figure( $rang ) . ' : '
+			$lignes[] = Notice_Archeomed_Normes::numero_de_figure( $numero_au_word( $rang ) ) . ' : '
 				. Notice_Archeomed_Paquet::cause_sans_image( $original ) . '.';
 		}
 		if ( empty( $lignes ) ) {
@@ -17962,6 +17985,14 @@ class Notice_Archeomed_Pactols {
 			// prenne pas la notice pour encore en chantier.
 			delete_post_meta( $id, '_na_preparation' );
 			$this->programmer_les_apercus( $id );
+			// Une notice déjà partie a sa place sur sDrive : la version
+			// corrigée l'y rejoint — son Word, ses figures neuves —, et ce
+			// qu'elle remplace peut quitter le serveur. Rien ne l'y inscrivait :
+			// seul l'envoi le faisait, et une notice partie ne repart pas. Le
+			// rangement attend que les aperçus de la correction soient faits.
+			if ( 'envoyee' === $etat_avant ) {
+				Notice_Archeomed_Rangement::programmer( $id );
+			}
 			$fiche = get_edit_post_link( $id, '' );
 			wp_safe_redirect( add_query_arg( 'na_corrigee', '1',
 				$fiche ? $fiche : admin_url( 'post.php?post=' . $id . '&action=edit' ) ) );

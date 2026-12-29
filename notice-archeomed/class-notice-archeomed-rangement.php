@@ -685,6 +685,11 @@ class Notice_Archeomed_Rangement {
 		if ( self::en_preparation( $id ) ) {
 			return 'reportee';
 		}
+		// Les aperçus d'une correction sont en route : le Word rangé les
+		// porterait sans eux, et la purge garderait ce qu'ils remplacent.
+		if ( Notice_Archeomed_Pactols::apercus_attendus( $id ) ) {
+			return 'reportee';
+		}
 		// Une notice qui n'est pas envoyée — corrigée, et revenue dans la
 		// file — se range après son prochain envoi, qui l'inscrira de nouveau.
 		if ( 'envoyee' !== (string) get_post_meta( $id, '_na_etat', true ) ) {
